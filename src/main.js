@@ -4684,7 +4684,7 @@ function showNameBox() {
   setCaption(null);
   $("sceneTap").hidden = true;
   $("nameBox").hidden = false;
-  if (hadSave && S.name && !$("nameInput").value) $("nameInput").value = S.name;
+  if (hadSave && S.name) $("nameInput").value = S.name;
   try { $("nameInput").focus({ preventScroll: true }); } catch { try { $("nameInput").focus(); } catch {} }
 }
 function tapGlowingBook() {
@@ -4775,7 +4775,7 @@ function enterWorld(fresh) {
     if (!nm) {
       $("nameBox").classList.remove("need-name"); void $("nameBox").offsetWidth;
       $("nameBox").classList.add("need-name");
-      $("nameInput").placeholder = "Write your name here 💛";
+      $("nameInput").placeholder = "Amy";
       try { $("nameInput").focus({ preventScroll: true }); } catch {}
       return;
     }
@@ -5358,5 +5358,5 @@ window.__lastBell = {
   nextDialogue: () => $("bubbleNext").click(),
   choose: i => document.querySelectorAll("#bubbleChoices button")[i]?.click(),
   dialogueText: () => dialogue ? $("bubbleName").textContent + ": " + $("bubbleText").textContent : null,
-  saveNow, version: "lb00011", chests: CHEST_DEFS, openChest, creatures: CREATURE_TALK, signs: SIGNS, waterAt, get water() { return window.__water; }, aurelia, mendTargets, mendPlace, grantBracelet, objectiveText, terrainHeightAt, slopeSpeedFactor, softBound, whisperCount, canRevealName, hiddenCreatures, toggleGlasses, interactables, get openingPhase() { return openingPhase; }, tapBook: tapGlowingBook, enterWorld, showNameBox, openingWatchdogAction, uiOpen, dialogueKeyAction, get namePromptCount() { return namePromptCount; }, get enteringWorld() { return enteringWorld; },
+  saveNow, version: "lb00012", chests: CHEST_DEFS, openChest, creatures: CREATURE_TALK, signs: SIGNS, waterAt, get water() { return window.__water; }, aurelia, mendTargets, mendPlace, grantBracelet, objectiveText, terrainHeightAt, slopeSpeedFactor, softBound, whisperCount, canRevealName, hiddenCreatures, toggleGlasses, interactables, get openingPhase() { return openingPhase; }, tapBook: tapGlowingBook, enterWorld, showNameBox, openingWatchdogAction, uiOpen, dialogueKeyAction, get namePromptCount() { return namePromptCount; }, get enteringWorld() { return enteringWorld; },
 };
