@@ -1,4 +1,4 @@
-// The Last Bell of the Listening Kingdom — first playable slice (lb00001).
+// The Last Bell of the Listening Kingdom — first playable slice (lb00002).
 // Terra Engine: vendored Three.js + dual-slot SaveSystem (@terra/engine-state).
 // Clean game code; plain materials only (Desktop Safari lesson from Hell Creek).
 import * as THREE from "three";
@@ -1016,15 +1016,22 @@ addEventListener("keydown", e => {
 addEventListener("keyup", e => keys[e.key.toLowerCase()] = false);
 // drag look
 let dragging = null;
-canvas.addEventListener("pointerdown", e => { dragging = { x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); });
-canvas.addEventListener("pointermove", e => {
-  if (!dragging) return;
+canvas.addEventListener("pointerdown", e => {
+  if (dragging) return;
+  dragging = { id: e.pointerId, x: e.clientX, y: e.clientY };
+  try { canvas.setPointerCapture(e.pointerId); } catch {}
+  e.preventDefault();
+});
+addEventListener("pointermove", e => {
+  if (!dragging || e.pointerId !== dragging.id) return;
   camYaw -= (e.clientX - dragging.x) * 0.005;
   camPitch = clamp(camPitch + (e.clientY - dragging.y) * 0.004, 0.08, 1.15);
-  dragging = { x: e.clientX, y: e.clientY };
-});
-canvas.addEventListener("pointerup", () => dragging = null);
-canvas.addEventListener("pointercancel", () => dragging = null);
+  dragging.x = e.clientX; dragging.y = e.clientY;
+  e.preventDefault();
+}, { passive: false });
+const dragEnd = e => { if (dragging && e.pointerId === dragging.id) dragging = null; };
+addEventListener("pointerup", dragEnd);
+addEventListener("pointercancel", dragEnd);
 // joystick
 const joy = { x: 0, y: 0, id: null };
 const joyEl = $("joystick"), knob = $("joyKnob");
@@ -1066,7 +1073,7 @@ function enterWorld(fresh) {
     fountainWater.visible = fountainTopWater.visible = fountainDrops.visible = false;
     fountainFlowers.forEach(f => { f.petals.forEach(p => p.material = mat(0xb8bcc4)); f.g.scale.setScalar(0.95); });
   } else { S.started = true; }
-  saveNow(); refreshHud();
+  saveNow(); refreshHud(); document.body.classList.add("in-world");
   $("fadeWhite").classList.add("on");
   setTimeout(() => {
     $("opening").classList.add("gone"); $("hud").hidden = false;
@@ -1254,5 +1261,5 @@ window.__lastBell = {
   nextDialogue: () => $("bubbleNext").click(),
   choose: i => document.querySelectorAll("#bubbleChoices button")[i]?.click(),
   dialogueText: () => dialogue ? $("bubbleName").textContent + ": " + $("bubbleText").textContent : null,
-  saveNow, version: "lb00001",
+  saveNow, version: "lb00002",
 };
