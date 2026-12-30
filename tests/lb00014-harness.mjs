@@ -1,0 +1,20 @@
+// lb00014: Aurelia + grove removed entirely; quest toast + Amy default kept.
+import { readFileSync } from "node:fs";
+const src = readFileSync(new URL("../src/main.js", import.meta.url), "utf8");
+const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+const css = readFileSync(new URL("../src/style.css", import.meta.url), "utf8");
+const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
+let n = 0;
+const ok = (c, m) => { n++; if (!c) throw new Error("FAIL: " + m); console.log("ok", n, "-", m); };
+ok(!src.includes("makeAurelia"), "no Aurelia model builder");
+ok(!src.includes("scene.add(aurelia"), "Aurelia not added to scene (not rendered)");
+ok(src.includes("const aurelia = null;"), "aurelia stub null");
+ok(!src.includes("GROVE_LOCAL") && !src.includes("The Hidden Grove!"), "no grove visuals/discovery");
+ok(!src.includes('id: "aurelia"') && !src.includes("Talk to Aurelia"), "no Aurelia interactable/prompt");
+ok(!src.includes("koi-grove") && !src.includes("grove-pond") && !src.includes("far-forest"), "grove koi/pond/sign removed");
+ok(!src.includes("forestFireflies"), "forest/grove fireflies removed");
+ok(src.includes("if (!S.journey.questKnown) lines = lines.map"), "name scrubbed until Elder Marigold reveal");
+ok(src.includes("function questToast") && css.includes("pointer-events:none"), "quest toast kept, non-blocking");
+ok(html.includes('placeholder="Amy" value="Amy"'), "Amy default kept");
+ok(sw.includes("20261230-lb00014") && html.includes("20261230-lb00014"), "version lb00014");
+console.log(`\n${n} assertions passed`);
