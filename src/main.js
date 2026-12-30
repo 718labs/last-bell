@@ -1,4 +1,4 @@
-// The Last Bell of the Listening Kingdom — the long way to Aurelia (lb00005).
+// The Last Bell of the Listening Kingdom — the long way to Aurelia (lb00006).
 // Terra Engine: vendored Three.js + dual-slot SaveSystem (@terra/engine-state).
 // Clean game code; plain materials only (Desktop Safari lesson from Hell Creek).
 import * as THREE from "three";
@@ -10,6 +10,92 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 function angleLerp(a, b, t) { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return a + d * t; }
 const rand = (a, b) => a + Math.random() * (b - a);
+
+/* ---- lb00006 pure logic: camera-facing, movement latch, water, signs ----
+   Kept dependency-free so the harness can extract and assert it directly. */
+function angleDiff(a, b) { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; }
+// Camera yaw that puts the camera behind a world heading (wx,wz): the view
+// then faces where she walks. Eased, shortest arc, rate-capped — no snap,
+// no bounce (lb00005 stable horizon preserved; yaw only).
+function easeYawBehind(camYaw, wx, wz, dt) {
+  const target = Math.atan2(-wx, -wz);
+  const diff = angleDiff(camYaw, target);
+  const step = clamp(diff * (1 - Math.exp(-dt * 1.7)), -1.15 * dt, 1.15 * dt);
+  return camYaw + step;
+}
+// Movement heading latch: input direction is read against the camera facing
+// when the input starts (W = away from camera), then held in world space
+// while the same input is held — so the camera easing behind her does not
+// curve her path or spin. A deliberate direction change (>28°) re-latches
+// against the then-current camera facing.
+function resolveMoveHeading(ix, iz, camYaw, latch) {
+  const mag = Math.hypot(ix, iz);
+  if (mag <= 0.12) { latch.active = false; return null; }
+  const ux = ix / mag, uz = iz / mag;
+  if (latch.active && ux * latch.ux + uz * latch.uz > 0.883) return latch;
+  const fwdX = -Math.sin(camYaw), fwdZ = -Math.cos(camYaw);
+  const rightX = Math.cos(camYaw), rightZ = -Math.sin(camYaw);
+  latch.wx = rightX * ux + fwdX * (-uz);
+  latch.wz = rightZ * ux + fwdZ * (-uz);
+  const m = Math.hypot(latch.wx, latch.wz) || 1;
+  latch.wx /= m; latch.wz /= m;
+  latch.ux = ux; latch.uz = uz; latch.active = true;
+  return latch;
+}
+// Water: no walking ON water. Shallow = wade (slowed), deep = swim (body
+// lowered, slower), never drown, always crossable. Ellipse depth profile.
+const WATER_BODIES = [
+  { id: "village-pond", x: -16, z: -20, rx: 5.2, rz: 5.2, maxDepth: 1.5, surfaceY: 0.04 },
+  { id: "mirror-pond", x: -16, z: -85, rx: 9.5, rz: 6.84, maxDepth: 1.7, surfaceY: 0.04 },
+  { id: "grove-pond", x: -13.5, z: -183.5, rx: 4.4, rz: 3.17, maxDepth: 1.35, surfaceY: 0.05 },
+  { id: "fountain", x: 0, z: 0, rx: 2.85, rz: 2.85, maxDepth: 0.3, surfaceY: 0.88, flatFloorY: 0.6 },
+];
+function waterAt(x, z, fountainRepaired) {
+  let best = null;
+  for (const b of WATER_BODIES) {
+    const d = Math.hypot((x - b.x) / b.rx, (z - b.z) / b.rz);
+    if (d >= 1) continue;
+    const maxD = b.id === "fountain" && !fountainRepaired ? 0 : b.maxDepth;
+    const depth = b.flatFloorY !== undefined ? maxD : maxD * Math.pow(1 - d * d, 0.65);
+    if (!best || depth > best.depth) best = { id: b.id, depth, surfaceY: b.surfaceY, flatFloorY: b.flatFloorY };
+  }
+  if (!best) return { id: null, depth: 0, state: "dry", targetY: 0, surfaceY: 0, speedFactor: 1 };
+  const state = best.depth <= 0.03 ? "dry" : best.depth < 0.9 ? "wade" : "swim";
+  const targetY = best.flatFloorY !== undefined ? best.flatFloorY
+    : Math.max(best.surfaceY - best.depth, best.surfaceY - 1.18);
+  const speedFactor = state === "dry" ? 1 : state === "wade" ? 0.72 - 0.2 * Math.min(best.depth / 0.9, 1) : 0.48;
+  return { ...best, state, targetY, speedFactor };
+}
+// Sign text layout: measure, wrap, shrink — full text always fits the board.
+function layoutSignText(text, measure, fontPx = 54, maxLineW = 880) {
+  let px = fontPx;
+  const wrap = () => {
+    const lines = []; let line = "";
+    for (const word of text.split(" ")) {
+      const trial = line ? line + " " + word : word;
+      if (measure(trial, px) <= maxLineW || !line) line = trial;
+      else { lines.push(line); line = word; }
+    }
+    if (line) lines.push(line);
+    return lines;
+  };
+  let lines = wrap();
+  while (lines.some(l => measure(l, px) > maxLineW) && px > 26) { px -= 4; lines = wrap(); }
+  const maxW = Math.max(...lines.map(l => measure(l, px)));
+  return { lines, fontPx: px, maxLineW: maxW, canvasW: Math.ceil(maxW + 72),
+    canvasH: Math.ceil(lines.length * px * 1.28 + 48), fits: maxW <= maxLineW };
+}
+// Chest rewards: pure application so the harness can assert every chest pays.
+function applyChestReward(inventory, reward) {
+  const parts = [];
+  const icons = { gold: "🪙 gold", gems: "💎 gems", honeyCake: "🍰 honey cake", lanternOil: "🏮 lantern oil", starlightJar: "🏺 starlight jar" };
+  for (const [k, v] of Object.entries(reward)) {
+    inventory[k] = (inventory[k] || 0) + v;
+    parts.push(`+${v} ${icons[k] || k}`);
+  }
+  return parts.join(" · ");
+}
+/* ---- end lb00006 pure logic ---- */
 
 /* ---------------- State & save ---------------- */
 const saveSystem = new SaveSystem({ key: "last-bell-save" });
@@ -194,6 +280,35 @@ const addCollider = (x, z, r, gate = null) => {
   const c = { x: x + (buildOffset ? buildOffset.x : 0), z: z + (buildOffset ? buildOffset.z : 0), r, gate };
   colliders.push(c); return c;
 };
+/* Signs (lb00006): board is sized from measured, wrapped text — the full
+   text always fits, never truncated. Every sign is registered for audit. */
+const SIGNS = [];
+function makeSignBoard(id, text, { boardH = 0.9, maxBoardW = 4.8, fontPx = 54,
+    bg = "#5a4230", fg = "#fff7e0", border = "#f2c14e" } = {}) {
+  const measure = (s, px) => {
+    const c = makeSignBoard._ctx || (makeSignBoard._ctx = document.createElement("canvas").getContext("2d"));
+    c.font = `700 ${px}px Georgia, serif`;
+    return c.measureText(s).width;
+  };
+  const layout = layoutSignText(text, measure, fontPx);
+  const cv = document.createElement("canvas"); cv.width = layout.canvasW; cv.height = layout.canvasH;
+  const c = cv.getContext("2d");
+  c.fillStyle = bg; c.fillRect(0, 0, cv.width, cv.height);
+  c.strokeStyle = border; c.lineWidth = 7; c.strokeRect(12, 12, cv.width - 24, cv.height - 24);
+  c.fillStyle = fg; c.font = `700 ${layout.fontPx}px Georgia, serif`;
+  c.textAlign = "center"; c.textBaseline = "middle";
+  layout.lines.forEach((line, i) => {
+    const y = cv.height / 2 + (i - (layout.lines.length - 1) / 2) * layout.fontPx * 1.28;
+    c.fillText(line, cv.width / 2, y);
+  });
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+  const aspect = layout.canvasW / layout.canvasH;
+  const boardW = clamp(boardH * aspect, 1.2, maxBoardW);
+  const actualH = boardW / aspect;
+  SIGNS.push({ id, text, ...layout, boardW, boardH: actualH });
+  return mesh(new THREE.BoxGeometry(boardW, actualH, 0.1),
+    new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85 }), 0, 0, 0, false);
+}
 /* World-building offset: the Thick Forest + grove were authored around
    z=-35..-95 (lb00004). In lb00005 they are built far south (offset applied
    to every scene.add + collider while active) — kept, beautiful, and not
@@ -473,7 +588,7 @@ for (let i = 0; i < 30; i++) {
       -16 + Math.cos(a) * 5.3, 0.6, -20 + Math.sin(a) * 5.3);
     reed.rotation.z = rand(-0.15, 0.15); scene.add(reed);
   }
-  addCollider(-16, -20, 4.4);
+  // no collider: village pond is wade/swim water (WATER_BODIES)
 }
 // Fireflies / sparkles drifting
 let sparklePts, sparkleBase;
@@ -540,7 +655,7 @@ let fountainWater, fountainTopWater, fountainDrops, fountainFlowers = [];
     const f = makeFlower(Math.cos(a) * 4.6, Math.sin(a) * 4.6, 0.95, 0xb8bcc4, 0x9aa0a8);
     fountainFlowers.push(f);
   }
-  addCollider(0, 0, 3.55);
+  addCollider(0, 0, 0.95); // centre column only — basin is wadeable water
 }
 function setFountainRepaired(animate) {
   fountainMats.stone.color.setHex(0xf3e2ee); fountainMats.trim.color.setHex(0xf2c14e);
@@ -995,7 +1110,7 @@ const bees = [];
       -16 + Math.cos(a) * 9.7, 0.65, -85 + Math.sin(a) * 7.0);
     reed.rotation.z = rand(-0.14, 0.14); scene.add(reed);
   }
-  addCollider(-16, -85, 6.8);
+  // no collider: Mirror Pond is wade/swim water (WATER_BODIES)
 
   // the windmill: flour for the village, sails turning slow and steady
   {
@@ -1056,15 +1171,8 @@ const bees = [];
     }
     const sign = new THREE.Group(); sign.position.set(7.5, 0, -88.5); sign.rotation.y = 0.35; scene.add(sign);
     sign.add(mesh(new THREE.CylinderGeometry(0.09, 0.13, 2.6, 9), mat(0x6b4a36), 0, 1.3, 0));
-    const cv = document.createElement("canvas"); cv.width = 760; cv.height = 190;
-    const c = cv.getContext("2d");
-    c.fillStyle = "#5a4230"; c.fillRect(0, 0, 760, 190);
-    c.strokeStyle = "#f2c14e"; c.lineWidth = 7; c.strokeRect(12, 12, 736, 166);
-    c.fillStyle = "#fff7e0"; c.font = "700 52px Georgia, serif"; c.textAlign = "center"; c.textBaseline = "middle";
-    c.fillText("🌲 The Old Road — not yet, brave reader", 380, 95);
-    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
-    sign.add(mesh(new THREE.BoxGeometry(3.6, 0.9, 0.1),
-      new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85 }), 0.2, 2.25, 0, false));
+    const board = makeSignBoard("old-road", "🌲 The Old Road — not yet, brave reader", { boardH: 1.05, maxBoardW: 4.9 });
+    board.position.set(0.2, 2.3, 0); sign.add(board);
     addCollider(7.5, -88.5, 0.4);
   }
   // side hedges so the meadow feels held, not fenced
@@ -1268,15 +1376,8 @@ const mabel = makeFairy();
   }
   for (let i = 0; i < 5; i++)
     stall.add(mesh(new THREE.SphereGeometry(0.17, 12, 10), mat(0xe24a5b), 0.6 + (i % 3) * 0.36, 1.3 + Math.floor(i / 3) * 0.28, 0.42, false));
-  const cv = document.createElement("canvas"); cv.width = 640; cv.height = 150;
-  const c = cv.getContext("2d");
-  c.fillStyle = "#5a4230"; c.fillRect(0, 0, 640, 150);
-  c.strokeStyle = "#f2c14e"; c.lineWidth = 6; c.strokeRect(10, 10, 620, 130);
-  c.fillStyle = "#fff7e0"; c.font = "700 56px Georgia, serif"; c.textAlign = "center"; c.textBaseline = "middle";
-  c.fillText("🧺 Tobin's Market", 320, 78);
-  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
-  stall.add(mesh(new THREE.BoxGeometry(2.6, 0.62, 0.08),
-    new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85 }), 0, 2.45, 0.78, false));
+  const board = makeSignBoard("tobin-market", "🧺 Tobin's Market", { boardH: 0.62, maxBoardW: 2.9 });
+  board.position.set(0, 2.45, 0.78); stall.add(board);
   addCollider(12.2, 1.5, 1.9);
   mabel.g.position.set(11.2, 2.0, 0.2); mabel.g.rotation.y = 2.2; scene.add(mabel.g);
 }
@@ -1589,7 +1690,7 @@ let forestFireflies, forestFireflyBase = [];
       mat(0xffa26b, { emissive: 0xe2725b, emissiveIntensity: 0.6 }),
       GROVE_LOCAL.x - 7.5 + rand(-3.2, 3.2), 0.1, GROVE_LOCAL.z - 3.5 + rand(-2.2, 2.2), false));
   }
-  addCollider(GROVE_LOCAL.x - 7.5, GROVE_LOCAL.z - 3.5, 3.6);
+  // no collider: grove pond is wade/swim water (WATER_BODIES)
   // crystals catching the light
   [[9.5, -6], [11, -1], [-11.5, 3], [8, 6.5], [-9, -9.5]].forEach(([dx, dz], ci) => {
     const cg = new THREE.Group(); cg.position.set(GROVE_LOCAL.x + dx, 0, GROVE_LOCAL.z + dz); scene.add(cg);
@@ -1621,15 +1722,8 @@ let forestFireflies, forestFireflyBase = [];
   {
     const sign = new THREE.Group(); sign.position.set(4.6, 0, -36.5); sign.rotation.y = 0.5; scene.add(sign);
     sign.add(mesh(new THREE.CylinderGeometry(0.09, 0.13, 2.6, 9), mat(0x6b4a36), 0, 1.3, 0));
-    const cv = document.createElement("canvas"); cv.width = 640; cv.height = 170;
-    const c = cv.getContext("2d");
-    c.fillStyle = "#5a4230"; c.fillRect(0, 0, 640, 170);
-    c.strokeStyle = "#f2c14e"; c.lineWidth = 7; c.strokeRect(12, 12, 616, 146);
-    c.fillStyle = "#fff7e0"; c.font = "700 58px Georgia, serif"; c.textAlign = "center"; c.textBaseline = "middle";
-    c.fillText("🌲 The Thick Forest →", 320, 88);
-    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
-    sign.add(mesh(new THREE.BoxGeometry(2.9, 0.78, 0.1),
-      new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85 }), 0.35, 2.25, 0, false));
+    const board = makeSignBoard("thick-forest", "🌲 The Thick Forest →", { boardH: 0.85, maxBoardW: 3.7 });
+    board.position.set(0.35, 2.3, 0); sign.add(board);
     addCollider(4.6, -36.5, 0.4);
   }
 }
@@ -2227,6 +2321,233 @@ function positionBubble() {
   el.style.left = x + "px"; el.style.top = y + "px";
 }
 
+/* ---- lb00006: every visible creature talkable, every chest openable ----
+   Audit (Akito playtest): Bramble/Pip/Hoot had no dialogue, 3 of 4 chests
+   had no interactable, and Wick stole the prompt from the fourth. No
+   decorative creatures, no decorative chests. */
+function brambleDialogue() {
+  const who = "Bramble the Hedgehog";
+  if (S.journey.helps.hedgehog) return [
+    { who, text: `Snuffle. Best apple of my life, ${name()}. I wrote it in my notebook: "Day the reader came. Apple: excellent. Visiting: back."` },
+    { who, text: "Hedgehogs know the ground the way owls know the sky. Ask me anything low-down.", choices: [
+      { label: "What do you know, Bramble?", lines: [{ who, text: "Apples fall where nobody visits to catch them. That's the whole fading, in apple form. You catching one and bringing it to me? That's the whole mending." }] },
+      { label: "Stay cozy, Bramble 🦔", lines: [{ who, text: "Cozy is my whole profession. Come back any time — I'll put the kettle on. I don't have a kettle. I'll put the apple on." }] },
+    ]}];
+  const lines = [
+    { who, text: `Oh! Oh my. A reader, in the meadows. I'm Bramble — scholar of apples, keeper of this hedge. Nobody has visited my hedge in… I stopped counting. Counting made it worse.` },
+    { who, text: "I'm too round and too shy to climb for apples anymore, and the fallen ones roll where my little legs can't follow. A scholar without an apple is just… a pincushion with opinions.", choices: [
+      { label: "What would help, Bramble?", lines: [{ who, text: "One apple, brought to me by a visitor. Apples grow around the meadows — east by the chest, north-west by the road. Pick one with E and bring it here. I'll trade you gems and my eternal gratitude, in that order." }] },
+      { label: "Why did everyone stop visiting?", lines: [{ who, text: "Snuffle. Nobody decided to. One missed visit, then two. Hedges grow over paths nobody walks. Mine grew over me, a bit." }] },
+    ]}];
+  if (S.inventory.apple > 0) lines.push({ who, text: "Wait. Wait wait. Is that — do I smell an apple in your bag?!", choices: [
+    { label: "Give Bramble an apple 🍎", action: () => {
+        S.inventory.apple--;
+        completeHelp("hedgehog", () => { S.inventory.gems += 15; },
+          "🦔 Bramble helped! +15 gems 💎", "Bramble's Apple",
+          "A scholar of apples, visited at last. Apples fall where nobody visits to catch them — and mending is mostly catching, and bringing, and staying for tea.");
+        return [{ who, text: "CRUNCH. Oh. Oh, that's the sound. That's the sound the meadows used to make every day. Thank you, reader. My hedge is your hedge." }];
+      } },
+    { label: "Save it for later", lines: [{ who, text: "Of course, of course. Scholars are patient. …I'll just be here. Smelling it. Patiently." }] },
+  ]});
+  return lines;
+}
+function pipDialogue() {
+  const who = "Pip the Frog";
+  if (S.journey.helps.frog) return [
+    { who, text: `Ribbit-ribbit, ${name()}! Royal decree: you are now a Knight of the Mirror Pond. The koi witnessed it. They witness everything, silently, like tiny orange judges.` },
+    { who, text: "I polish this pond every morning by singing at it. It shows you as the kingdom remembers you: braver and kinder. Look — that's you, there.", choices: [
+      { label: "What does the pond remember?", lines: [{ who, text: "That it was visited. Frogs, fairies, a white shape long ago who walked every region. Water remembers feet. That's why I sing — so it doesn't forget the tune." }] },
+      { label: "Long live Pip 👑", lines: [{ who, text: "Royalty by acclamation! The lily pads voted. It was unanimous. There were three lily pads." }] },
+    ]}];
+  const lines = [
+    { who, text: `Halt! Who approaches the throne of Pip, King of the Mirror Pond? …Oh, you're ${name()}. The reader. The koi told me. Well — they pointed. Koi point with their whole bodies.` },
+    { who, text: "My pond used to sing back when I sang at it. Now my song just… lands. A song with no echo dries up, reader. I need a song bubble to teach it the echo again — they drift around the pond, glowing.", choices: [
+      { label: "Where do song bubbles grow?", lines: [{ who, text: "Around my pond and the meadow grass — look for the glowing bubbles and catch one with E. Bring it to your king. There will be gems. And possibly a knighting." }] },
+      { label: "Why did the echo stop?", lines: [{ who, text: "Nobody sang back. Not just to me — to anyone. The whole kingdom forgot the answering part. You're the first answer in ages, and you haven't even sung yet." }] },
+    ]}];
+  if (S.inventory.songBubble > 0) lines.push({ who, text: "That glow in your bag — is that a song bubble, reader?!", choices: [
+    { label: "Give Pip the song bubble 🫧", action: () => {
+        S.inventory.songBubble--;
+        completeHelp("frog", () => { S.inventory.gems += 15; },
+          "🐸 Pip helped! +15 gems 💎", "The Pond Sings Back",
+          "A song with no echo dries up. Pip sang, the bubble answered, and the Mirror Pond remembered the tune.");
+        return [{ who, text: "Listen… LISTEN. It sang back. The pond sang back! Knight of the Mirror Pond, that's you. Official. The koi saw it." }];
+      } },
+    { label: "Keep it a while longer", lines: [{ who, text: "A king can wait. A king has waited. …Sing at it sometimes, so it stays in practice." }] },
+  ]});
+  return lines;
+}
+function hootDialogue() {
+  const who = "Madame Hoot, Owl Librarian";
+  hearWhisper("owl");
+  if (S.journey.helps.owl) return [
+    { who, text: `Ah, ${name()}. My favorite borrower — the one who returns. The library is open again, in a small way. Small ways are how kingdoms restart.` },
+    { who, text: "Things should belong to someone who visits. That is my whole philosophy, and it took me a century and one reader to learn it.", choices: [
+      { label: "What do you know, Madame Hoot?", lines: [{ who, text: "That knowledge stopped moving when I stopped lending. I lent my spectacles out once and they never came back, so I lent nothing to anyone. A library nobody borrows from is just a tree with opinions." }] },
+      { label: "Keep lending 📚", lines: [{ who, text: "I shall. To you first, always. You return things — including, I notice, everyone's hope." }] },
+    ]}];
+  const lines = [
+    { who, text: `Hm. A reader, come to the Librarian of the Old Road. I am Madame Hoot. I keep the books, the records, and — lately — my regrets. The twins told you about my spectacles, I suppose. Children gossip beautifully.` },
+    { who, text: "I lent my magic spectacles out, once, and they never returned. So I stopped lending anything to anyone. Knowledge stopped moving. That, reader, is my piece of the fading, and I am not proud of it.", choices: [
+      { label: "What would help, Madame Hoot?", lines: [{ who, text: "Proof that borrowed things come back. Lost pages drift around the meadows — bring me one, read it to me, and I shall lend again. Starting with you." }] },
+      { label: "Who borrowed the spectacles?", lines: [{ who, text: "A chain of borrowers, each meaning well. That is how things get lost in a kind kingdom: politely, and one visit at a time." }] },
+    ]}];
+  if (S.inventory.lostPage > 0) lines.push({ who, text: "That page in your bag… may I? Read it to me, reader. My eyes are old and my heart is older.", choices: [
+    { label: "Read the lost page to her 📄", action: () => {
+        S.inventory.lostPage--;
+        completeHelp("owl", () => { S.inventory.gems += 15; },
+          "🦉 Madame Hoot helped! +15 gems 💎", "The Librarian Lends Again",
+          "She stopped lending because nobody returned things. One returned page, read aloud, and knowledge started moving again.");
+        return [{ who, text: "…Borrowed things DO come back. You have returned more than a page today, reader. The library is open. To you, first of all." }];
+      } },
+    { label: "Keep the page for now", lines: [{ who, text: "Keep it safe, then. Pages, like spectacles, wander. Bring it back when you're ready — returning is the whole spell." }] },
+  ]});
+  return lines;
+}
+function beeDialogue() {
+  const who = "Bea the Bee";
+  return [
+    { who, text: `Bzzzt — oh! Hello, ${name()}! I'm Bea. I work the flower drifts. Every flower I visit, I carry a little of the last flower with me. That's the job. That's also, between us, the whole secret of the kingdom.` },
+    { who, text: "Flowers that get visited bloom. Flowers that don't, fade. Bees figured this out ages ago. Fairies are catching up.", choices: [
+      { label: "What do bees know?", lines: [{ who, text: "That nobody blooms alone. You carry a little of everyone you visit, and they carry a little of you. Pollen, gossip, songs — same system." }] },
+      { label: "Keep buzzing, Bea 🐝", lines: [{ who, text: "Always! Tell Poppy I said her cousins need visiting. And tell the cousins Bea is on her way." }] },
+    ]}];
+}
+function catDialogue(name_, place) {
+  return [
+    { who: name_, text: `…mrrp. (One eye opens. You have been noticed, ${name()}, and found acceptable. This is high praise. ${place})` },
+    { who: name_, text: "Purr. Purr purr. (Cats remember every lap that ever visited. The fading never touched cats. Cats were always going to be fine.)", choices: [
+      { label: "Stroke the cat 🐱", lines: [{ who: name_, text: "Purrrrr. (The purr gets louder. Somewhere, a small piece of the kingdom remembers its song.)" }] },
+      { label: "Let her sleep", lines: [{ who: name_, text: "…mrrp. (Already asleep. Dreaming of sunny windowsills and being visited, which for a cat are the same dream.)" }] },
+    ]}];
+}
+function koiDialogue() {
+  return [
+    { who: "The Koi", text: "… (Orange shapes turn beneath the surface, slow as thoughts. One leaps — splash! — for no reason except joy, which is the best reason.)" },
+    { who: "The Koi", text: "… (They have no words. Their return is the message. Water that is visited remembers how to sparkle.)", choices: [
+      { label: "Splash hello back 💦", lines: [{ who: "The Koi", text: "Splash! Splash-splash! (Three koi leap at once. You have been answered. That is the whole spell, probably.)" }] },
+      { label: "Watch quietly", lines: [{ who: "The Koi", text: "… (Quiet watching is also visiting. The koi approve. One drifts closer, just to be near.)" }] },
+    ]}];
+}
+function sistersDialogue() {
+  return [
+    { who: "Poppy's Sisters", text: `Ooh, a visitor! We're Poppy's sisters — Violet and Marigold. Poppy does the proud part for the whole family. We do the gossip.` },
+    { who: "Poppy's Sisters", text: "Did you know our cousins by the houses went grey? Nobody visited them. Flowers fade from the outside in, dear — petals first, pride last. Poppy would never admit she's worried.", choices: [
+      { label: "How can I help your cousins?", lines: [{ who: "Poppy's Sisters", text: "Dewdrops, dear. Gather the glowing dewdrops and water each cousin. Visiting, but make it rain. Poppy will pretend she doesn't care and then cry with joy. We will tell everyone." }] },
+      { label: "You two are lovely 🌸", lines: [{ who: "Poppy's Sisters", text: "We KNOW. Tell Poppy you said so. She'll act annoyed for exactly one minute, then bloom brighter all day." }] },
+    ]}];
+}
+function cousinDialogue(i) {
+  const who = ["Cousin Violet", "Cousin Rose", "Cousin Buttercup"][i];
+  if (S.journey.cousinsWatered.includes(i)) return [
+    { who, text: `Look at me, ${name()}! Color! I remember color! Poppy visited yesterday — actually visited. The sisters say she cried. Don't tell her I know.` },
+    { who, text: "Small voices stopped first, you know. Ours. Thank you for hearing a small voice.", choices: [
+      { label: "You look wonderful 🌸", lines: [{ who, text: "I FEEL wonderful. Water and visiting. That's the recipe. Write it in your journal." }] },
+      { label: "Stay blooming", lines: [{ who, text: "I will if you keep visiting. That's the deal flowers make with the world." }] },
+    ]}];
+  const lines = [
+    { who, text: `…oh. A visitor. I'm ${who.split(" ")[1]}, Poppy's cousin. I used to be the brightest by the houses. Now look at me. Grey as a held breath.` },
+    { who, text: "Nobody came. That's all. Nobody came, and the color went where the visiting went. A dewdrop would help — the glowing ones, gathered with E. And staying a moment helps more.", choices: [
+      { label: "I'll bring you a dewdrop 💧", lines: [{ who, text: "You'd do that? For a grey little cousin? …Poppy said the reader was different. Poppy is never wrong about people. It's very annoying." }] },
+      { label: "I'm here now", lines: [{ who, text: "You are. Look — one petal already feels less grey. Visiting is water, reader. Remember that." }] },
+    ]}];
+  if (S.inventory.dewdrop > 0) lines.push({ who, text: "That glow in your bag — is that a dewdrop? For me?", choices: [
+    { label: "Water " + who + " 💧", action: () => {
+        S.inventory.dewdrop--;
+        S.journey.cousinsWatered.push(i); applyCousinVisuals();
+        sparkleBurst(cousinFlowers[i].x, 1.6, cousinFlowers[i].z, 0x9be7ff, 70, 2);
+        AudioMagic.repairSwell();
+        if (S.journey.cousinsWatered.length >= 3)
+          completeHelp("cousins", () => { S.inventory.gems += 15; },
+            "🌸 Poppy's cousins helped! +15 gems 💎", "The Cousins Bloom",
+            "Small voices stopped first. Three grey cousins, watered and visited, remembered their colors.");
+        else setTimeout(() => toast(`🌸 ${who} blooms again! (${S.journey.cousinsWatered.length}/3 cousins)`), 400);
+        markDirty(); refreshHud();
+        return [{ who, text: "COLOR. Oh, color, I missed you. Tell Poppy — tell her her cousin is back. Tell her to visit. Tell her I said she has to." }];
+      } },
+    { label: "Save the dewdrop", lines: [{ who, text: "Of course. Dewdrops keep. Grey cousins keep too, mostly. I'll be here, being patient and grey." }] },
+  ]});
+  return lines;
+}
+const CREATURE_TALK = [
+  { id: "bramble", name: "Bramble the Hedgehog", pos: () => hedgehog.g.position.clone().add(new THREE.Vector3(0, 1.1, 0)), r: 3.4, dialogue: brambleDialogue },
+  { id: "pip", name: "Pip the Frog", pos: () => frog.g.position.clone().add(new THREE.Vector3(0, 1.2, 0)), r: 3.4, dialogue: pipDialogue },
+  { id: "hoot", name: "Madame Hoot, Owl Librarian", pos: () => owl.g.position.clone().add(new THREE.Vector3(0, 1.6, 0)), r: 3.8, dialogue: hootDialogue },
+  { id: "bea", name: "Bea the Bee", r: 3.2, dialogue: beeDialogue,
+    pos: () => { let best = bees[0], bd = 1e9;
+      for (const b of bees) { const d = Math.hypot(player.position.x - b.g.position.x, player.position.z - b.g.position.z);
+        if (d < bd) { bd = d; best = b; } }
+      return best.g.position.clone(); } },
+  { id: "interior-cat", name: "Marmalade the Cat", pos: () => new THREE.Vector3(INT.x + 3.4, 0.8, INT.z - 3.4), r: 3.0,
+    dialogue: () => catDialogue("Marmalade the Cat", "Elder Marigold's cat, asleep by the fire.") },
+  { id: "koi-mirror", name: "The Koi", pos: () => new THREE.Vector3(-13.5, 0.6, -82.5), r: 4.2, dialogue: koiDialogue },
+  { id: "koi-grove", name: "The Grove Koi", pos: () => new THREE.Vector3(-13.5, 0.6, -183.5), r: 4.2, dialogue: koiDialogue },
+  { id: "sisters", name: "Poppy's Sisters", pos: () => new THREE.Vector3(-5.3, 1.6, 5.8), r: 2.6, dialogue: sistersDialogue },
+  ...cousinFlowers.map((f, i) => ({
+    id: "cousin" + i, name: ["Cousin Violet", "Cousin Rose", "Cousin Buttercup"][i],
+    pos: () => new THREE.Vector3(f.x, 1.5, f.z), r: 3.2, dialogue: () => cousinDialogue(i),
+  })),
+];
+
+/* Chests: one registry — village, meadows, interior. All openable. */
+const CHEST_REWARDS = {
+  meadowEast: { gold: 45, gems: 8, honeyCake: 1 },
+  pondWest: { gold: 35, gems: 12, starlightJar: 1 },
+  grannyRoom: { gold: 25, gems: 6, lanternOil: 1 },
+};
+const CHEST_DEFS = [
+  { id: "village", g: chest, lid: chestLid, x: 9.2, z: 12.5, reward: { gold: 30, gems: 5 }, opening: false,
+    opened: () => S.chestOpened, setOpened: () => { S.chestOpened = true; } },
+  ...journeyChests.map(c => ({ id: c.id, g: c.g, lid: c.lid, x: c.x, z: c.z,
+    reward: CHEST_REWARDS[c.id] || { gold: 30, gems: 5 }, opening: false,
+    opened: () => !!S.journey.chests[c.id], setOpened: () => { S.journey.chests[c.id] = true; } })),
+];
+function openChest(def) {
+  if (def.opened()) { toast("The chest is empty now — but it still sparkles a little. ✨"); return false; }
+  def.setOpened();
+  const text = applyChestReward(S.inventory, def.reward);
+  def.opening = true; AudioMagic.chestJingle();
+  sparkleBurst(def.x, 1.4, def.z, 0xffd166, 90, 2.2);
+  toast(`🎁 Treasure! ${text}<br>Check your Bag 🎒`);
+  markDirty(); refreshHud(); saveNow();
+  return true;
+}
+function resetChestVisuals() {
+  CHEST_DEFS.forEach(d => { d.opening = false; d.lid.rotation.x = d.opened() ? -1.85 : 0; });
+}
+
+/* Pickups + lore stones + signs: visible things are usable things. */
+const PICKUP_DEFS = [
+  { kind: "dewdrop", list: dewdropPickups, item: "dewdrop", stateKey: "dewdrops", label: "💧 Gather the dewdrop", toast: "💧 Dewdrop gathered! Poppy's grey cousins are thirsty." },
+  { kind: "clover", list: cloverPickups, item: "clover", stateKey: "cloversFound", label: "🍀 Pick the lucky clover", toast: "🍀 Lucky clover! Biscuit swears by these." },
+  { kind: "bubble", list: bubblePickups, item: "songBubble", stateKey: "bubbles", label: "🫧 Catch the song bubble", toast: "🫧 Song bubble caught! Pip the frog king is waiting." },
+  { kind: "apple", list: applePickups, item: "apple", stateKey: "apples", label: "🍎 Pick the apple", toast: "🍎 Apple picked! Bramble the hedgehog would love this." },
+  { kind: "page", list: pagePickups, item: "lostPage", stateKey: "pagesFound", label: "📄 Take the lost page", toast: "📄 Lost page found! Madame Hoot reads these." },
+];
+function collectPickup(def, p) {
+  if (S.journey[def.stateKey].includes(p.i)) return;
+  S.journey[def.stateKey].push(p.i);
+  S.inventory[def.item] = (S.inventory[def.item] || 0) + 1;
+  sparkleBurst(p.x, 1.3, p.z, 0xfff3b0, 50, 1.6); AudioMagic.sparkle();
+  toast(def.toast);
+  if (def.kind === "clover" && S.journey.cloversFound.length >= 3)
+    completeHelp("clovers", () => { S.inventory.gems += 15; },
+      "🍀 Three lucky clovers! +15 gems 💎", "Lucky Clovers",
+      "Biscuit swears luck is just visiting the right patches often enough. Three clovers say he's right.");
+  refreshPickups(); markDirty(); refreshHud(); saveNow();
+}
+const SIGN_READS = [
+  { id: "sign-old-road", x: 7.5, z: -88.5, title: "🪧 The Old Road Sign",
+    text: "🌲 The Old Road — not yet, brave reader",
+    extra: "Beyond the fallen tree: forest patches, far away. A promise for a later piece of the story. The road will open when every mile of it is earned." },
+  { id: "sign-thick-forest", x: -3.4, z: -136.5, title: "🪧 The Forest Signpost",
+    text: "🌲 The Thick Forest →",
+    extra: "The path winds deep. Rune-stones, silent birds, and a grove that finds you when you are ready — not before." },
+  { id: "sign-tobin-market", x: 12.2, z: 1.5, title: "🪧 Tobin's Market Sign",
+    text: "🧺 Tobin's Market",
+    extra: "Honey cakes 8 · lantern oil 12 · carrots 5 · seeds 15 · starlight jar 20. Visiting is free and encouraged." },
+];
+
 /* ---------------- Interactables ---------------- */
 const interactables = [
   { id: "fairy", label: () => "💬 Talk to Luma the Fairy", pos: () => fairy.g.position, r: 3.4,
@@ -2240,16 +2561,38 @@ const interactables = [
     act: () => { startDialogue(rabbitDialogue(), rabbit.g.position.clone().add(new THREE.Vector3(0, 1.7, 0)), () => { if (S.act2.m4 === 1 && !S.act2.invites.biscuit) { S.act2.invites.biscuit = true; toast("🐰 Biscuit accepts — carrot stall promised! (" + Object.keys(S.act2.invites).length + "/4 invited)"); inviteCheck(); } }); S.talked.rabbit = true; } },
   { id: "door", label: () => "🚪 Knock on the fairy house door", pos: () => new THREE.Vector3(-9.4, 1.2, 8.6), r: 3.0,
     act: () => { startDialogue(doorDialogue(), new THREE.Vector3(-9.6, 3.0, 8.8)); S.talked.door = true; AudioMagic.bell(); } },
-  { id: "chest", label: () => S.chestOpened ? "✨ The treasure chest (empty, but pretty)" : "🎁 Open the treasure chest!",
-    pos: () => chest.position, r: 2.8,
-    act: () => {
-      if (S.chestOpened) { toast("The chest is empty now — but it still sparkles a little. ✨"); return; }
-      S.chestOpened = true; S.inventory.gold += 30; S.inventory.gems += 5;
-      chestOpening = true; AudioMagic.chestJingle();
-      sparkleBurst(chest.position.x, 1.4, chest.position.z, 0xffd166, 90, 2.2);
-      toast("🎁 Treasure! +30 gold 🪙 and +5 gems 💎<br>Check your Bag 🎒");
-      markDirty(); refreshHud();
-    } },
+  ...CHEST_DEFS.map(def => ({
+    id: "chest-" + def.id, chestDef: def,
+    label: () => def.opened() ? "✨ Chest (empty, but pretty)" : "🎁 Open chest",
+    pos: () => new THREE.Vector3(def.x, 0.8, def.z), r: 3.6,
+    act: () => openChest(def),
+  })),
+  ...CREATURE_TALK.map(c => ({
+    id: "talk-" + c.id, label: () => "💬 Talk to " + c.name, pos: c.pos, r: c.r,
+    act: () => startDialogue(c.dialogue(), c.pos().clone().add(new THREE.Vector3(0, 1.0, 0))),
+  })),
+  ...PICKUP_DEFS.flatMap(def => def.list.map(pick => ({
+    id: "pickup-" + def.kind + pick.i, label: () => def.label,
+    pos: () => new THREE.Vector3(pick.x, 1.0, pick.z), r: 2.6,
+    when: () => S.fountainRepaired && !S.journey[def.stateKey].includes(pick.i),
+    act: () => collectPickup(def, pick),
+  }))),
+  ...loreStones.map(st => ({
+    id: "lore-" + st.id, label: () => "🪨 Read the lore stone",
+    pos: () => new THREE.Vector3(st.x, 1.2, st.z), r: 3.2,
+    act: () => startDialogue([{ who: st.title, text: st.text },
+      { who: "Wicka “Wick”", text: "The stones remember true things. I read them out loud so they stay remembered.", choices: [
+        { label: "Thank you, stone 🪨", lines: [{ who: st.title, text: "… (The little light on the stone glows a bit warmer. Stones appreciate manners.)" }] },
+      ]}], new THREE.Vector3(st.x, 2.6, st.z)),
+  })),
+  ...SIGN_READS.map(sg => ({
+    id: sg.id, label: () => "🪧 Read sign",
+    pos: () => new THREE.Vector3(sg.x, 1.8, sg.z), r: 3.4,
+    act: () => startDialogue([{ who: sg.title, text: sg.text },
+      { who: "Wicka “Wick”", text: sg.extra, choices: [
+        { label: "Got it 🪧", lines: [{ who: "Wicka “Wick”", text: "Signs are just visiting, in writing. Someone stood here and thought of you before you arrived." }] },
+      ]}], new THREE.Vector3(sg.x, 3.2, sg.z)),
+  })),
   { id: "fountain", label: () => S.questStep === 3 ? "⛲ Sprinkle the moonpetals in!" :
       S.fountainRepaired ? "⛲ The fountain is singing 🎶" : "⛲ The dry, grey fountain",
     pos: () => new THREE.Vector3(0, 1.5, 0), r: 5.2,
@@ -2434,13 +2777,16 @@ interactables.push(
       granny.g.position.clone().add(new THREE.Vector3(0, 1.2, 0))) },
 );
 
-let nearest = null, chestOpening = false, poppyOpen = 0;
+let nearest = null, poppyOpen = 0;
 function updatePrompt() {
   if (dialogue || !S.started) { $("prompt").hidden = true; $("talkBtn").hidden = true; nearest = null; return; }
   let best = null, bestD = 1e9;
   for (const it of interactables) {
+    if (it.id === "wick") continue; // Wick is Q/button — she never steals the prompt (lb00006)
+    if (it.when && !it.when()) continue;
     const p = it.pos(), d = Math.hypot(player.position.x - p.x, player.position.z - p.z);
-    if (d < it.r && d < bestD) { best = it; bestD = d; }
+    const score = d - (it.chestDef && !it.chestDef.opened() ? 1.4 : 0); // unopened chests win ties
+    if (d < it.r && score < bestD) { best = it; bestD = score; }
   }
   // moonpetal pickup prompt
   if (!best && S.questStep === 2) {
@@ -2455,7 +2801,8 @@ function updatePrompt() {
   if (best) {
     prompt.textContent = best.label() + (matchMedia("(hover:hover)").matches ? "  (E)" : "");
     prompt.hidden = false; $("talkBtn").hidden = false;
-    $("talkBtn").textContent = best.id === "chest" ? "🎁 Open" : best.id.startsWith("petal") ? "🌙 Pick"
+    $("talkBtn").textContent = best.id.startsWith("chest-") ? "🎁 Open chest" : best.id.startsWith("petal") ? "🌙 Pick"
+      : best.id.startsWith("pickup-") ? "✨ Gather" : best.id.startsWith("sign-") || best.id.startsWith("lore-") ? "🪧 Read"
       : best.id.startsWith("mend-") ? (S.mendUnlocked ? "✨ Mend" : "🌫️ Look") : "💬 Talk";
   } else { prompt.hidden = true; $("talkBtn").hidden = true; }
 }
@@ -2481,6 +2828,11 @@ const ITEM_INFO = {
   lanternOil: { icon: "🏮", name: "Lantern Oil", desc: "For path lanterns and dark places. Wick approves.", usable: false },
   carrot: { icon: "🥕", name: "Carrot", desc: "Biscuit currency. Also a snack.", usable: true },
   seeds: { icon: "🌱", name: "Seeds", desc: "Planting comes later in the story. Keep them safe.", usable: false },
+  dewdrop: { icon: "💧", name: "Dewdrop", desc: "For thirsty grey cousins. Watering is visiting.", usable: false },
+  clover: { icon: "🍀", name: "Lucky Clover", desc: "Biscuit swears luck is visiting the right patches often.", usable: false },
+  apple: { icon: "🍎", name: "Apple", desc: "Bramble the hedgehog, scholar of apples, would love this.", usable: true },
+  songBubble: { icon: "🫧", name: "Song Bubble", desc: "An echo, caught. Pip the frog king needs one.", usable: false },
+  lostPage: { icon: "📄", name: "Lost Page", desc: "Madame Hoot reads lost pages. Returning is the whole spell.", usable: false },
   bracelet: { icon: "🔔", name: "Aurelia's Bracelet", desc: "Turns listening into mending. Walk up to a faded place and press E to Mend it.", usable: true },
 };
 function openPanel(title, html) {
@@ -2549,7 +2901,8 @@ function showHelpOld() {
   openPanel("❓ How to Play", `<ul class="help-list">
     <li>🚶 <b>Walk:</b> WASD / arrow keys (desktop & iPad keyboard), or the round joystick</li>
     <li>🏃 <b>Run:</b> R key, Shift, or the Run button</li>
-    <li>👀 <b>Look around:</b> drag on the screen</li>
+    <li>👀 <b>Look around:</b> drag on the screen — the camera eases back behind her as she walks</li>
+    <li>🎁 <b>Chests:</b> walk up and press E, or tap the chest. 💧 <b>Water:</b> wade the shallows, swim the deep — she always crosses safely</li>
     <li>💬 <b>Talk:</b> walk up to someone, then E or the Talk button. Everyone can be talked to — even flowers and trees!</li>
     <li>🌲 <b>Explore:</b> the path south of the village winds into the Thick Forest. Follow the glowing rune-stones.</li>
     <li>✨ <b>Mend:</b> once Aurelia gives you her bracelet, walk up to a faded place and press E to wake it.</li>
@@ -2574,7 +2927,7 @@ $("soundBtn").onclick = () => { AudioMagic.on ? AudioMagic.disable() : AudioMagi
 
 /* ---------------- Controls ---------------- */
 const keys = {};
-let camYaw = S.camYaw || 0, camPitch = 0.42;
+let camYaw = S.camYaw || 0, camPitch = 0.42, dragHoldUntil = 0;
 addEventListener("keydown", e => {
   keys[e.key.toLowerCase()] = true;
   if (!S.started || openingActive) return;
@@ -2604,9 +2957,28 @@ addEventListener("pointermove", e => {
   dragging.x = e.clientX; dragging.y = e.clientY;
   e.preventDefault();
 }, { passive: false });
-const dragEnd = e => { if (dragging && e.pointerId === dragging.id) dragging = null; };
+const dragEnd = e => { if (dragging && e.pointerId === dragging.id) { dragging = null; dragHoldUntil = elapsed + 1.0; } };
 addEventListener("pointerup", dragEnd);
 addEventListener("pointercancel", dragEnd);
+// click/tap a treasure chest: opens it when close, Wick points when far
+{
+  const ray = new THREE.Raycaster(); let downAt = null;
+  canvas.addEventListener("pointerdown", e => { downAt = { x: e.clientX, y: e.clientY, t: performance.now() }; });
+  canvas.addEventListener("pointerup", e => {
+    if (!downAt || openingActive || !S.started || dialogue || !$("panel").hidden) return;
+    if (Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) > 9 || performance.now() - downAt.t > 450) return;
+    const ndc = new THREE.Vector2((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+    const hits = ray.intersectObjects(CHEST_DEFS.map(d => d.g), true);
+    if (!hits.length) return;
+    let obj = hits[0].object, def = null;
+    while (obj && !def) { def = CHEST_DEFS.find(d => d.g === obj); obj = obj.parent; }
+    if (!def) return;
+    const dist = Math.hypot(player.position.x - def.x, player.position.z - def.z);
+    if (dist <= 4.4) openChest(def);
+    else toast("🧚 Wick: “Treasure glints over there! Walk closer, then press E — or tap it again.”");
+  });
+}
 // joystick
 const joy = { x: 0, y: 0, id: null };
 const joyEl = $("joystick"), knob = $("joyKnob");
@@ -2705,15 +3077,9 @@ let shopDoor, shopCat, glowBook, glowBookCover, glowBookLight, shopDust, shopSig
   }
   // shop sign (canvas texture, plain material)
   {
-    const cv = document.createElement("canvas"); cv.width = 1024; cv.height = 160;
-    const c = cv.getContext("2d");
-    c.fillStyle = "#46305c"; c.fillRect(0, 0, 1024, 160);
-    c.strokeStyle = "#f2c14e"; c.lineWidth = 8; c.strokeRect(14, 14, 996, 132);
-    c.fillStyle = "#ffe9a8"; c.font = "700 74px Georgia, serif"; c.textAlign = "center"; c.textBaseline = "middle";
-    c.fillText("✦ The Corner Bookshop ✦", 512, 84);
-    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
-    shopSign = add(mesh(new THREE.BoxGeometry(6.4, 1.0, 0.14),
-      new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8 }), 0, 4.85, -4.95, false));
+    shopSign = makeSignBoard("corner-bookshop", "✦ The Corner Bookshop ✦",
+      { boardH: 1.0, maxBoardW: 6.6, fontPx: 74, bg: "#46305c", fg: "#ffe9a8" });
+    shopSign.position.set(0, 4.85, -4.95); add(shopSign);
   }
   // door (front wall, left) with glass panes + bell
   {
@@ -3079,7 +3445,7 @@ function enterWorld(fresh) {
     if (!nm) { $("nameInput").focus(); $("nameInput").placeholder = "Write your name here 💛"; return; }
     S = freshState(); S.name = nm; S.started = true;
     player.position.set(0, 0, 14); player.rotation.y = Math.PI; camYaw = 0; camPitch = 0.42;
-    chestLid.rotation.x = 0; refreshPetals();
+    resetChestVisuals(); refreshPetals(); refreshPickups(); applyCousinVisuals();
     fountainMats.stone.color.setHex(0x9aa0a8); fountainMats.trim.color.setHex(0x8a9098);
     fountainWater.visible = fountainTopWater.visible = fountainDrops.visible = false;
     fountainFlowers.forEach(f => { f.petals.forEach(p => p.material = mat(0xb8bcc4)); f.g.scale.setScalar(0.95); });
@@ -3123,10 +3489,21 @@ if (hadSave) {
 
 /* ---------------- Behavior profiles & main loop ---------------- */
 let walkPhase = 0, moveBlend = 0;
+const moveLatch = { active: false, ux: 0, uz: -1, wx: 0, wz: -1 };
+let waterSinkY = 0, rippleTimer = 0;
 const rabbitState = { mode: "pause", t: 2.5, from: rabbitPatches[0].clone(), to: rabbitPatches[1].clone(), hop: 0 };
 const clock = new THREE.Clock();
 let elapsed = 0, promptTimer = 0, autosaveTimer = 0;
 
+/* Water ripples: expanding fading rings at the surface */
+const ripples = [];
+function spawnRipple(x, y, z) {
+  const m = mesh(new THREE.RingGeometry(0.42, 0.55, 26),
+    new THREE.MeshBasicMaterial({ color: 0xeaf7ff, transparent: true, opacity: 0.75, depthWrite: false, side: THREE.DoubleSide }),
+    x, y, z, false);
+  m.rotation.x = -Math.PI / 2; scene.add(m);
+  ripples.push({ m, life: 0 });
+}
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.05); elapsed += dt;
@@ -3143,22 +3520,25 @@ function animate() {
   }
   const mag = Math.hypot(ix, iz);
   const moving = mag > 0.12;
+  const waterBefore = waterAt(player.position.x, player.position.z, S.fountainRepaired);
   if (moving) {
-    const nx = ix / Math.max(mag, 1), nz = iz / Math.max(mag, 1);
-    const sin = Math.sin(camYaw), cos = Math.cos(camYaw);
-    // camera looks toward -Z rotated by camYaw; forward = (−sin? ) derive from camera offset below
-    const fwdX = -Math.sin(camYaw), fwdZ = -Math.cos(camYaw);
-    const rightX = Math.cos(camYaw), rightZ = -Math.sin(camYaw);
-    const wx = rightX * nx + fwdX * (-nz), wz = rightZ * nx + fwdZ * (-nz);
-    const speed = (running || keys["shift"]) ? 8.2 : 4.6;
+    // heading latched in world space (W = away from camera at input start);
+    // camera then eases behind her without curving her path (lb00006)
+    const latch = resolveMoveHeading(ix, iz, camYaw, moveLatch);
+    const wx = latch.wx, wz = latch.wz;
+    const speed = ((running || keys["shift"]) ? 8.2 : 4.6) * Math.min(mag, 1) * waterBefore.speedFactor;
     player.position.x += wx * speed * dt;
     player.position.z += wz * speed * dt;
     const targetFacing = Math.atan2(wx, wz);
     player.rotation.y = angleLerp(player.rotation.y, targetFacing, 1 - Math.pow(0.0001, dt));
-    walkPhase += dt * (running || keys["shift"] ? 13 : 9.5);
+    walkPhase += dt * ((running || keys["shift"]) ? 13 : 9.5) * (waterBefore.state === "swim" ? 0.62 : waterBefore.state === "wade" ? 0.8 : 1);
     moveBlend = Math.min(1, moveBlend + dt * 6);
+    // camera faces where she walks: gentle yaw ease behind heading.
+    // Drag-pan overrides; after release + 1s grace it eases back.
+    if (!dragging && elapsed >= dragHoldUntil)
+      camYaw = easeYawBehind(camYaw, wx, wz, dt);
     markDirty();
-  } else moveBlend = Math.max(0, moveBlend - dt * 6);
+  } else { moveBlend = Math.max(0, moveBlend - dt * 6); moveLatch.active = false; }
   // collision: push out of circles, stay in world (not during the bookstore scene)
   for (const c of openingActive ? [] : colliders) {
     const dx = player.position.x - c.x, dz = player.position.z - c.z, d = Math.hypot(dx, dz), min = c.r + 0.42;
@@ -3180,12 +3560,42 @@ function animate() {
   // walk cycle: limbs swing opposite, bob, dress sway — never moonwalks (facing = travel)
   const swing = openingActive ? 0 : Math.sin(walkPhase) * 0.75 * moveBlend;
   if (!openingActive) {
-    girl.legL.rotation.x = swing; girl.legR.rotation.x = -swing;
-    girl.armL.rotation.x = -swing * 0.85; girl.armR.rotation.x = swing * 0.85;
-    player.position.y = Math.abs(Math.cos(walkPhase)) * 0.09 * moveBlend + Math.sin(t * 1.8) * 0.012;
+    const water = waterAt(player.position.x, player.position.z, S.fountainRepaired);
+    window.__water = water;
+    waterSinkY += (water.targetY - waterSinkY) * (1 - Math.pow(0.002, dt));
+    if (water.state === "swim") {
+      // swim: body lowered + leaned, alternating stroke, gentle bob — head
+      // always above water, never drown, always able to cross and exit
+      const stroke = Math.sin(walkPhase * 0.9);
+      girl.armL.rotation.x = stroke * 1.7 * Math.max(moveBlend, 0.25);
+      girl.armR.rotation.x = -stroke * 1.7 * Math.max(moveBlend, 0.25);
+      girl.legL.rotation.x = Math.sin(walkPhase * 1.8) * 0.45 * moveBlend;
+      girl.legR.rotation.x = -Math.sin(walkPhase * 1.8) * 0.45 * moveBlend;
+      player.rotation.x += (0.38 - player.rotation.x) * (1 - Math.pow(0.01, dt));
+      player.position.y = waterSinkY + Math.sin(t * 2.2) * 0.05;
+    } else if (water.state === "wade") {
+      girl.legL.rotation.x = swing * 0.8; girl.legR.rotation.x = -swing * 0.8;
+      girl.armL.rotation.x = -swing * 0.7 - 0.25; girl.armR.rotation.x = swing * 0.7 - 0.25; // arms lift clear of the water
+      player.rotation.x += (0.07 - player.rotation.x) * (1 - Math.pow(0.01, dt));
+      player.position.y = waterSinkY + Math.abs(Math.cos(walkPhase)) * 0.04 * moveBlend;
+    } else {
+      girl.legL.rotation.x = swing; girl.legR.rotation.x = -swing;
+      girl.armL.rotation.x = -swing * 0.85; girl.armR.rotation.x = swing * 0.85;
+      player.rotation.x += (0 - player.rotation.x) * (1 - Math.pow(0.01, dt));
+      player.position.y = waterSinkY + Math.abs(Math.cos(walkPhase)) * 0.09 * moveBlend + Math.sin(t * 1.8) * 0.012;
+    }
     girl.dress.rotation.z = Math.sin(walkPhase) * 0.05 * moveBlend;
     girl.headG.rotation.y = Math.sin(t * 0.6) * 0.06 * (1 - moveBlend);
-    girl.headG.rotation.x = 0;
+    girl.headG.rotation.x = water.state === "swim" ? -0.3 : 0;
+    // ripples + splashes while in water
+    if (water.state !== "dry") {
+      rippleTimer -= dt;
+      if (rippleTimer <= 0) {
+        rippleTimer = moving ? 0.32 : 0.9;
+        spawnRipple(player.position.x, water.surfaceY + 0.03, player.position.z);
+        if (moving) sparkleBurst(player.position.x, water.surfaceY + 0.25, player.position.z, 0x9be7ff, 10, 0.9);
+      }
+    }
   }
 
   /* camera: smooth third-person follow */
@@ -3274,6 +3684,9 @@ function animate() {
     arr.needsUpdate = true;
   }
   petalMeshes.forEach((p, i) => { if (p.g.visible) { p.g.rotation.y += dt * 1.6; p.g.position.y = Math.sin(t * 2 + i * 2) * 0.18; } });
+  bees.forEach(b => { const a = t * b.sp + b.ph;
+    b.g.position.set(b.cx + Math.cos(a) * b.r, 1.7 + Math.sin(t * 3.1 + b.ph) * 0.35, b.cz + Math.sin(a) * b.r);
+    b.g.rotation.y = -a; });
   if (fountainDrops.visible) {
     const arr = fountainDrops.geometry.attributes.position;
     for (let i = 0; i < arr.count; i++) {
@@ -3284,7 +3697,7 @@ function animate() {
     fountainWater.position.y = 0.88 + Math.sin(t * 2.4) * 0.015;
     fountainFlowers.forEach(f => { if (f.g.scale.x < 1.25) f.g.scale.setScalar(Math.min(1.25, f.g.scale.x + dt * 0.55)); });
   }
-  if (chestOpening && chestLid.rotation.x > -1.85) chestLid.rotation.x = Math.max(-1.85, chestLid.rotation.x - dt * 3.2);
+  CHEST_DEFS.forEach(d => { if (d.opening && d.lid.rotation.x > -1.85) d.lid.rotation.x = Math.max(-1.85, d.lid.rotation.x - dt * 3.2); });
   // sparkle bursts
   for (let i = bursts.length - 1; i >= 0; i--) {
     const b = bursts[i]; b.life += dt;
@@ -3386,6 +3799,11 @@ function animate() {
       const np = nearest.pos();
       sparkleBurst(np.x, np.y + 0.6, np.z, 0xffd9ec, 4, 0.35); // Wick's glow-ping: possibility, not solution
     }
+    for (const def of CHEST_DEFS) {
+      if (!def.opened() && Math.hypot(player.position.x - def.x, player.position.z - def.z) < 14
+          && Math.random() < dt * 1.3)
+        sparkleBurst(def.x, 1.5, def.z, 0xffd166, 5, 0.4); // treasure glints — Wick notices
+    }
     if (!S.act2.meadowSeen && player.position.z < -36) {
       S.act2.meadowSeen = true; markDirty();
       toast("🧚 Wick: “Rainbow Meadows! I've only heard rumors. Look — the flowers lean toward the road, like they're listening for visitors.”", 5600);
@@ -3398,6 +3816,12 @@ function animate() {
   autosaveTimer += dt;
   if (autosaveTimer > 6) { autosaveTimer = 0; if (S.started && !openingActive) saveNow(); }
 
+  for (let i = ripples.length - 1; i >= 0; i--) {
+    const r = ripples[i]; r.life += dt;
+    const sc = 1 + r.life * 2.6; r.m.scale.set(sc, sc, 1);
+    r.m.material.opacity = Math.max(0, 0.75 * (1 - r.life / 1.1));
+    if (r.life >= 1.1) { scene.remove(r.m); r.m.geometry.dispose(); r.m.material.dispose(); ripples.splice(i, 1); }
+  }
   renderer.render(scene, camera);
 }
 
@@ -3435,7 +3859,8 @@ function showHelp() {
   openPanel("❓ How to Play", `<ul class="help-list">
     <li>🚶 <b>Walk:</b> WASD / arrow keys, or the round joystick</li>
     <li>🏃 <b>Run:</b> R key, Shift, or the Run button</li>
-    <li>👀 <b>Look around:</b> drag on the screen</li>
+    <li>👀 <b>Look around:</b> drag on the screen — the camera eases back behind her as she walks</li>
+    <li>🎁 <b>Chests:</b> walk up and press E, or tap the chest. 💧 <b>Water:</b> wade the shallows, swim the deep — she always crosses safely</li>
     <li>💬 <b>Talk:</b> walk up to someone, then E or the Talk button. Flowers and trees talk too!</li>
     <li>🧚 <b>Ask Wick (Q):</b> your fairy guide notices possibilities — talkable folk, knockable doors, glinting treasure. She reveals, never solves.</li>
     <li>🏮 <b>Knock:</b> dark houses want visitors. Listen to why before you light.</li>
@@ -3458,5 +3883,5 @@ window.__lastBell = {
   nextDialogue: () => $("bubbleNext").click(),
   choose: i => document.querySelectorAll("#bubbleChoices button")[i]?.click(),
   dialogueText: () => dialogue ? $("bubbleName").textContent + ": " + $("bubbleText").textContent : null,
-  saveNow, version: "lb00005", aurelia, mendTargets, mendPlace, grantBracelet, objectiveText, get openingPhase() { return openingPhase; }, tapBook: tapGlowingBook,
+  saveNow, version: "lb00006", chests: CHEST_DEFS, openChest, creatures: CREATURE_TALK, signs: SIGNS, waterAt, get water() { return window.__water; }, aurelia, mendTargets, mendPlace, grantBracelet, objectiveText, get openingPhase() { return openingPhase; }, tapBook: tapGlowingBook,
 };
