@@ -104,3 +104,26 @@ installable PWA). Modeling quality here is Akito's baseline standard for any
   ground; look target never inherits her step bob. Harness
   `node tests/lb00009-harness.mjs` (42 assertions; flat camY variance
   ~4e-28, uphill step-freq amp 0.0066, downhill 0.0089).
+
+## Long road north (lb00016)
+
+- World expanded far north (bounds z to -545, x -260..330): wide varied
+  expanses between regions — hills, dips, outcrops, forest patches, a north
+  lake, an east-west stream with stepping stones. Walkable everywhere; only
+  solid trees/rocks/characters block. No restricted areas, no invisible walls.
+- **M8 The Way North:** Elder Marigold sends her to prepare — supplies
+  (2 honey cakes + 1 lantern oil), Madame Hoot's rune-stone research,
+  Tobin's quest ribbon (+ map fragment 2).
+- **M9 The First Forest Patch:** winding road north, rune-stone 1 hums,
+  Fern the deer (approach walking; she flees running feet), clearing chest.
+- **M10 The Clearing of Bells:** cross the north stream, rune-stone 2
+  harmonizes, whisper to the silent chimes, learn **Heartglow** (feelings
+  as soft color above denizens).
+- Beyond the bells: a misty arch hinting the hidden forest — hinted, not
+  entered (solid trunks, never an invisible wall). Aurelia/grove remain
+  unbuilt and invisible. Harness `node tests/lb00016-harness.mjs` (41).
+- Door mechanic (engine core, all houses): approach → **E Knock** /
+  **E Open door** / **E Close door**; E swings the hinged door with a creak,
+  walk through the doorway only — walls and glowing windows always block.
+  Locked / nobody-home answers in a dialogue bubble. Same in and out
+  (Marigold's interior included).
