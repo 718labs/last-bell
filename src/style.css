@@ -131,3 +131,8 @@ button{font:inherit;cursor:pointer}
 #runBtn span{font-size:14px;font-weight:900}
 #runBtn.on{background:linear-gradient(#ffe9a8,#f2c14e);outline:3px solid #b45a8c}
 .pin-btn{margin-top:8px;border:2px solid #b45a8c;background:#fff0f6;border-radius:999px;padding:8px 16px;font-weight:800;color:#7a2a52;min-height:44px}
+
+#slotPicker{display:flex;gap:8px;justify-content:center;margin-top:10px;flex-wrap:wrap}
+.slot-card{display:flex;flex-direction:column;gap:2px;align-items:center;padding:8px 12px;border-radius:14px;border:2px solid rgba(122,90,40,.35);background:rgba(255,250,238,.92);font:inherit;font-size:13px;cursor:pointer;min-width:150px}
+.slot-card:hover{border-color:#d9a441}
+.slot-card span{opacity:.75;font-size:12px}

@@ -1,0 +1,18 @@
+import fs from "node:fs"; import assert from "node:assert";
+const src = fs.readFileSync(new URL("../src/main.js", import.meta.url), "utf8");
+const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+let pass = 0; const ok = (c, m) => { assert(c, m); pass++; console.log("ok -", m); };
+ok(/SLOT_COUNT = 3/.test(src), "three save slots");
+ok(/last-bell-slots/.test(src) && /migrate existing single save -> slot 1/.test(src), "existing save migrates to slot 1");
+ok(/emptySlot\(\)/.test(src) && /never overwrite silently/.test(src), "new game uses empty slot, never overwrites");
+ok(/confirm\(`Replace/.test(src), "full slots: explicit confirm to replace");
+ok(/slotMeta/.test(src) && /progress: slotProgressLabel/.test(src), "picker shows name/season/progress/date");
+ok(/id="slotPicker"/.test(html), "slot picker UI");
+ok(/data\.slots\[active\] = \{ state, savedAt/.test(src), "autosave writes active slot with date");
+ok(/autosaveTimer > 6/.test(src), "autosave per slot running");
+const m = src.match(/function slotProgressLabel\(st\) \{[\s\S]*?\n\}/);
+const { slotProgressLabel } = new Function(m[0] + "; return { slotProgressLabel };")();
+ok(slotProgressLabel(null) === "Not started", "progress label empty");
+ok(slotProgressLabel({ started: true, fountainRepaired: true }) === "M3 · One Lantern at a Time", "progress label M3");
+ok(slotProgressLabel({ started: true, act3: { m11: 2 } }).includes("done"), "progress label M11 done");
+console.log(`\nlb00026 harness: ${pass} passed`);

@@ -219,3 +219,13 @@ Verify: `node tests/lb00018-harness.mjs`.
 - Seasonal routines: Wren & Willa roam lavender field (spring), village
   pond (summer), market (autumn), plaza (winter). Seasonal dialogue lines.
 - Harness: tests/lb00025-harness.mjs (8 assertions).
+
+
+## lb00026 — multiple save slots
+- 3 save slots, autosave per active slot (6s + dirty saves), existing
+  single save migrates to slot 1 automatically.
+- Slot picker on the choice screen: name, quest progress, season/day,
+  saved date per slot; tap to continue that story.
+- New story always goes in an empty slot — never overwrites. If all
+  three are full, replacing one needs an explicit confirm.
+- Harness: tests/lb00026-harness.mjs (11 assertions).

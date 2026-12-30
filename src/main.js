@@ -1,4 +1,4 @@
-// The Last Bell of the Listening Kingdom — the long way to Aurelia (lb00025).
+// The Last Bell of the Listening Kingdom — the long way to Aurelia (lb00026).
 // Terra Engine: vendored Three.js + dual-slot SaveSystem (@terra/engine-state).
 // Clean game code; plain materials only (Desktop Safari lesson from Hell Creek).
 import * as THREE from "three";
@@ -575,7 +575,58 @@ function openingSteer(vx, vz, dx, dz, maxSpeed, dt, arrive) {
 /* ---- end lb00017 pure logic ---- */
 
 /* ---------------- State & save ---------------- */
-const saveSystem = new SaveSystem({ key: "last-bell-save" });
+/* lb00026 multiple save slots + autosave per slot. Existing save migrates
+   to slot 1. New game uses an empty slot, never overwrites. */
+const SLOT_COUNT = 3;
+function slotProgressLabel(st) {
+  if (!st || !st.started) return "Not started";
+  const a3 = st.act3 || {}, a2 = st.act2 || {};
+  if (a3.m11 >= 2) return "M11 · Silver Hoofprints done";
+  if (a3.m10 >= 2) return "M11 · The Silver Hoofprints";
+  if (a3.m9 >= 2) return "M10 · Clearing of Bells";
+  if (a3.m8 >= 2) return "M9 · First Forest Patch";
+  if (a2.m7 >= 2) return "M8 · The Way North";
+  if (a2.m6 >= 3) return "M7 · Whispers";
+  if (a2.m5 >= 5) return "M6 · Something Glinting";
+  if (a2.m4 >= 2) return "M5 · Owl's Spectacles";
+  if (a2.m3 >= 2) return "M4 · Market of Visiting";
+  if (st.fountainRepaired) return "M3 · One Lantern at a Time";
+  return "M2 · The Dry Fountain";
+}
+const saveSystem = (() => {
+  const KEY = "last-bell-slots", ACTIVE = "last-bell-active-slot";
+  let data = null;
+  try { data = JSON.parse(localStorage.getItem(KEY) || "null"); } catch { data = null; }
+  if (!data || !data.slots) {
+    data = { slots: {} };
+    try { // migrate existing single save -> slot 1
+      const legacy = new SaveSystem({ key: "last-bell-save" }).load();
+      if (legacy) data.slots[1] = { state: legacy, savedAt: Date.now() };
+    } catch {}
+    try { localStorage.setItem(KEY, JSON.stringify(data)); } catch {}
+  }
+  let active = parseInt(localStorage.getItem(ACTIVE) || "1", 10);
+  if (!(active >= 1 && active <= SLOT_COUNT)) active = 1;
+  const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch {} };
+  return {
+    get activeSlot() { return active; },
+    slots: () => data.slots,
+    slotMeta(n) {
+      const sl = data.slots[n];
+      if (!sl || !sl.state || !sl.state.started) return null;
+      const st = sl.state, season = seasonAt(st.dayFloat || 0);
+      return { name: st.name || "Amy", season: season.icon + " " + season.name + " · Day " + season.dayOfSeason,
+        progress: slotProgressLabel(st),
+        date: sl.savedAt ? new Date(sl.savedAt).toLocaleDateString(undefined,
+          { month: "short", day: "numeric" }) + " " +
+          new Date(sl.savedAt).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }) : "" };
+    },
+    emptySlot() { for (let n = 1; n <= SLOT_COUNT; n++) if (!this.slotMeta(n)) return n; return 0; },
+    setActive(n) { active = n; try { localStorage.setItem(ACTIVE, String(n)); } catch {} },
+    load() { const sl = data.slots[active]; return sl ? sl.state : null; },
+    save(state) { data.slots[active] = { state, savedAt: Date.now() }; persist(); },
+  };
+})();
 const freshState = () => ({
   name: "", started: false,
   pos: [0, 14], facing: Math.PI, camYaw: 0,
@@ -5785,7 +5836,7 @@ let openingLookSmooth = null; // smoothed look target: never an instant switch
 let glowAmt = 0;              // book glow/ease-out ramp, monotonic 0->1
 let bookFrom = null;          // pickup starts where the book actually is
 let namePromptCount = 0, namePromptSuppressed = false; // lb00009: one prompt per new story
-const hadSave = !!(S.started && S.name);
+const hadSave = !!(S.started && S.name) || [1,2,3].some(n => saveSystem.slotMeta(n));
 let captionCurrent = undefined, captionTimer = null;
 function setCaption(text) {
   // Crossfade: fade the old line out, swap text in the dark, fade in.
@@ -6131,9 +6182,46 @@ function enterWorld(fresh) {
 const safeAudio = () => { try { AudioMagic.enable(); refreshSoundBtn(); } catch {} };
 $("beginBtn").onclick = () => { enterWorld(true); safeAudio(); };
 $("continueBtn").onclick = () => { enterWorld(false); safeAudio(); };
+function renderSlotPicker(replaceMode = false) {
+  const box = $("slotPicker"); if (!box) return;
+  box.innerHTML = "";
+  for (let n = 1; n <= SLOT_COUNT; n++) {
+    const meta = saveSystem.slotMeta(n);
+    const card = document.createElement("button");
+    card.type = "button"; card.className = "slot-card";
+    card.innerHTML = meta
+      ? `<b>Slot ${n} · ${meta.name}</b><span>${meta.progress}</span><span>${meta.season} · ${meta.date}</span>`
+      : `<b>Slot ${n}</b><span>Empty — a story waiting to happen</span>`;
+    card.onclick = () => {
+      if (replaceMode && meta) {
+        if (!confirm(`Replace ${meta.name}'s story in slot ${n} with a brand-new story?`)) return;
+        saveSystem.setActive(n); $("newStoryBtn").onclick = null;
+        openingRestarting = false;
+        const empty = n; saveSystem.setActive(empty);
+        fadeOutEl($("choiceBox"));
+        const fade = $("fadeWhite"); fade.classList.add("quick", "on");
+        setTimeout(() => { startOpeningScene(true);
+          requestAnimationFrame(() => fade.classList.remove("on"));
+          setTimeout(() => fade.classList.remove("quick"), 700); }, 520);
+        return;
+      }
+      if (!meta) { saveSystem.setActive(n); $("newStoryBtn").click(); return; }
+      if (n === saveSystem.activeSlot) { enterWorld(false); safeAudio(); }
+      else { saveSystem.setActive(n); location.reload(); } // load that slot cleanly
+    };
+    box.appendChild(card);
+  }
+}
+renderSlotPicker();
 let openingRestarting = false;
 $("newStoryBtn").onclick = () => {
   if (openingRestarting) return;
+  const empty = saveSystem.emptySlot();
+  if (!empty) { // never overwrite silently: she must pick a slot to replace
+    setCaption("All three story slots are full. Choose a slot below to replace it with a new story.");
+    renderSlotPicker(true); return;
+  }
+  saveSystem.setActive(empty); // new game in the empty slot; others untouched
   openingRestarting = true; safeAudio();
   fadeOutEl($("choiceBox"));
   const fade = $("fadeWhite");
@@ -7017,5 +7105,5 @@ window.__lastBell = {
   nextDialogue: () => $("bubbleNext").click(),
   choose: i => document.querySelectorAll("#bubbleChoices button")[i]?.click(),
   dialogueText: () => dialogue ? $("bubbleName").textContent + ": " + $("bubbleText").textContent : null,
-  saveNow, wick, wickAnchor, wickFollowStep, placeWickAtShoulder, northRefs, act3Stage, m8SuppliesReady, version: "lb00025", chests: CHEST_DEFS, openChest, creatures: CREATURE_TALK, signs: SIGNS, waterAt, get water() { return window.__water; }, aurelia, mendTargets, mendPlace, grantBracelet, objectiveText, terrainHeightAt, slopeSpeedFactor, softBound, whisperCount, canRevealName, hiddenCreatures, toggleGlasses, interactables, get openingPhase() { return openingPhase; }, tapBook: tapGlowingBook, enterWorld, showNameBox, openingWatchdogAction, uiOpen, dialogueKeyAction, get namePromptCount() { return namePromptCount; }, get enteringWorld() { return enteringWorld; },
+  saveNow, wick, wickAnchor, wickFollowStep, placeWickAtShoulder, northRefs, act3Stage, m8SuppliesReady, version: "lb00026", chests: CHEST_DEFS, openChest, creatures: CREATURE_TALK, signs: SIGNS, waterAt, get water() { return window.__water; }, aurelia, mendTargets, mendPlace, grantBracelet, objectiveText, terrainHeightAt, slopeSpeedFactor, softBound, whisperCount, canRevealName, hiddenCreatures, toggleGlasses, interactables, get openingPhase() { return openingPhase; }, tapBook: tapGlowingBook, enterWorld, showNameBox, openingWatchdogAction, uiOpen, dialogueKeyAction, get namePromptCount() { return namePromptCount; }, get enteringWorld() { return enteringWorld; },
 };
