@@ -136,3 +136,18 @@ button{font:inherit;cursor:pointer}
 .slot-card{display:flex;flex-direction:column;gap:2px;align-items:center;padding:8px 12px;border-radius:14px;border:2px solid rgba(122,90,40,.35);background:rgba(255,250,238,.92);font:inherit;font-size:13px;cursor:pointer;min-width:150px}
 .slot-card:hover{border-color:#d9a441}
 .slot-card span{opacity:.75;font-size:12px}
+
+/* lb00045 creator panel */
+.create-wrap{display:flex;gap:16px;flex-wrap:wrap}
+#createPreview{width:300px;max-width:100%;height:240px;border-radius:18px;border:3px solid #d8c8f0;flex:0 0 auto}
+.create-controls{flex:1 1 300px;min-width:min(300px,100%)}
+.create-row{display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+.create-label{font-weight:900;text-transform:capitalize;min-width:64px;color:#7a2a52}
+.chip-row{display:flex;gap:6px;flex-wrap:wrap}
+.chip{min-height:44px;border:2px solid #d8c8f0;background:#fbf7ff;border-radius:999px;padding:8px 14px;font-weight:700;color:#3d2c4e}
+.chip.on{background:linear-gradient(#ffe9a8,#f2c14e);border-color:#b45a8c;outline:2px solid #b45a8c}
+.swatch{width:44px;height:44px;border-radius:50%;border:3px solid #d8c8f0;padding:0}
+.swatch.on{border-color:#b45a8c;outline:3px solid #b45a8c;transform:scale(1.12)}
+#createName{flex:1 1 160px;min-height:48px;font:inherit;font-size:18px;padding:10px 16px;border-radius:999px;border:3px solid #f2c14e;background:#fffdf4;color:#3d2c4e;outline:none}
+#createGo{width:100%;min-height:60px;border:0;border-radius:999px;font-size:21px;font-weight:900;color:#4a2c00;background:linear-gradient(#ffe9a8,#f2c14e);box-shadow:0 6px 18px #0004;margin-top:6px}
+#createGo:active{transform:scale(.97)}

@@ -351,3 +351,13 @@ Verify: `node tests/lb00018-harness.mjs`.
   Rabbit Cakes (repeatable), Pip's Lift, Chime Tuning, Skyroot's Winter,
   Bellamy's Dusting, Maestro's Half-Tune, First Flower, First Creature,
   A Garden of Her Own. All 32 graph side quests now in the journal.
+
+## lb00045 — Freeform creation system
+Seedling (flowers) and Kindling (creatures) open a creator: mix-and-match
+parts (petal shape/stem/leaves/sparkle/size; body/ears/wings/tail/head/size),
+12 colors x2, a name she types or rolls, live preview, surprise-me random.
+HUD ✨ Create button / C key / Bag Use. Creations plant/kindle in front of
+her on appropriate outdoor land, persist in the save (legacy Seedling
+flowers migrate in), sway/wander/hop, talk back with visit counts, and are
+recorded in the journal's Book of Creations. S30/S31/S32 complete through
+real creations (S32: 10 designed flowers in one region).

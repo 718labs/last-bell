@@ -1,4 +1,4 @@
-// The Last Bell of the Listening Kingdom — M23 Great Lantern + M24 Birds Tune (lb00044).
+// The Last Bell of the Listening Kingdom — freeform creation system (lb00045).
 // Terra Engine: vendored Three.js + dual-slot SaveSystem (@terra/engine-state).
 // Clean game code; plain materials only (Desktop Safari lesson from Hell Creek).
 import * as THREE from "three";
@@ -671,20 +671,20 @@ const SIDE_DEFS = [
           [300,-262,"🎼 Carry the half-tune to the canopy chimes","Chimes complete the phrase. The half-tune is whole, reader."]],
    reward:{gems:25}, done:"Whole tune, three choirs. The birds are ready to learn it from you now." },
  { id:"s30", title:"🌱 Side · First Flower", unlock:"m14",
-   objective:"Create and plant your first named flower in a healed region with Seedling.",
+   objective:"Design your first flower with Seedling (✨ Create button, C key, or Bag) — petals, colors, name — and plant it in a healed region.",
    giver:[0,-68,"Mother Sunflower","Seedling is yours, little gardener. Plant a flower, name it kindly, in a healed place. Created things live, and they talk. The Book of Creations opens with your first."],
    steps:[[6,-60,"🌱 Plant your first named flower","Soil, seed, name spoken aloud — and a sprout with opinions. It says hello. It will keep saying it."]],
    reward:{gems:20,page:["First Flower","I planted a flower and named it, and it talked back. Created things live. The Book of Creations opens."]},
    done:"Your first creation blooms. Visit it sometimes — creations love visiting most of all." },
  { id:"s31", title:"✨ Side · First Creature", unlock:"m20",
-   objective:"Kindle your first small creature friend and let it choose a home region.",
+   objective:"Design your first creature with Kindling (✨ Create button, C key, or Bag) — body, ears, wings, name — and let it choose a home region.",
    giver:[-285,-430,"Gardener Frost","Kindling, mystic: make something small and alive, name it kindly. It will follow you a day, then choose its home. Creatures choose; we just introduce them to the world."],
    steps:[[-278,-422,"✨ Kindle your first creature","A sprout-sprite blinks awake, shakes dew from its ears, and decides you are wonderful. It follows, humming."],
           [0,-68,"✨ Let your creature choose its home","The meadows. Of course the meadows — flowers, rainbows, an audience. It waves from a sunflower. Home, chosen."]],
    reward:{gems:25,page:["First Creature","I kindled a sprout-sprite and named it kindly. It followed me, then chose the meadows as home. Creations choose; we introduce them to the world."]},
    done:"A creature of yours lives in the meadows now. Denizens will tell you how it's doing." },
  { id:"s32", title:"🌷 Side · A Garden of Her Own", unlock:"m14",
-   objective:"Plant 10 created flowers in one region — your garden, your sparkle.",
+   objective:"Plant 10 flowers you designed in one region — your garden, your sparkle. (✨ Create / C key)",
    giver:[40,-77.6,"Widow Hazel","A garden of your own, dear. Ten flowers you created, planted in one place — beside your house would do nicely. Gardens are how houses say hello."],
    steps:[[46,-78,"🌷 Plant created flowers by your house","One by one, named and loved. The beds fill with your colors."],
           [34,-78,"🌷 Plant more created flowers","More! The garden is becoming a sentence only you could write."],
@@ -1059,7 +1059,7 @@ const freshState = () => ({
   side: { houses: [], witch: false, fish: {}, housesReward: false, fishReward: false, seasonsSeen: {}, seasonsReward: false }, dayFloat: 0,
   pinnedQuest: "",
   act5: { m25: 0, m26: 0, m27: 0, rope: false, bellRung: false, festival: false, lastPage: "", bookChoice: "", returned: false, postEnding: false },
-  houseQuest: { step: 0, owned: false, visits: 0 }, sideQuests: {},
+  houseQuest: { step: 0, owned: false, visits: 0 }, sideQuests: {}, creations: [],
   act4: { choir: false, sunflower: false, seedling: false, planted: [], m16: 0, feast: false, hearth: false, binocular: false, m17: 0, crew: false, waterfall: false, dewdropSpell: false, m18: 0, oldestOak: false, untangle: false, m19: 0, ember: false, heartCrystal: false, m20: 0, frozenGarden: false, kindling: false, sunbeam: false, m21: 0, shards: [], starsReturned: false, fireflyLantern: false, m22: 0, canopyLanterns: false, lift: false, leafGlider: false, m23: 0, greatLantern: false, m24: 0, birdsTune: false },
   act3: { m8: 0, supplies: false, hoot: false, ribbon: false,
     m9: 0, rune1: false, fern: false, m10: 0, rune2: false, chimes: false, m11: 0, prints: 0, rune3: false, m12: 0, glasses2: false, m13: 0, m14: 0, m15: 0 },
@@ -1118,6 +1118,14 @@ S.houseQuest = Object.assign({ step: 0, owned: false, visits: 0 }, S.houseQuest 
 S.sideQuests = S.sideQuests || {};
 S.act4 = Object.assign({ choir: false, sunflower: false, seedling: false, planted: [], m16: 0, feast: false, hearth: false, binocular: false, m17: 0, crew: false, waterfall: false, dewdropSpell: false, m18: 0, oldestOak: false, untangle: false, m19: 0, ember: false, heartCrystal: false, m20: 0, frozenGarden: false, kindling: false, sunbeam: false, m21: 0, shards: [], starsReturned: false, fireflyLantern: false, m22: 0, canopyLanterns: false, lift: false, leafGlider: false, m23: 0, greatLantern: false, m24: 0, birdsTune: false }, S.act4 || {});
 if (!Array.isArray(S.act4.planted)) S.act4.planted = [];
+if (!Array.isArray(S.creations)) S.creations = [];
+{ // lb00045: legacy Seedling flowers become named creations (nothing lost)
+  const legacy = S.act4.planted.filter(p => !S.creations.some(c => c.kind === "flower" && c.x === p.x && c.z === p.z && c.name === p.n));
+  for (const p of legacy) S.creations.push({ kind: "flower", id: "legacy" + p.x + "_" + p.z,
+    name: p.n || "Hope", shape: "round", stem: "straight", leaves: "two", sparkle: "yes",
+    size: "medium", color: ({0xff8fa3:"rose",0xffd166:"sunny",0xc77dff:"violet",0x9be7ff:"sky",0xffa26b:"peach",0xffffff:"snow"})[p.c] || "rose", color2: "sunny",
+    x: p.x, z: p.z, region: (regionAt(p.x, p.z) || {}).name || "the wilds", born: 0, visits: 0 });
+}
 let saveTimer = 0;
 function saveNow() {
   const inInt = inAnyInterior(player.position.x, player.position.z);
@@ -5423,6 +5431,8 @@ function refreshHud() {
   $("hudGold").textContent = S.inventory.gold;
   const obj = $("objective"); obj.textContent = objectiveText(); obj.hidden = !S.started;
   const br = $("hudBracelet"); if (br) br.hidden = !S.bracelet;
+  const cb = $("createBtn");
+  if (cb) cb.hidden = !(S.act4 && (S.act4.seedling || S.act4.kindling));
   const gb = $("glassesBtn");
   if (gb) { gb.hidden = S.inventory.magicGlasses <= 0; gb.classList.toggle("on", !!S.act2.glassesOn); }
 }
@@ -7246,32 +7256,522 @@ function wakeMotherSunflower() {
     { who: "Wicka “Wick”", text: "ACT IV, mystic! Regions in any order now — Hollow hearth, Mirror Lake, the old forest, and more heart-places waking as we reach them. The Kingdom Heart is on your journal. Look at it glow." },
   ];
 }
-function plantSeedling() {
-  if (!S.act4.seedling) { toast("🌱 Seedling comes from the Mother Sunflower, once she wakes."); return; }
-  if (S.act4.planted.length >= 80) { toast("🌱 The kingdom is full of your flowers, mystic. Visit them!"); return; }
-  const cols = [0xff8fa3, 0xffd166, 0xc77dff, 0x9be7ff, 0xffa26b, 0xffffff];
-  const names = ["Hope", "Patience", "Morning", "Listening", "Courage", "Visiting", "Kindness", "Wonder"];
-  const i = S.act4.planted.length;
-  const x = player.position.x + Math.sin(player.rotation.y) * 1.6;
-  const z = player.position.z + Math.cos(player.rotation.y) * 1.6;
-  const rec = { x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10,
-    c: cols[i % cols.length], n: names[i % names.length] + (i >= names.length ? " " + (Math.floor(i / names.length) + 1) : "") };
-  S.act4.planted.push(rec);
-  const f = makeFlower(rec.x, rec.z, 1.35, rec.c, 0xffe29a);
-  (window.__plantedFlowers = window.__plantedFlowers || []).push(f.g);
-  sparkleBurst(rec.x, terrainHeightAt(rec.x, rec.z) + 1.6, rec.z, 0x95d5b2, 70, 2);
-  AudioMagic.mendChime();
-  toast(`🌱 Seedling! You planted <b>${rec.n}</b>. Visit ${rec.n} sometimes — named flowers are never forgotten. (${S.act4.planted.length} planted)`, 5200);
-  markDirty(); saveNow();
+function plantSeedling() { openCreator("flower"); } // lb00045 freeform creator
+
+/* ===== lb00045 freeform creation system (Seedling + Kindling) =====
+   Mix-and-match parts + colors + a name she chooses. Created flowers and
+   creatures persist in the save, live in the world, talk back, and are
+   recorded in the journal's Book of Creations. Replaces scripted S30-S32. */
+const CREATION_COLORS = [
+  ["rose", 0xff8fa3], ["sunny", 0xffd166], ["violet", 0xc77dff], ["sky", 0x74c0e8],
+  ["peach", 0xffa26b], ["mint", 0x95d5b2], ["snow", 0xffffff], ["berry", 0xe2729b],
+  ["lavender", 0xb8a9e8], ["coral", 0xff7f6b], ["teal", 0x4ecdc4], ["gold", 0xf2b544],
+];
+const FLOWER_PARTS = {
+  shape: [["round", "🌸 Round petals"], ["pointy", "🌼 Pointy petals"], ["star", "⭐ Star petals"], ["bell", "🔔 Bell petals"]],
+  stem: [["straight", "🌿 Straight stem"], ["curvy", "〰️ Curvy stem"], ["tall", "🌱 Tall stem"]],
+  leaves: [["two", "🍃 Two leaves"], ["many", "🌿 Leafy"], ["none", "✨ No leaves"]],
+  sparkle: [["yes", "✨ Sparkles"], ["no", "🌸 Plain"]],
+  size: [["small", "🤏 Small"], ["medium", "🌷 Medium"], ["big", "🌻 Big"]],
+};
+const CREATURE_PARTS = {
+  body: [["round", "🫧 Round body"], ["long", "🐛 Long body"], ["tall", "🦒 Tall body"]],
+  ears: [["round", "🐻 Round ears"], ["pointy", "🦊 Pointy ears"], ["floppy", "🐰 Floppy ears"], ["none", "🥚 No ears"]],
+  wings: [["none", "🐾 No wings"], ["butterfly", "🦋 Butterfly wings"], ["leaf", "🍃 Leaf wings"]],
+  tail: [["none", "✨ No tail"], ["curly", "🌀 Curly tail"], ["star", "⭐ Star tail"], ["leafy", "🌿 Leafy tail"]],
+  sprout: [["sprout", "🌱 Head sprout"], ["flower", "🌸 Head flower"], ["horn", "🦄 Tiny horn"], ["none", "✨ Plain head"]],
+  size: [["small", "🤏 Small"], ["medium", "🐰 Medium"], ["big", "🐻 Big"]],
+};
+const CREATION_NAMES = {
+  flower: ["Hope", "Patience", "Morning", "Listening", "Courage", "Visiting", "Kindness", "Wonder",
+    "Petal", "Sunny", "Twinkle", "Brave", "Gentle", "Honey", "Rainbow", "Wish"],
+  creature: ["Pip", "Sprout", "Button", "Dewdrop", "Mochi", "Puddle", "Biscuit Jr.", "Twinkle",
+    "Fern", "Pebble", "Honey", "Wisp", "Clover", "Bubble", "Socks", "Mumble"],
+};
+const creationColorHex = name => (CREATION_COLORS.find(c => c[0] === name) || CREATION_COLORS[0])[1];
+const creationColorCss = name => "#" + creationColorHex(name).toString(16).padStart(6, "0");
+function defaultCreationDraft(kind) {
+  return kind === "flower"
+    ? { kind, name: "", shape: "round", stem: "straight", leaves: "two", sparkle: "yes",
+        size: "medium", color: "rose", color2: "sunny" }
+    : { kind, name: "", body: "round", ears: "round", wings: "none", tail: "curly",
+        sprout: "sprout", size: "medium", color: "mint", color2: "snow" };
 }
-function restorePlanted() {
-  for (const g of (window.__plantedFlowers || [])) scene.remove(g);
-  window.__plantedFlowers = [];
-  for (const rec of (S.act4.planted || [])) {
-    const f = makeFlower(rec.x, rec.z, 1.35, rec.c, 0xffe29a);
-    window.__plantedFlowers.push(f.g);
+function randomCreationDraft(kind) {
+  const d = defaultCreationDraft(kind), pick = a => a[Math.floor(Math.random() * a.length)][0];
+  const parts = kind === "flower" ? FLOWER_PARTS : CREATURE_PARTS;
+  for (const k of Object.keys(parts)) d[k] = pick(parts[k]);
+  d.color = pick(CREATION_COLORS); d.color2 = pick(CREATION_COLORS);
+  d.name = CREATION_NAMES[kind][Math.floor(Math.random() * CREATION_NAMES[kind].length)];
+  return d;
+}
+const creationFlowers = () => (S.creations || []).filter(c => c.kind === "flower");
+const creationCreatures = () => (S.creations || []).filter(c => c.kind === "creature");
+function gardenBest() { // most created flowers in one region (S32)
+  const by = {};
+  for (const f of creationFlowers()) by[f.region || "the wilds"] = (by[f.region || "the wilds"] || 0) + 1;
+  const top = Object.entries(by).sort((a, b) => b[1] - a[1])[0];
+  return top ? { region: top[0], count: top[1] } : { region: "", count: 0 };
+}
+/* Where may she create? Outdoors, on land, not in a doorway/wall/water. */
+function creationSpot() {
+  const x = player.position.x + Math.sin(player.rotation.y) * 2.0;
+  const z = player.position.z + Math.cos(player.rotation.y) * 2.0;
+  if (inAnyInterior(player.position.x, player.position.z) || x > 1000)
+    return { ok: false, why: "Creations need open sky, brave reader — step outside first. 🌤️" };
+  if (x < WORLD_BOUNDS.minX + 2 || x > WORLD_BOUNDS.maxX - 2 || z < WORLD_BOUNDS.minZ + 2 || z > WORLD_BOUNDS.maxZ - 2)
+    return { ok: false, why: "The road ends here — creations deserve room to live. Walk back a little. 🌿" };
+  const w = waterAt(x, z, S.fountainRepaired);
+  if (w.state !== "dry" && !w.ice)
+    return { ok: false, why: "Too wet there! Creations like dry, kind ground. Try the shore. 💧" };
+  for (const c of colliders)
+    if (Math.hypot(x - c.x, z - c.z) < c.r + 0.55)
+      return { ok: false, why: "Something already lives right there. A step to the side, and try again. 🌿" };
+  return { ok: true, x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10 };
+}
+const creationLive = []; // {rec, g, head?, phase, home:{x,z}, heading, hop}
+function makeCreatedFlower(rec) {
+  const sc = rec.size === "small" ? 0.95 : rec.size === "big" ? 1.9 : 1.4;
+  const g = new THREE.Group();
+  g.position.set(rec.x, terrainHeightAt(rec.x, rec.z), rec.z); g.scale.setScalar(sc);
+  const stemH = rec.stem === "tall" ? 1.45 : 1.0;
+  const stemMat = mat(0x4d9c58);
+  if (rec.stem === "curvy") {
+    for (let i = 0; i < 4; i++) {
+      const seg = mesh(new THREE.CylinderGeometry(0.045, 0.055, stemH / 4 + 0.05, 8), stemMat,
+        Math.sin(i * 1.1) * 0.13, (i + 0.5) * stemH / 4, 0);
+      seg.rotation.z = Math.cos(i * 1.1) * 0.35; g.add(seg);
+    }
+  } else g.add(mesh(new THREE.CylinderGeometry(0.045, 0.07, stemH, 8), stemMat, 0, stemH / 2, 0));
+  const leafCount = rec.leaves === "many" ? 5 : rec.leaves === "two" ? 2 : 0;
+  for (let i = 0; i < leafCount; i++) {
+    const s = i % 2 ? 1 : -1, a = i * 1.26;
+    const leaf = mesh(new THREE.SphereGeometry(0.3, 12, 8), mat(0x63c273),
+      Math.cos(a) * 0.3, 0.3 + i * 0.13, Math.sin(a) * 0.3);
+    leaf.scale.set(1.4, 0.22, 0.55); leaf.rotation.y = -a; leaf.rotation.z = s * 0.4; g.add(leaf);
+  }
+  const head = new THREE.Group();
+  head.position.set(rec.stem === "curvy" ? Math.sin(3 * 1.1) * 0.13 : 0, stemH + 0.12, 0);
+  const petalMat = mat(creationColorHex(rec.color),
+    rec.sparkle === "yes" ? { emissive: creationColorHex(rec.color), emissiveIntensity: 0.35 } : {});
+  const n = rec.shape === "star" ? 6 : rec.shape === "bell" ? 5 : 8;
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2;
+    let p;
+    if (rec.shape === "pointy" || rec.shape === "star") {
+      p = mesh(new THREE.ConeGeometry(0.17, 0.62, 8), petalMat, Math.cos(a) * 0.5, 0, Math.sin(a) * 0.5);
+      const holder = new THREE.Group(); holder.rotation.y = -a;
+      p.position.set(0.52, 0, 0); p.rotation.set(0, 0, -Math.PI / 2); holder.add(p); head.add(holder);
+      continue;
+    }
+    p = mesh(new THREE.SphereGeometry(0.3, 14, 10), petalMat, Math.cos(a) * 0.42, 0, Math.sin(a) * 0.42);
+    if (rec.shape === "bell") { p.scale.set(0.85, 1.15, 0.85); p.position.y = -0.18; }
+    else p.scale.set(1.25, 0.32, 0.8);
+    p.rotation.y = -a; head.add(p);
+  }
+  head.add(mesh(new THREE.SphereGeometry(0.3, 16, 12), mat(creationColorHex(rec.color2)), 0, 0.08, 0));
+  // a tiny kind face on the center — created things talk, so they smile
+  [-1, 1].forEach(s => head.add(mesh(new THREE.SphereGeometry(0.045, 8, 8), mat(0x2a2a3a), s * 0.11, 0.2, 0.26, false)));
+  head.rotation.x = 0.5;
+  g.add(head);
+  if (rec.sparkle === "yes") {
+    const halo = mesh(new THREE.SphereGeometry(0.85, 14, 10),
+      new THREE.MeshBasicMaterial({ color: creationColorHex(rec.color), transparent: true, opacity: 0.16,
+        blending: THREE.AdditiveBlending, depthWrite: false }), head.position.x, stemH + 0.12, 0, false);
+    halo.renderOrder = 18; g.add(halo);
+  }
+  scene.add(g);
+  return { g, head };
+}
+function makeCreatedCreature(rec) {
+  const sc = rec.size === "small" ? 0.75 : rec.size === "big" ? 1.45 : 1.05;
+  const g = new THREE.Group();
+  g.position.set(rec.x, terrainHeightAt(rec.x, rec.z), rec.z); g.scale.setScalar(sc);
+  const bodyMat = mat(creationColorHex(rec.color));
+  const bellyMat = mat(creationColorHex(rec.color2));
+  const body = mesh(new THREE.SphereGeometry(0.55, 18, 14), bodyMat, 0, 0.62, 0);
+  if (rec.body === "long") body.scale.set(0.85, 0.8, 1.5);
+  else if (rec.body === "tall") body.scale.set(0.85, 1.35, 0.9);
+  g.add(body);
+  const belly = mesh(new THREE.SphereGeometry(0.4, 14, 10), bellyMat, 0, 0.52, 0.3, false);
+  belly.scale.set(0.85, 1, 0.55); g.add(belly);
+  const headY = rec.body === "tall" ? 1.55 : 1.18;
+  const head = new THREE.Group(); head.position.set(0, headY, rec.body === "long" ? 0.55 : 0.18); g.add(head);
+  head.add(mesh(new THREE.SphereGeometry(0.42, 18, 14), bodyMat, 0, 0, 0));
+  [-1, 1].forEach(s => {
+    head.add(mesh(new THREE.SphereGeometry(0.07, 10, 8), mat(0x2a2a3a), s * 0.16, 0.08, 0.37, false));
+    const cheek = mesh(new THREE.SphereGeometry(0.09, 10, 8), mat(0xffb3c6), s * 0.3, -0.08, 0.32, false);
+    cheek.scale.set(1, 0.7, 0.5); head.add(cheek);
+    if (rec.ears === "round") {
+      const ear = mesh(new THREE.SphereGeometry(0.17, 12, 10), bodyMat, s * 0.32, 0.38, 0);
+      ear.scale.set(1, 1, 0.55); head.add(ear);
+      head.add(mesh(new THREE.SphereGeometry(0.09, 10, 8), bellyMat, s * 0.32, 0.38, 0.08, false));
+    } else if (rec.ears === "pointy") {
+      const ear = mesh(new THREE.ConeGeometry(0.15, 0.45, 10), bodyMat, s * 0.26, 0.48, 0);
+      ear.rotation.z = -s * 0.25; head.add(ear);
+    } else if (rec.ears === "floppy") {
+      const ear = mesh(new THREE.SphereGeometry(0.16, 12, 10), bodyMat, s * 0.44, 0.05, 0);
+      ear.scale.set(0.55, 1.9, 0.8); ear.rotation.z = s * 0.35; head.add(ear);
+    }
+    // little feet
+    const foot = mesh(new THREE.SphereGeometry(0.17, 12, 8), bellyMat, s * 0.28, 0.1, 0.32);
+    foot.scale.set(1, 0.55, 1.3); g.add(foot);
+    // arms
+    const arm = mesh(new THREE.SphereGeometry(0.14, 10, 8), bodyMat, s * 0.58, 0.72, 0.12);
+    arm.scale.set(0.6, 1.5, 0.6); arm.rotation.z = s * 0.5; g.add(arm);
+    if (rec.wings !== "none") {
+      const wing = mesh(new THREE.SphereGeometry(0.42, 14, 10),
+        mat(rec.wings === "leaf" ? 0x63c273 : creationColorHex(rec.color2),
+          { transparent: true, opacity: 0.85, emissive: creationColorHex(rec.color2), emissiveIntensity: 0.25 }),
+        s * 0.62, 1.0, -0.32, false);
+      wing.scale.set(1.25, 0.75, 0.14); wing.rotation.z = s * 0.55; wing.rotation.y = s * 0.5;
+      wing.name = "wing" + s; g.add(wing);
+    }
+  });
+  head.add(mesh(new THREE.SphereGeometry(0.06, 8, 8), mat(0xe2729b), 0, -0.04, 0.42, false)); // nose
+  if (rec.sprout === "sprout" || rec.sprout === "flower") {
+    head.add(mesh(new THREE.CylinderGeometry(0.03, 0.04, 0.3, 6), mat(0x4d9c58), 0, 0.52, 0, false));
+    if (rec.sprout === "sprout") [-1, 1].forEach(s => {
+      const lf = mesh(new THREE.SphereGeometry(0.14, 10, 8), mat(0x63c273), s * 0.13, 0.68, 0, false);
+      lf.scale.set(1.4, 0.35, 0.7); lf.rotation.z = s * 0.6; head.add(lf);
+    });
+    else for (let i = 0; i < 6; i++) {
+      const a = i / 6 * Math.PI * 2;
+      const p = mesh(new THREE.SphereGeometry(0.1, 10, 8), mat(creationColorHex(rec.color2)),
+        Math.cos(a) * 0.15, 0.7, Math.sin(a) * 0.15, false);
+      p.scale.set(1.2, 0.4, 0.8); head.add(p);
+    }
+  } else if (rec.sprout === "horn") {
+    const horn = mesh(new THREE.ConeGeometry(0.1, 0.42, 10),
+      mat(0xf2b544, { emissive: 0xf2b544, emissiveIntensity: 0.5 }), 0, 0.58, 0.08, false);
+    horn.rotation.x = 0.25; head.add(horn);
+  }
+  if (rec.tail === "curly") {
+    for (let i = 0; i < 4; i++) {
+      const a = i * 1.5;
+      g.add(mesh(new THREE.SphereGeometry(0.11 - i * 0.015, 10, 8), bellyMat,
+        Math.cos(a) * 0.16, 0.55 + i * 0.13, -0.55 - Math.sin(a) * 0.1, false));
+    }
+  } else if (rec.tail === "star") {
+    const st = mesh(new THREE.OctahedronGeometry(0.24),
+      mat(0xffd166, { emissive: 0xffd166, emissiveIntensity: 0.7 }), 0, 0.85, -0.72, false);
+    st.name = "startail"; g.add(st);
+    g.add(mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.4, 6), bodyMat, 0, 0.6, -0.55, false));
+  } else if (rec.tail === "leafy") {
+    for (let i = 0; i < 3; i++) {
+      const lf = mesh(new THREE.SphereGeometry(0.2, 10, 8), mat(0x63c273), (i - 1) * 0.2, 0.75 + (i === 1 ? 0.18 : 0), -0.62, false);
+      lf.scale.set(0.7, 1.5, 0.35); lf.rotation.x = -0.5; lf.rotation.z = (i - 1) * 0.5; g.add(lf);
+    }
+  }
+  scene.add(g);
+  return { g, head };
+}
+function creationDialogue(rec) {
+  rec.visits = (rec.visits || 0) + 1; markDirty(); saveNow();
+  const region = rec.region || "the wilds";
+  const seasonWord = { spring: "Spring tickles my roots in the nicest way.",
+    summer: "Summer! I am basically a tiny sun with manners.",
+    autumn: "Autumn smells like stories. I practice my orange.",
+    winter: "Winter is slow, not sad. I dream under the snow." }[currentSeason.id];
+  if (rec.kind === "flower") return [
+    { who: `${rec.name} the Flower 🌸`, text: rec.visits <= 1
+      ? `Hello, ${name()}! You made me — ${rec.color} petals, ${rec.shape} ones, right here in ${region}. I have been practicing saying hello. Hello!`
+      : `${name()}! Visit number ${rec.visits}. ${seasonWord} ${region} is home, and you are my favorite weather.` },
+    { who: `${rec.name} the Flower 🌸`, text: "Creations love visiting most of all. Plant me a neighbor sometime? Flowers gossip kindly about gardeners.",
+      choices: [
+        { label: "🌱 Plant a neighbor", action: () => { setTimeout(() => openCreator("flower"), 350);
+            return [{ who: `${rec.name} the Flower 🌸`, text: "A neighbor! Make them any color. I will introduce everyone." }]; } },
+        { label: "💛 Just visiting", lines: [{ who: `${rec.name} the Flower 🌸`,
+          text: "Just visiting is my favorite kind. Come back whenever — I will be here, blooming at you." }] },
+      ] },
+  ];
+  return [
+    { who: `${rec.name} ✨`, text: rec.visits <= 1
+      ? `Hi hi hi, ${name()}! You kindled me and I chose ${region} as home. I hop when I am happy. I am happy a LOT.`
+      : `${name()}! Visit ${rec.visits}! ${seasonWord} I told the neighbors you were coming. They said 'we know, you hop louder.'` },
+    { who: `${rec.name} ✨`, text: "Make me a friend sometime? Creatures choose their homes, but friends make homes homier.",
+      choices: [
+        { label: "✨ Kindle a friend", action: () => { setTimeout(() => openCreator("creature"), 350);
+            return [{ who: `${rec.name} ✨`, text: "A FRIEND. Any ears. Any wings. I will share my best hopping spot." }]; } },
+        { label: "💛 Just visiting", lines: [{ who: `${rec.name} ✨`,
+          text: "Visiting! Best spell there is. Hop with me a little before you go?" }] },
+      ] },
+  ];
+}
+function spawnCreation(rec) {
+  const made = rec.kind === "flower" ? makeCreatedFlower(rec) : makeCreatedCreature(rec);
+  const live = { rec, g: made.g, head: made.head, phase: Math.random() * 6.28,
+    home: { x: rec.x, z: rec.z }, heading: Math.random() * 6.28, hop: 0, wanderT: 0 };
+  creationLive.push(live);
+  interactables.push({ id: "creation-" + rec.id, priority: 2.7,
+    label: () => rec.kind === "flower" ? `💬 Talk to ${rec.name} the Flower` : `💬 Talk to ${rec.name}`,
+    pos: () => live.g.position.clone().add(new THREE.Vector3(0, 1.2, 0)), r: 3.4,
+    act: () => { live.hop = 1;
+      startDialogue(creationDialogue(rec), live.g.position.clone().add(new THREE.Vector3(0, 2.2, 0))); } });
+  return live;
+}
+function restoreCreations() {
+  for (const live of creationLive) scene.remove(live.g);
+  creationLive.length = 0;
+  for (let i = interactables.length - 1; i >= 0; i--)
+    if (String(interactables[i].id).startsWith("creation-")) interactables.splice(i, 1);
+  for (const rec of (S.creations || [])) spawnCreation(rec);
+  window.__plantedFlowers = creationLive.filter(l => l.rec.kind === "flower").map(l => l.g);
+}
+const restorePlanted = restoreCreations; // lb00045: creations are the source now
+function updateCreations(dt, t) {
+  for (const live of creationLive) {
+    const { rec, g } = live;
+    const dPlayer = Math.hypot(player.position.x - g.position.x, player.position.z - g.position.z);
+    if (dPlayer > 90) continue; // far creations rest (perf budget)
+    if (rec.kind === "flower") {
+      g.rotation.z = Math.sin(t * 1.4 + live.phase) * 0.06; // sway
+      if (live.head) live.head.rotation.y = Math.sin(t * 0.7 + live.phase) * 0.25;
+      continue;
+    }
+    // creatures live: wander near home, hop, face the girl when she visits
+    live.wanderT -= dt;
+    if (live.wanderT <= 0) { live.wanderT = 2 + Math.random() * 3;
+      live.heading = Math.random() * Math.PI * 2; }
+    if (dPlayer < 6) { // visiting: face her, happy hops
+      g.rotation.y = Math.atan2(player.position.x - g.position.x, player.position.z - g.position.z);
+      live.hop = Math.max(live.hop, 0.4);
+    } else {
+      const dx = live.home.x - g.position.x, dz = live.home.z - g.position.z;
+      if (Math.hypot(dx, dz) > 7) live.heading = Math.atan2(dx, dz); // home is home
+      g.position.x += Math.sin(live.heading) * dt * 1.1;
+      g.position.z += Math.cos(live.heading) * dt * 1.1;
+      g.rotation.y = live.heading;
+    }
+    live.hop = Math.max(0, live.hop - dt * 1.4);
+    const hopY = Math.abs(Math.sin(t * 6 + live.phase)) * (0.12 + live.hop * 0.35);
+    g.position.y = terrainHeightAt(g.position.x, g.position.z) + hopY;
+    if (live.head) live.head.rotation.z = Math.sin(t * 2.2 + live.phase) * 0.08;
+    g.traverse(o => { if (o.name && o.name.startsWith("wing"))
+      o.rotation.x = Math.sin(t * 9 + live.phase) * 0.45; });
   }
 }
+/* Quest hooks: real creations complete S30/S31/S32 (no scripted spots). */
+function creationQuestHooks(rec) {
+  const st30 = S.sideQuests.s30, st31 = S.sideQuests.s31, st32 = S.sideQuests.s32;
+  if (rec.kind === "flower" && st30 && !st30.done && st30.step === 1) {
+    st30.step = 2;
+    setTimeout(() => toast(`🌱 First Flower: ${rec.name} blooms in ${rec.region}! Return to Mother Sunflower 🌻`, 5600), 900);
+  }
+  if (rec.kind === "creature" && st31 && !st31.done && st31.step === 1) {
+    st31.step = 2;
+    setTimeout(() => toast(`✨ First Creature: ${rec.name} chose ${rec.region}! Meet at Rainbow Meadows, then return to Gardener Frost ❄️`, 5600), 900);
+  }
+  if (rec.kind === "flower" && st32 && !st32.done && st32.step >= 1) {
+    const best = gardenBest();
+    if (best.count >= 10) { st32.step = 4;
+      setTimeout(() => toast(`🌷 A Garden of Her Own: ten created flowers in ${best.region}! Return to Widow Hazel 🏡`, 5600), 900);
+    } else setTimeout(() => toast(`🌷 Garden: ${best.count}/10 created flowers in ${best.region}. Keep planting there!`, 4600), 900);
+  }
+}
+function createFromDraft(draft) {
+  const spot = creationSpot();
+  if (!spot.ok) { toast(spot.why, 5200); return null; }
+  const cap = draft.kind === "flower" ? 80 : 40;
+  const count = draft.kind === "flower" ? creationFlowers().length : creationCreatures().length;
+  if (count >= cap) { toast(draft.kind === "flower"
+    ? "🌱 The kingdom is full of your flowers, mystic. Visit them!"
+    : "✨ So many creature friends already! Visit them — they hop louder when you do.", 5200); return null; }
+  const name = (draft.name || "").replace(/[<>&"]/g, "").trim().slice(0, 18) ||
+    CREATION_NAMES[draft.kind][(S.creations || []).length % CREATION_NAMES[draft.kind].length];
+  const region = regionAt(spot.x, spot.z);
+  const rec = { ...draft, name, id: "c" + Date.now().toString(36) + Math.floor(Math.random() * 999),
+    x: spot.x, z: spot.z, region: region ? region.name : "the wilds",
+    born: Math.floor(S.dayFloat || 0), visits: 0 };
+  S.creations = S.creations || []; S.creations.push(rec);
+  if (rec.kind === "flower") S.act4.planted.push({ x: rec.x, z: rec.z, c: creationColorHex(rec.color), n: rec.name });
+  spawnCreation(rec);
+  sparkleBurst(rec.x, terrainHeightAt(rec.x, rec.z) + 1.8, rec.z,
+    creationColorHex(rec.color), 110, 2.4);
+  AudioMagic.mendChime();
+  creationQuestHooks(rec);
+  markDirty(); refreshHud(); saveNow();
+  return rec;
+}
+/* ---- Creator panel: touch chips + keyboard focus, live 2D preview ---- */
+let creatorDraft = null;
+function drawCreationPreview(cv, d) {
+  const ctx = cv.getContext("2d"); if (!ctx) return;
+  const W = cv.width, H = cv.height;
+  ctx.clearRect(0, 0, W, H);
+  const sky = ctx.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, "#bfe8ff"); sky.addColorStop(1, "#eaffea");
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = "#95d5b2"; ctx.beginPath(); ctx.ellipse(W / 2, H + 30, W * 0.75, 70, 0, 0, 7); ctx.fill();
+  const cx = W / 2, ground = H - 34;
+  const col = creationColorCss(d.color), col2 = creationColorCss(d.color2);
+  const sc = d.size === "small" ? 0.75 : d.size === "big" ? 1.3 : 1;
+  if (d.kind === "flower") {
+    const stemH = (d.stem === "tall" ? 120 : 88) * sc;
+    ctx.strokeStyle = "#4d9c58"; ctx.lineWidth = 7; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(cx, ground);
+    if (d.stem === "curvy") ctx.quadraticCurveTo(cx - 34, ground - stemH / 2, cx + 8, ground - stemH);
+    else ctx.lineTo(cx, ground - stemH);
+    ctx.stroke();
+    const leafN = d.leaves === "many" ? 5 : d.leaves === "two" ? 2 : 0;
+    ctx.fillStyle = "#63c273";
+    for (let i = 0; i < leafN; i++) {
+      const s = i % 2 ? 1 : -1, y = ground - 18 - i * 16;
+      ctx.beginPath(); ctx.ellipse(cx + s * 26, y, 26, 10, s * -0.5, 0, 7); ctx.fill();
+    }
+    const hy = ground - stemH - 8, hx = d.stem === "curvy" ? cx + 8 : cx;
+    const n = d.shape === "star" ? 6 : d.shape === "bell" ? 5 : 8;
+    ctx.fillStyle = col;
+    for (let i = 0; i < n; i++) {
+      const a = i / n * Math.PI * 2, px = hx + Math.cos(a) * 38 * sc, py = hy + Math.sin(a) * 38 * sc;
+      ctx.save(); ctx.translate(px, py); ctx.rotate(a);
+      ctx.beginPath();
+      if (d.shape === "pointy" || d.shape === "star") {
+        ctx.moveTo(30 * sc, 0); ctx.lineTo(-8, -13 * sc); ctx.lineTo(-8, 13 * sc); ctx.closePath();
+      } else if (d.shape === "bell") ctx.ellipse(0, 8, 17 * sc, 26 * sc, 0, 0, 7);
+      else ctx.ellipse(0, 0, 27 * sc, 17 * sc, 0, 0, 7);
+      ctx.fill(); ctx.restore();
+    }
+    ctx.fillStyle = col2; ctx.beginPath(); ctx.arc(hx, hy, 27 * sc, 0, 7); ctx.fill();
+    ctx.fillStyle = "#2a2a3a";
+    [-9, 9].forEach(dx => { ctx.beginPath(); ctx.arc(hx + dx * sc, hy - 4, 3.4, 0, 7); ctx.fill(); });
+    ctx.strokeStyle = "#2a2a3a"; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(hx, hy + 4, 10 * sc, 0.25, Math.PI - 0.25); ctx.stroke();
+    if (d.sparkle === "yes") { ctx.fillStyle = "#ffd166"; ctx.font = "22px serif";
+      [[-70, -70], [62, -52], [-52, 6], [74, 18]].forEach(([dx, dy]) => ctx.fillText("✦", hx + dx, hy + dy)); }
+  } else {
+    const by = ground - 62 * sc;
+    if (d.wings !== "none") { ctx.fillStyle = d.wings === "leaf" ? "#63c273" : col2;
+      [-1, 1].forEach(s => { ctx.beginPath();
+        ctx.ellipse(cx + s * 66 * sc, by - 34 * sc, 44 * sc, 24 * sc, s * 0.6, 0, 7); ctx.fill(); }); }
+    if (d.tail === "curly") { ctx.strokeStyle = col2; ctx.lineWidth = 9;
+      ctx.beginPath(); ctx.arc(cx + 58 * sc, by + 16, 20 * sc, 0, 5.2); ctx.stroke(); }
+    if (d.tail === "star") { ctx.fillStyle = "#ffd166"; ctx.font = `${40 * sc}px serif`;
+      ctx.fillText("★", cx + 52 * sc, by - 6); }
+    if (d.tail === "leafy") { ctx.fillStyle = "#63c273";
+      [-1, 0, 1].forEach(i => { ctx.beginPath();
+        ctx.ellipse(cx + (52 + i * 12) * sc, by - 14 * sc, 12 * sc, 28 * sc, i * 0.5, 0, 7); ctx.fill(); }); }
+    ctx.fillStyle = col; ctx.beginPath();
+    if (d.body === "long") ctx.ellipse(cx, by, 72 * sc, 48 * sc, 0, 0, 7);
+    else if (d.body === "tall") ctx.ellipse(cx, by - 16 * sc, 48 * sc, 72 * sc, 0, 0, 7);
+    else ctx.ellipse(cx, by, 56 * sc, 54 * sc, 0, 0, 7);
+    ctx.fill();
+    ctx.fillStyle = col2; ctx.beginPath(); ctx.ellipse(cx, by + 20 * sc, 34 * sc, 30 * sc, 0, 0, 7); ctx.fill();
+    const hy = by - (d.body === "tall" ? 96 : 72) * sc;
+    ctx.fillStyle = col;
+    [-1, 1].forEach(s => {
+      if (d.ears === "round") { ctx.beginPath(); ctx.arc(cx + s * 34 * sc, hy - 30 * sc, 17 * sc, 0, 7); ctx.fill(); }
+      else if (d.ears === "pointy") { ctx.beginPath();
+        ctx.moveTo(cx + s * 16 * sc, hy - 34 * sc); ctx.lineTo(cx + s * 36 * sc, hy - 76 * sc);
+        ctx.lineTo(cx + s * 46 * sc, hy - 28 * sc); ctx.closePath(); ctx.fill(); }
+      else if (d.ears === "floppy") { ctx.beginPath();
+        ctx.ellipse(cx + s * 48 * sc, hy + 8, 14 * sc, 38 * sc, s * 0.3, 0, 7); ctx.fill(); }
+    });
+    ctx.beginPath(); ctx.arc(cx, hy, 42 * sc, 0, 7); ctx.fill();
+    if (d.sprout === "sprout") { ctx.fillStyle = "#63c273";
+      [-1, 1].forEach(s => { ctx.beginPath();
+        ctx.ellipse(cx + s * 15 * sc, hy - 52 * sc, 17 * sc, 8 * sc, s * -0.6, 0, 7); ctx.fill(); }); }
+    else if (d.sprout === "flower") { ctx.fillStyle = col2;
+      for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; ctx.beginPath();
+        ctx.arc(cx + Math.cos(a) * 15 * sc, hy - 50 * sc + Math.sin(a) * 15 * sc, 11 * sc, 0, 7); ctx.fill(); } }
+    else if (d.sprout === "horn") { ctx.fillStyle = "#f2b544"; ctx.beginPath();
+      ctx.moveTo(cx - 9, hy - 38 * sc); ctx.lineTo(cx, hy - 84 * sc); ctx.lineTo(cx + 9, hy - 38 * sc);
+      ctx.closePath(); ctx.fill(); }
+    ctx.fillStyle = "#2a2a3a";
+    [-15, 15].forEach(dx => { ctx.beginPath(); ctx.arc(cx + dx * sc, hy - 4, 4.6, 0, 7); ctx.fill(); });
+    ctx.fillStyle = "#ffb3c6";
+    [-30, 30].forEach(dx => { ctx.beginPath(); ctx.ellipse(cx + dx * sc, hy + 10, 10, 7, 0, 0, 7); ctx.fill(); });
+    ctx.strokeStyle = "#2a2a3a"; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(cx, hy + 8, 12 * sc, 0.25, Math.PI - 0.25); ctx.stroke();
+    ctx.fillStyle = col2;
+    [-28, 28].forEach(dx => { ctx.beginPath();
+      ctx.ellipse(cx + dx * sc, ground - 4, 19 * sc, 9 * sc, 0, 0, 7); ctx.fill(); });
+  }
+}
+function openCreator(kind) {
+  if (kind === "flower" && !S.act4.seedling) {
+    toast("🌱 Seedling comes from the Mother Sunflower, once she wakes (M15).", 5200); return; }
+  if (kind === "creature" && !S.act4.kindling) {
+    toast("✨ Kindling comes from Gardener Frost in the Frozen Garden (M20).", 5200); return; }
+  if (dialogue) return;
+  creatorDraft = creatorDraft && creatorDraft.kind === kind ? creatorDraft : defaultCreationDraft(kind);
+  const d = creatorDraft;
+  const parts = kind === "flower" ? FLOWER_PARTS : CREATURE_PARTS;
+  const partRows = Object.entries(parts).map(([key, opts]) => `
+    <div class="create-row"><span class="create-label">${key}</span><div class="chip-row">
+    ${opts.map(([v, label]) => `<button type="button" class="chip ${d[key] === v ? "on" : ""}"
+      data-part="${key}" data-value="${v}">${label}</button>`).join("")}</div></div>`).join("");
+  const colorRow = (key, label) => `
+    <div class="create-row"><span class="create-label">${label}</span><div class="chip-row">
+    ${CREATION_COLORS.map(([v]) => `<button type="button" class="swatch ${d[key] === v ? "on" : ""}"
+      data-part="${key}" data-value="${v}" title="${v}" aria-label="${label} ${v}"
+      style="background:${creationColorCss(v)}"></button>`).join("")}</div></div>`;
+  openPanel(kind === "flower" ? "🌱 Create a Flower — Seedling" : "✨ Create a Creature — Kindling", `
+    <div class="create-wrap">
+      <canvas id="createPreview" width="300" height="240"></canvas>
+      <div class="create-controls">
+        ${partRows}
+        ${colorRow("color", kind === "flower" ? "petals" : "body")}
+        ${colorRow("color2", kind === "flower" ? "center" : "belly")}
+        <div class="create-row"><span class="create-label">name</span>
+          <input id="createName" maxlength="18" placeholder="Name your creation…" value="${(d.name || "").replace(/"/g, "&quot;")}"
+            autocomplete="off" autocapitalize="words" enterkeyhint="go">
+          <button type="button" class="chip" id="createNameDice">🎲 Name</button>
+          <button type="button" class="chip" id="createRandom">🎲 Surprise me</button>
+        </div>
+        <p class="empty-note" id="createSpotNote"></p>
+        <button type="button" id="createGo">${kind === "flower" ? "🌱 Plant it here!" : "✨ Kindle it here!"}</button>
+        <p class="empty-note">It will live right where you're standing, talk back when you visit,
+        and be written in your journal's Book of Creations. ${kind === "flower"
+          ? creationFlowers().length + " flowers planted so far." : creationCreatures().length + " creatures kindled so far."}</p>
+      </div>
+    </div>`);
+  const preview = () => { const cv = $("createPreview"); if (cv) drawCreationPreview(cv, creatorDraft);
+    const spot = creationSpot(); const note = $("createSpotNote");
+    if (note) note.textContent = spot.ok
+      ? `📍 It will live in ${(regionAt(spot.x, spot.z) || {}).name || "the wilds"}, right in front of you.`
+      : "📍 " + spot.why; };
+  document.querySelectorAll("[data-part]").forEach(b => b.onclick = () => {
+    creatorDraft[b.dataset.part] = b.dataset.value; AudioMagic.blip(true);
+    document.querySelectorAll(`[data-part="${b.dataset.part}"]`).forEach(x =>
+      x.classList.toggle("on", x === b));
+    preview(); });
+  const nameInput = $("createName");
+  if (nameInput) nameInput.oninput = () => { creatorDraft.name = nameInput.value; };
+  const dice = $("createNameDice");
+  if (dice) dice.onclick = () => {
+    creatorDraft.name = CREATION_NAMES[kind][Math.floor(Math.random() * CREATION_NAMES[kind].length)];
+    if (nameInput) nameInput.value = creatorDraft.name; };
+  const rnd = $("createRandom");
+  if (rnd) rnd.onclick = () => { creatorDraft = randomCreationDraft(kind); openCreator(kind); };
+  const go = $("createGo");
+  if (go) go.onclick = () => {
+    if (nameInput) creatorDraft.name = nameInput.value;
+    const rec = createFromDraft(creatorDraft);
+    if (!rec) { preview(); return; }
+    creatorDraft = defaultCreationDraft(kind);
+    closePanel();
+    toast(rec.kind === "flower"
+      ? `🌱 You planted <b>${rec.name}</b> in ${rec.region}! Talk to ${rec.name} — created things talk back.`
+      : `✨ You kindled <b>${rec.name}</b>! ${rec.name} lives in ${rec.region} now. Talk to your new friend!`, 6200);
+    setTimeout(() => { if (!dialogue) {
+      const live = creationLive.find(l => l.rec.id === rec.id);
+      if (live) startDialogue(creationDialogue(rec),
+        live.g.position.clone().add(new THREE.Vector3(0, 2.2, 0))); } }, 900);
+  };
+  preview();
+}
+function bookOfCreationsHtml() {
+  const list = S.creations || [];
+  if (!list.length) return `<h3>🌱 Book of Creations</h3>
+    <p class="empty-note">Nothing created yet. Seedling (Mother Sunflower) plants flowers you design;
+    Kindling (Gardener Frost) makes creature friends. Press <b>C</b> or tap ✨ Create.</p>`;
+  return `<h3>🌱 Book of Creations (${list.length})</h3>` + list.map(c => `
+    <div class="story-page"><b>${c.kind === "flower" ? "🌸" : "✨"} ${c.name}</b> — ${c.kind},
+    ${c.color}${c.kind === "flower" ? ` ${c.shape} petals` : `, ${c.ears} ears${c.wings !== "none" ? ", " + c.wings + " wings" : ""}`},
+    living in ${c.region}. Visited ${c.visits || 0} time${(c.visits || 0) === 1 ? "" : "s"}.</div>`).join("");
+}
+
 function daisiesDialogue() {
   const who = "Dai, Zia & Sy";
   if (S.act3.m14 >= 2 && !S.act4.choir && !S.act4.sunflower) return [
@@ -7826,13 +8326,13 @@ const ITEM_INFO = {
   magicGlasses: { icon: "👓", name: "Magic Glasses", desc: "Tier 1: hidden creatures visible — moon rabbits, fox spirits, tree spirits. Press G or tap Glasses to look twice.", usable: true },
   mapFragment: { icon: "🗺️", name: "Pella's Map Fragment", desc: "Hand-drawn: Hollow, rise, lake, and a gold star far south with '???' beside it.", usable: true },
   compass: { icon: "🧭", name: "Compass of Wonder", desc: "Points to the nearest undiscovered wonder. Never to chores. Elder Marigold's gift.", usable: true },
-  seedling: { icon: "🌱", name: "Seedling (spell)", desc: "Mother Sunflower's creating spell. Use to plant a named flower where you stand. Visit it sometimes!", usable: true },
+  seedling: { icon: "🌱", name: "Seedling (spell)", desc: "Mother Sunflower's creating spell. Design a flower — petals, colors, name — and plant it where you stand. It talks back!", usable: true },
   wateringCan: { icon: "🪣", name: "Bottomless Watering Can", desc: "Never empties, like visiting. For flowers you plant and friends you water.", usable: true },
   lift: { icon: "🛗", name: "Lift (spell)", desc: "Elder Skyroot's rising spell. Together, or not at all. Use for a gentle rise of sparkles.", usable: true },
   leafGlider: { icon: "🍃", name: "Leaf-Glider", desc: "Breeze's gift: a leaf big as a sail, light as a promise. Use to glide on sparkles.", usable: true },
   fireflyLantern: { icon: "🏮", name: "Firefly Lantern", desc: "The Moon Lady's gift. Light that follows kindness. Use for a swirl of fireflies.", usable: true },
   sunbeam: { icon: "☀️", name: "Sunbeam (spell)", desc: "Gardener Frost's gentle sun. Melts what hurry would crack. Use anywhere for warmth.", usable: true },
-  kindling: { icon: "🌱", name: "Kindling (spell)", desc: "Make something small and alive, and name it kindly. Use to kindle a tiny sprout friend.", usable: true },
+  kindling: { icon: "✨", name: "Kindling (spell)", desc: "Design a creature friend — body, ears, wings, tail, colors, name — and kindle it where you stand. It lives there and talks!", usable: true },
   untangle: { icon: "🪢", name: "Untangle (spell)", desc: "The Oldest Oak's spell. Knots are just roots that forgot the way. Use anywhere for sparkles.", usable: true },
   binocular: { icon: "🔭", name: "Pella's Binocular", desc: "To see far things properly — and it names what it sees. Use anywhere.", usable: true },
   dewdropSpell: { icon: "💧", name: "Dewdrop (spell)", desc: "The River Spirit's water-shaping spell. Use near water for a gentle fountain of sparkles.", usable: true },
@@ -7850,7 +8350,7 @@ function closePanel() { $("panel").hidden = true; freezeWorldInput(); }
 $("panelClose").onclick = closePanel;
 $("panel").addEventListener("click", e => { if (e.target === $("panel")) closePanel(); });
 function useItem(key) {
-  if (key === "seedling") { plantSeedling(); showBag(); return; }
+  if (key === "seedling") { closePanel(); openCreator("flower"); return; }
   if (key === "lift") {
     sparkleBurst(player.position.x, 3.4, player.position.z, 0xffc98a, 90, 2);
     AudioMagic.sparkle(); toast("🛗 Lift! Sparkles rise around you like a kind elevator. Together, or not at all.");
@@ -7871,11 +8371,7 @@ function useItem(key) {
     AudioMagic.sparkle(); toast("☀️ Sunbeam! Gentle sun pools around you. Somewhere, something frozen sighs and softens.");
     return;
   }
-  if (key === "kindling") {
-    sparkleBurst(player.position.x, 1.6, player.position.z, 0x95d5b2, 90, 1.8);
-    AudioMagic.mendChime(); toast("🌱 Kindling! A tiny sprout friend pops up, stretches, and waves a leaf at you. Name it kindly.");
-    return;
-  }
+  if (key === "kindling") { closePanel(); openCreator("creature"); return; }
   if (key === "untangle") {
     sparkleBurst(player.position.x, 2.4, player.position.z, 0x9be7a8, 80, 2);
     AudioMagic.sparkle(); toast("🪢 Untangle! Every knot nearby loosens and remembers the way. Roots approve.");
@@ -7932,7 +8428,7 @@ function showBag() {
   openPanel("🎒 " + name() + "'s Bag",
     items.length ? `<div class="bag-grid">${items.map(([k, info]) => `
       <div class="bag-item"><div class="ic">${info.icon}</div><div class="nm">${info.name}</div>
-      <div class="ct">${k === "seedling" ? "spell · " + S.act4.planted.length + " planted" : "× " + S.inventory[k]}</div><p class="empty-note" style="font-size:14px">${info.desc}</p>
+      <div class="ct">${k === "seedling" ? "spell · " + creationFlowers().length + " planted" : k === "kindling" ? "spell · " + creationCreatures().length + " kindled" : "× " + S.inventory[k]}</div><p class="empty-note" style="font-size:14px">${info.desc}</p>
       ${info.usable ? `<button data-use="${k}" type="button">Use</button>` : ""}</div>`).join("")}</div>
       <p class="empty-note">Your bag is bottomless — carry as much as you find!</p>`
     : `<p class="empty-note">Your bag is empty for now. Treasure chests and kind deeds will fill it!</p>`);
@@ -8030,6 +8526,7 @@ function showMap() {
   ctx.font = "bold 15px Georgia"; ctx.fillText("N ↑ (story-north)", 70, 26);
 }
 $("mapBtn").onclick = showMap;
+{ const cb = $("createBtn"); if (cb) cb.onclick = () => openCreator(S.act4.kindling && !S.act4.seedling ? "creature" : "flower"); }
 $("journalBtn").onclick = showJournal;
 $("bagBtn").onclick = showBag;
 $("helpBtn").onclick = showHelp;
@@ -8071,7 +8568,12 @@ addEventListener("keydown", e => {
     return;
   }
   if (!$("panel").hidden) {
-    if (e.key === "Escape" || ["j", "b", "h", "m"].includes(k)) closePanel();
+    if (e.target && e.target.tagName === "INPUT") { // typing a name: letters are letters
+      if (e.key === "Escape") closePanel();
+      if (e.key === "Enter") { const go = $("createGo") || $("lastPageWrite"); if (go) go.click(); }
+      return;
+    }
+    if (e.key === "Escape" || ["j", "b", "h", "m", "c"].includes(k)) closePanel();
     if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(k)) e.preventDefault();
     return;
   }
@@ -8084,6 +8586,7 @@ addEventListener("keydown", e => {
   if (k === "m") showMap();
   if (k === "p") { const c = $("perfChip"); if (c) c.hidden = !c.hidden; }
   if (k === "b") showBag();
+  if (k === "c" && !e.repeat) openCreator(S.act4.kindling && !S.act4.seedling ? "creature" : "flower");
   if (k === "h") showHelp();
   if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(k)) e.preventDefault();
 });
@@ -9290,7 +9793,7 @@ function animate() {
   /* ambient life */
   if (windmillBlades) windmillBlades.rotation.z += dt * 0.22; // sails turn (was never animated)
   canopySway.forEach(c => { c.g.rotation.z = Math.sin(t * 0.8 + c.phase) * c.amp; c.g.rotation.x = Math.cos(t * 0.63 + c.phase) * c.amp * 0.7; });
-  if (!openingActive) updateFish(dt, t);
+  if (!openingActive) { updateFish(dt, t); updateCreations(dt, t); }
   { // map discovery: walking somewhere visits it (fog lifts there)
     const rg = !openingActive && S.started ? regionAt(player.position.x, player.position.z) : null;
     if (rg && !S.journey.areas[rg.id]) { S.journey.areas[rg.id] = true; markDirty(); }
@@ -9750,7 +10253,7 @@ function showJournal() {
     ? `Act IV — heart-places in any order. Aurelia 💛 · First Mends 💛 · Mother Sunflower ${S.act3.m15 >= 2 ? "💛" : "🤍"} · Hollow Hearth ${S.act4.m16 >= 2 ? "💛" : "🤍"} · Waterfall ${S.act4.m17 >= 2 ? "💛" : "🤍"} · Oldest Oak ${S.act4.m18 >= 2 ? "💛" : "🤍"} · Ember ${S.act4.m19 >= 2 ? "💛" : "🤍"} · Frozen Garden ${S.act4.m20 >= 2 ? "💛" : "🤍"} · Stars ${S.act4.m21 >= 2 ? "💛" : "🤍"} · Canopy ${S.act4.m22 >= 2 ? "💛" : "🤍"} · Great Lantern ${S.act4.m23 >= 2 ? "💛" : "🤍"} · Birds ${S.act4.m24 >= 2 ? "💛" : "🤍"}.`
     : "the near kingdom is waking. Far regions still sleep.";
   openPanel("📖 " + name() + "'s Journal",
-    `<h3>Quests</h3>${quests.join("")}<h3>Story Pages</h3>${pages}
+    `<h3>Quests</h3>${quests.join("")}<h3>Story Pages</h3>${pages}${bookOfCreationsHtml()}
      <h3>Kingdom Heart ${act4 ? "💛 Act IV" : ""}</h3>
      <div class="heart-meter"><div class="heart-fill" style="width:${heart / heartMax * 100}%"></div></div>
      <p class="empty-note">${"💛".repeat(heart)}${"🤍".repeat(heartMax - heart)} ${heart}/${heartMax} — ${heartNote}</p>`);
@@ -9775,6 +10278,7 @@ function showHelp() {
     <li>🧺 <b>Market:</b> Tobin's shop sells honey cakes, lantern oil, carrots, seeds, jars.</li>
     <li>🌈 <b>Explore:</b> the land is wide in every direction — Rainbow Meadows south, Mushroom Hollow east past the stream, Mirror Lake south-east, the Silent Bell Tower west. Hills slow you uphill; water never harms.</li>
     <li>👓 <b>Magic Glasses (G):</b> once Madame Hoot gives them to you, toggle them to see hidden creatures — moon rabbits, fox spirits, tree spirits. Talk to them!</li>
+    <li>✨ <b>Create (C):</b> after Mother Sunflower wakes, Seedling designs flowers — petals, colors, name — planted where you stand. After Gardener Frost, Kindling designs creature friends. Creations live there, talk back, and fill your journal's Book of Creations.</li>
     <li>📌 <b>Quests:</b> main and side quests run at once — the Journal (J) lists them all; pin any active quest to follow it. Side quests never block the main story.</li>
     <li>🗺️ <b>Map (M)</b> · 📖 <b>Journal (J)</b> · 🎒 <b>Bag (B)</b> · 🔊 <b>Sound</b> needs a tap on Safari</li>
     <li>💾 Your story saves itself. 💛 There is no way to lose. Listen, help, mend.</li></ul>`);
@@ -10378,6 +10882,20 @@ for (const def of SIDE_DEFS) {
       when: () => { const st = sideState(def.id); return !st.done && st.step === i + 1; },
       pos: () => new THREE.Vector3(sx, terrainHeightAt(sx, sz) + 1.6, sz), r: 5.4,
       act: () => { const st = sideState(def.id);
+        // lb00045: S30-S32 complete through real creations, not scripted spots
+        if (def.id === "s30" || def.id === "s31" || def.id === "s32") {
+          const have = def.id === "s30" ? creationFlowers().length
+            : def.id === "s31" ? creationCreatures().length : gardenBest().count;
+          const goal = def.id === "s32" ? 10 : 1;
+          if (have >= goal) { st.step = def.steps.length + 1;
+            toast(`⭐ ${def.title.replace(/^[^ ]+ Side · /, "")}: return to ${who}!`, 5200);
+            markDirty(); refreshHud(); saveNow(); return; }
+          toast(def.id === "s32"
+            ? `🌷 Garden: ${gardenBest().count}/10 in ${gardenBest().region || "one region"} — design more flowers there!`
+            : def.objective, 5600);
+          openCreator(def.id === "s31" ? "creature" : "flower");
+          return;
+        }
         if (need && (S.inventory[need[0]] || 0) < need[1]) {
           toast(`You need ${need[1]} × ${need[0]} for this. Tobin and Bram can help 🧺`, 4600); return; }
         if (need) S.inventory[need[0]] -= need[1];
@@ -10416,5 +10934,5 @@ window.__lastBell = {
   nextDialogue: () => $("bubbleNext").click(),
   choose: i => document.querySelectorAll("#bubbleChoices button")[i]?.click(),
   dialogueText: () => dialogue ? $("bubbleName").textContent + ": " + $("bubbleText").textContent : null,
-  saveNow, wick, wickAnchor, wickFollowStep, resolveCameraBoom, interiorPadAt, promptLabel, isTouchDevice, placeWickAtShoulder, northRefs, act3Stage, m8SuppliesReady, version: "lb00044", chests: CHEST_DEFS, openChest, creatures: CREATURE_TALK, signs: SIGNS, waterAt, get water() { return window.__water; }, aurelia, groveGroup, refreshGroveGate, applyMendVisuals, plantSeedling, wakeMotherSunflower, motherSunflowerDialogue, groveUnlocked, inGrove, wickWaitsAtGap, GROVE, mendTargets, mendPlace, grantBracelet, objectiveText, terrainHeightAt, slopeSpeedFactor, softBound, whisperCount, canRevealName, hiddenCreatures, toggleGlasses, interactables, get openingPhase() { return openingPhase; }, tapBook: tapGlowingBook, enterWorld, showNameBox, openingWatchdogAction, uiOpen, dialogueKeyAction, get namePromptCount() { return namePromptCount; }, get enteringWorld() { return enteringWorld; },
+  saveNow, wick, wickAnchor, wickFollowStep, resolveCameraBoom, interiorPadAt, promptLabel, isTouchDevice, placeWickAtShoulder, northRefs, act3Stage, m8SuppliesReady, version: "lb00045", chests: CHEST_DEFS, openChest, creatures: CREATURE_TALK, signs: SIGNS, waterAt, get water() { return window.__water; }, aurelia, groveGroup, refreshGroveGate, applyMendVisuals, plantSeedling, openCreator, createFromDraft, creationFlowers, creationCreatures, gardenBest, creationSpot, restoreCreations, wakeMotherSunflower, motherSunflowerDialogue, groveUnlocked, inGrove, wickWaitsAtGap, GROVE, mendTargets, mendPlace, grantBracelet, objectiveText, terrainHeightAt, slopeSpeedFactor, softBound, whisperCount, canRevealName, hiddenCreatures, toggleGlasses, interactables, get openingPhase() { return openingPhase; }, tapBook: tapGlowingBook, enterWorld, showNameBox, openingWatchdogAction, uiOpen, dialogueKeyAction, get namePromptCount() { return namePromptCount; }, get enteringWorld() { return enteringWorld; },
 };
