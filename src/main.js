@@ -1,4 +1,4 @@
-// The Last Bell of the Listening Kingdom — M23 Great Lantern + M24 Birds Tune (lb00040).
+// The Last Bell of the Listening Kingdom — M23 Great Lantern + M24 Birds Tune (lb00041).
 // Terra Engine: vendored Three.js + dual-slot SaveSystem (@terra/engine-state).
 // Clean game code; plain materials only (Desktop Safari lesson from Hell Creek).
 import * as THREE from "three";
@@ -523,6 +523,10 @@ function questStates(S) {
     q("m26", "🔔 M26 · Ring the Bell",
       !!(S.act5 && S.act5.m25 >= 2), !!(S.act5 && S.act5.m26 >= 2),
       "Stand with Keeper Bellamy at the Bell Tower and ring the Last Bell — together."),
+    q("m27", "📖 M27 · The Last Page",
+      !!(S.act5 && S.act5.m26 >= 2), !!(S.act5 && S.act5.m27 >= 2),
+      S.act5 && S.act5.postEnding ? "The kingdom stays healed, and yours to explore. Side quests, creations and small kindnesses remain."
+        : "Enjoy the festival. When your heart turns toward home, find Aurelia in her grove — one last page is yours to write."),
     q("side-houses", "🏡 Side · Every Door a Welcome", S.questStep >= 1,
       (side.houses || []).length >= 22,
       `Visit inside every house in the kingdom. (${(side.houses || []).length}/22)`, true),
@@ -4734,7 +4738,7 @@ function applyAct4Visuals5() {
 }
 applyAct4Visuals5();
 
-/* ================= lb00040: M23 Great Lantern + M24 Birds ============== */
+/* ================= lb00041: M23 Great Lantern + M24 Birds ============== */
 function applyAct4Visuals6() {
   if (northRefs.greatLantern) northRefs.greatLantern.apply(!!(S.act4 && S.act4.greatLantern));
   if (northRefs.maestro) northRefs.maestro.apply(!!(S.act4 && S.act4.birdsTune));
@@ -9422,6 +9426,7 @@ function objectiveTextMain() {
       if (S.act4.m22 < 2) return "🏮 M22: Canopy Village east — Elder Skyroot, then Mend the lantern-heart.";
       if (S.act4.m23 < 2) return "🌟 M23: Mend the Great Lantern in Lantern Village plaza to full brightness.";
       if (S.act4.m24 < 2) return "🐦 M24: Maestro in Rainbow Meadows — teach the birds their tune.";
+      if (S.act5.postEnding) return "🌈 The kingdom is healed and yours — explore, finish side quests, plant creations, visit everyone. The festival never quite ends.";
   if (S.act5.m26 >= 2) return "🎉 The Last Bell rang! The festival fills Lantern Village — feast, dance, and visit everyone. Aurelia waits when you are ready for the last page.";
   if (S.act5.m25 >= 2) return "🔔 The rope hangs true and Bellamy is solid. Ring the Last Bell at the Bell Tower, northwest of the village.";
   if (S.act5.rope) return "🪢 Carry the new bell rope to Keeper Bellamy at the Bell Tower, northwest of the village.";
@@ -9571,7 +9576,7 @@ const heartglowOrbs = new THREE.Group(); scene.add(heartglowOrbs);
   });
   heartglowOrbs.visible = !!S.inventory.heartglow;
 }
-/* ===== lb00040 Act V: M25 Keeper and the Rope · M26 Ring the Bell =====
+/* ===== lb00041 Act V: M25 Keeper and the Rope · M26 Ring the Bell =====
    Bellamy kept ringing a year past listening; arms, then heart, gave out.
    No villain — the rope rotted because nobody came to help him pull it. */
 const TOWER = { x: -140, z: 42 };
@@ -9758,6 +9763,97 @@ interactables.push(
     ], new THREE.Vector3(11, 4.2, -6)) },
 );
 
+/* ===== lb00041 M27 The Last Page: grove -> write -> bookstore -> home ===== */
+function writeLastPage() {
+  const finish = sentence => {
+    S.act5.lastPage = sentence; S.act5.m27 = 1;
+    addStoryPage("The Last Page", `The book's last page was blank except for one line, and it was mine to write. I wrote: "${sentence}" — ${name()}`);
+    markDirty(); saveNow();
+    startDialogue([
+      { who: "Aurelia, the First Unicorn", text: `"${sentence}" Yes. That is exactly the shape of it. The book knows your hand now, ${name()}.` },
+      { who: "Aurelia, the First Unicorn", text: "Hold the bracelet to your heart. Think of morning light, and a shop bell, and a cat asleep on warm paper. Going home is not leaving, reader. Listening travels." },
+      { who: "Wicka “Wick”", text: "I get to keep visiting YOU now. In dreams. In quiet moments. When you hear a door you should knock on — that's me, pinging. Go on, brave reader. I'll be here, and so will you, a little, forever." },
+    ], new THREE.Vector3(40, 4, -1025), () => bookstoreReturn());
+  };
+  openPanel("📖 The Last Page", `
+    <p style="line-height:1.6">The book's last page is blank except for one line — and it is yours to write.
+    Your name, or what you learned. One sentence, in your own hand.</p>
+    <input id="lastPageInput" maxlength="140" placeholder="Write your sentence…"
+      style="width:100%;padding:12px;font-size:18px;border-radius:12px;border:2px solid #d9a441;box-sizing:border-box">
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+      <button id="lastPageWrite" style="flex:1;padding:12px;border-radius:12px;font-size:16px">✍️ Write it</button>
+      <button data-sentence="I learned that listening is how you visit someone." style="padding:12px;border-radius:12px">Use a sentence for me</button>
+    </div>`);
+  const input = document.getElementById("lastPageInput");
+  setTimeout(() => input && input.focus(), 60);
+  document.getElementById("lastPageWrite").onclick = () => {
+    const v = (input.value || "").trim();
+    if (!v) { input.placeholder = "One sentence — yours. Try again ✍️"; input.focus(); return; }
+    closePanel(); finish(v);
+  };
+  document.querySelector("[data-sentence]").onclick = e => { closePanel(); finish(e.target.dataset.sentence); };
+}
+function bookstoreReturn() {
+  // gold fade home: same shop, morning light, cat asleep (SHOP_Z scene)
+  toast("✨ Gold light, turning pages, a shop bell far away…", 3600);
+  sparkleBurst(player.position.x, player.position.y + 3, player.position.z, 0xffd166, 180, 3.6);
+  AudioMagic.groveSwell();
+  setTimeout(() => {
+    player.position.set(0, 0, SHOP_Z + 2.2); player.rotation.y = Math.PI; camYaw = 0; camPitch = 0.42;
+    placeWickAtShoulder();
+    setCaption("The same bookstore. Morning light. The cat, asleep on warm paper.");
+    startDialogue([
+      { who: "The Bookstore", text: `The shop bell. Dust in morning light. ${name()} stands between the shelves holding a book that feels lighter than it did — or she feels stronger. The cat opens one eye, decides she smells of rainbows, and goes back to sleep.` },
+      { who: name(), text: "I can hear the shopkeeper humming in the back. I never noticed the tune before. …I notice tunes now. I notice who hasn't been visited. That's mine to keep.", choices: [
+        { label: "📖 Keep the book", action: () => { S.act5.bookChoice = "kept"; return endingLines(true); } },
+        { label: "📚 Put it back for the next reader", action: () => { S.act5.bookChoice = "returned"; return endingLines(false); } },
+      ]},
+    ], new THREE.Vector3(0, 3, SHOP_Z));
+  }, 2400);
+}
+function endingLines(kept) {
+  S.act5.m27 = 2; S.act5.returned = true; S.act5.postEnding = true;
+  addStoryPage("Home, Listening",
+    kept ? "I kept the book. It sits where morning light can find it. Some evenings I open it to the last page and read my own sentence, and somewhere a bell answers, very faintly, like a friend knocking."
+         : "I put the book back on the shelf, spine out, where the next reader will see it glow. Somewhere a bell answered, very faintly. The next reader is going to be brave. I can tell already.");
+  setTimeout(() => questToast("complete", "M27 · The Last Page",
+    "You came home changed — listening travels. The kingdom stays healed and open.",
+    "🌈 Post-ending exploration unlocked"), 900);
+  markDirty(); refreshHud(); saveNow();
+  return [
+    { who: "The Bookstore", text: kept
+      ? "She keeps it. Of course she keeps it — some books are doors you carry. At home she will hear her family differently: who is quiet, who hasn't been asked, who needs a knock. One small kindness at a time."
+      : "She shelves it spine-out, where the light catches. The next reader will find it glowing. At home she will hear her family differently: who is quiet, who hasn't been asked, who needs a knock. One small kindness at a time." },
+    { who: "Wicka “Wick”", text: "And whenever you're ready, brave reader — the kingdom is still there, healed and festival-warm, and everyone would LOVE a visit. Visiting is the whole spell. It always was. THE END… and also, whenever you like, the beginning again. 💛", choices: [
+      { label: "🌈 Return to the festival kingdom", action: () => {
+          setTimeout(() => { player.position.set(0, 0, 14); player.rotation.y = Math.PI; camYaw = 0;
+            placeWickAtShoulder(); setCaption(null);
+            toast("🎉 Festival day, forever. Everyone is so glad you visited again!", 4600); }, 400);
+          return [{ who: "Wicka “Wick”", text: "YES. Kettles on, dancers out, Aurelia pretending she isn't waiting by the plaza. Come on!" }]; } },
+      { label: "📖 Stay in the bookstore a while", lines: [
+        { who: "The Bookstore", text: "She stays, browsing, humming the shopkeeper's tune back — a little. The cat approves. When she is ready, the Journal's kingdom is one visit away: open it any time and choose to return." }] },
+    ]}];
+}
+interactables.push(
+  { id: "last-page", label: () => "🦄 Talk to Aurelia — the last page", priority: 3.0,
+    when: () => S.act5.m26 >= 2 && S.act5.m27 < 2,
+    pos: () => new THREE.Vector3(40, 2.6, -1025), r: 6.5,
+    act: () => startDialogue([
+      { who: "Aurelia, the First Unicorn", text: `The festival suits you, ${name()}. And underneath the music, I can hear it — the small homesick note. You named it in your heart before I said it. That is not a betrayal of the kingdom. It is the kingdom, working: you learned to listen, and now you can hear home.` },
+      { who: "Aurelia, the First Unicorn", text: "The book has one page left, and it is blank except for one line. Every reader writes it. Yours will be true, because you walked the whole way here listening. Are you ready?", choices: [
+        { label: "📖 Write the last page", action: () => { setTimeout(writeLastPage, 350);
+            return [{ who: "Aurelia, the First Unicorn", text: "Then write, brave reader. One sentence. Yours." }]; } },
+        { label: "🎉 Not yet — more festival first", lines: [
+          { who: "Aurelia, the First Unicorn", text: "Then dance. Feast. Visit everyone twice. The page will wait — pages are patient, and so am I. Come back when the homesick note is a melody, not a tug." }] },
+      ]}], new THREE.Vector3(40, 4.4, -1025)) },
+  { id: "return-kingdom", label: () => "🌈 Return to the Listening Kingdom", priority: 3.0,
+    when: () => S.act5.postEnding && player.position.z > 100,
+    pos: () => new THREE.Vector3(0, 2, SHOP_Z + 1), r: 7,
+    act: () => { player.position.set(0, 0, 14); player.rotation.y = Math.PI; camYaw = 0;
+      placeWickAtShoulder(); setCaption(null);
+      toast("🎉 Festival day, forever. Everyone is so glad you visited again!", 4600); } },
+);
+
 refreshHud(); refreshSoundBtn();
 scene.traverse(o => { if (o.isInstancedMesh) o.frustumCulled = false; }); // lb00010 no pop-in
 animate();
@@ -9772,5 +9868,5 @@ window.__lastBell = {
   nextDialogue: () => $("bubbleNext").click(),
   choose: i => document.querySelectorAll("#bubbleChoices button")[i]?.click(),
   dialogueText: () => dialogue ? $("bubbleName").textContent + ": " + $("bubbleText").textContent : null,
-  saveNow, wick, wickAnchor, wickFollowStep, resolveCameraBoom, interiorPadAt, promptLabel, isTouchDevice, placeWickAtShoulder, northRefs, act3Stage, m8SuppliesReady, version: "lb00040", chests: CHEST_DEFS, openChest, creatures: CREATURE_TALK, signs: SIGNS, waterAt, get water() { return window.__water; }, aurelia, groveGroup, refreshGroveGate, applyMendVisuals, plantSeedling, wakeMotherSunflower, motherSunflowerDialogue, groveUnlocked, inGrove, wickWaitsAtGap, GROVE, mendTargets, mendPlace, grantBracelet, objectiveText, terrainHeightAt, slopeSpeedFactor, softBound, whisperCount, canRevealName, hiddenCreatures, toggleGlasses, interactables, get openingPhase() { return openingPhase; }, tapBook: tapGlowingBook, enterWorld, showNameBox, openingWatchdogAction, uiOpen, dialogueKeyAction, get namePromptCount() { return namePromptCount; }, get enteringWorld() { return enteringWorld; },
+  saveNow, wick, wickAnchor, wickFollowStep, resolveCameraBoom, interiorPadAt, promptLabel, isTouchDevice, placeWickAtShoulder, northRefs, act3Stage, m8SuppliesReady, version: "lb00041", chests: CHEST_DEFS, openChest, creatures: CREATURE_TALK, signs: SIGNS, waterAt, get water() { return window.__water; }, aurelia, groveGroup, refreshGroveGate, applyMendVisuals, plantSeedling, wakeMotherSunflower, motherSunflowerDialogue, groveUnlocked, inGrove, wickWaitsAtGap, GROVE, mendTargets, mendPlace, grantBracelet, objectiveText, terrainHeightAt, slopeSpeedFactor, softBound, whisperCount, canRevealName, hiddenCreatures, toggleGlasses, interactables, get openingPhase() { return openingPhase; }, tapBook: tapGlowingBook, enterWorld, showNameBox, openingWatchdogAction, uiOpen, dialogueKeyAction, get namePromptCount() { return namePromptCount; }, get enteringWorld() { return enteringWorld; },
 };

@@ -319,3 +319,11 @@ Verify: `node tests/lb00018-harness.mjs`.
 - M26 Ring the Bell: ring with Bellamy; every region answers; the Listening
   Festival fills Lantern Village — bunting, feast tables, dancers, Aurelia at
   the plaza edge, Ember overhead. Bell stays ringable.
+
+## The Last Page (lb00041)
+
+- M27: Aurelia in the grove, player writes (or chooses) the book's last
+  sentence, gold fade to the same bookstore — morning light, cat asleep.
+- Keep the book or shelve it for the next reader; both honored.
+- Post-ending exploration unlocked: healed festival kingdom stays open,
+  return interactable in the bookstore.
