@@ -1,4 +1,4 @@
-// The Last Bell of the Listening Kingdom — the long way to Aurelia (lb00010).
+// The Last Bell of the Listening Kingdom — the long way to Aurelia (lb00017).
 // Terra Engine: vendored Three.js + dual-slot SaveSystem (@terra/engine-state).
 // Clean game code; plain materials only (Desktop Safari lesson from Hell Creek).
 import * as THREE from "three";
@@ -315,6 +315,71 @@ function openingWatchdogAction(phase, elapsedMs) {
   return { enter: "browse", browseWalk: "browse", browse: "glow", glow: "pickup",
     pickup: "open", open: "name", name: "reprompt" }[phase];
 }
+
+/* ---- lb00017 pure logic: the bookstore opening as ONE continuous motion ----
+   Akito playtest: the opening jumped beat to beat and looked cheap. There
+   are no per-phase camera framings to snap between any more: the camera
+   rides a single Catmull-Rom path through the beat keyframes (z is
+   shop-local; the caller adds SHOP_Z), a fractional "beat" eases along it
+   rate-capped, and the girl steers with bounded acceleration — she speeds
+   up, corners, and settles, never teleports, never stops dead. Captions
+   and prompts crossfade. Dependency-free for the harness. */
+const dampFactor = (rate, dt) => 1 - Math.exp(-rate * dt); // frame-rate independent
+const OPENING_BEAT_INDEX = { choice: 0, enter: 1, browseWalk: 2, browse: 3,
+  glow: 4, pickup: 5, open: 6, name: 7 };
+const OPENING_CAM_KEYS = [
+  { pos: [2.4, 2.7, 5.6], look: [-1.6, 1.5, -1.8] },   // choice
+  { pos: [1.8, 2.9, 5.4], look: [-2.2, 1.5, 1.6] },    // enter: door + rug
+  { pos: [3.6, 2.8, 2.2], look: [0.4, 1.6, -3.4] },    // browseWalk: past shelves
+  { pos: [3.9, 2.5, -0.4], look: [0.9, 1.7, -4.2] },   // browse: spines
+  { pos: [3.7, 2.4, -0.6], look: [1.35, 1.7, -4.3] },  // glow
+  { pos: [3.5, 2.3, -0.8], look: [1.55, 1.55, -3.6] }, // pickup: both hands
+  { pos: [3.1, 2.15, -1.15], look: [1.6, 1.5, -3.55] },// open: cover + gold light
+  { pos: [2.9, 2.1, -1.3], look: [1.6, 1.55, -3.5] },  // name: she turns to us
+];
+function catmullRom(p0, p1, p2, p3, f) {
+  const f2 = f * f, f3 = f2 * f;
+  return 0.5 * ((2 * p1) + (-p0 + p2) * f
+    + (2 * p0 - 5 * p1 + 4 * p2 - p3) * f2
+    + (-p0 + 3 * p1 - 3 * p2 + p3) * f3);
+}
+function openingCamSample(beat) {
+  const b = clamp(beat, 0, OPENING_CAM_KEYS.length - 1);
+  const i = Math.min(Math.floor(b), OPENING_CAM_KEYS.length - 2), f = b - i;
+  const at = j => OPENING_CAM_KEYS[clamp(j, 0, OPENING_CAM_KEYS.length - 1)];
+  const sample = key => [0, 1, 2].map(c =>
+    catmullRom(at(i - 1)[key][c], at(i)[key][c], at(i + 1)[key][c], at(i + 2)[key][c], f));
+  return { pos: sample("pos"), look: sample("look") };
+}
+// The beat only ever eases toward its target, rate-capped: even a watchdog
+// phase-skip becomes a slow dolly, never a cut.
+function openingBeatStep(beat, target, dt) {
+  const step = clamp((target - beat) * dampFactor(0.75, dt), -0.55 * dt, 0.55 * dt);
+  return beat + step;
+}
+// Steering with bounded acceleration. Intermediate waypoints are cornered
+// at speed (arrive=false); the final one is arrived at gently — desired
+// speed shrinks with distance, so she settles instead of stopping dead.
+function openingSteer(vx, vz, dx, dz, maxSpeed, dt, arrive) {
+  const dist = Math.hypot(dx, dz);
+  let wantX = 0, wantZ = 0;
+  if (dist > 0.03) {
+    const want = arrive ? maxSpeed * clamp(dist / 1.5, 0.1, 1) : maxSpeed;
+    wantX = dx / dist * want; wantZ = dz / dist * want;
+  }
+  const accel = 3.4 * dt, prevSpeed = Math.hypot(vx, vz);
+  let dvx = wantX - vx, dvz = wantZ - vz;
+  const dv = Math.hypot(dvx, dvz);
+  if (dv > accel) { dvx *= accel / dv; dvz *= accel / dv; } // vector clamp: corners don't surge
+  vx += dvx; vz += dvz;
+  // speed never exceeds maxSpeed, yet slowing to a lower cap still
+  // decelerates at the bounded rate instead of snapping down
+  const allowed = Math.max(maxSpeed, prevSpeed - accel);
+  const speed = Math.hypot(vx, vz);
+  if (speed > allowed && speed > 0) { vx *= allowed / speed; vz *= allowed / speed; }
+  return { vx, vz, speed: Math.hypot(vx, vz), dist };
+}
+/* ---- end lb00017 pure logic ---- */
 
 /* ---------------- State & save ---------------- */
 const saveSystem = new SaveSystem({ key: "last-bell-save" });
@@ -4660,14 +4725,42 @@ let shopDoor, shopCat, glowBook, glowBookCover, glowBookLight, shopDust, shopSig
 }
 const GLOW_BOOK_HOME = new THREE.Vector3(1.6, 1.72, -4.42); // shop-local shelf slot
 
-/* Opening state machine */
-let openingActive = true, openingPhase = "enter", phaseT = 0, openingWalkTarget = null;
+/* Opening state machine — lb00017: one continuous motion.
+   Phases still exist (watchdog, tap, name gate), but nothing visual is
+   keyed to a phase switch any more: the girl steers along one waypoint
+   path with bounded acceleration, the camera eases along one keyframe
+   path (openingCamSample), head/arms/door/book all damp toward targets,
+   and captions/prompts crossfade. A phase change only changes targets. */
+let openingActive = true, openingPhase = "enter", phaseT = 0;
+let openingPath = [], openingPathIdx = 0;
+let openingVel = { vx: 0, vz: 0 }, openingSpeed = 0;
+let openingCamBeat = 1, openingYawOff = 0, openingPitchOff = 0;
+let openingLookSmooth = null; // smoothed look target: never an instant switch
+let glowAmt = 0;              // book glow/ease-out ramp, monotonic 0->1
+let bookFrom = null;          // pickup starts where the book actually is
 let namePromptCount = 0, namePromptSuppressed = false; // lb00009: one prompt per new story
 const hadSave = !!(S.started && S.name);
+let captionCurrent = undefined, captionTimer = null;
 function setCaption(text) {
+  // Crossfade: fade the old line out, swap text in the dark, fade in.
+  if (text === captionCurrent) return;
+  captionCurrent = text;
   const el = $("sceneCaption");
-  if (!text) { el.hidden = true; return; }
-  el.textContent = text; el.hidden = false;
+  el.classList.remove("show");
+  clearTimeout(captionTimer);
+  captionTimer = setTimeout(() => {
+    if (!text) { el.hidden = true; return; }
+    el.textContent = text; el.hidden = false;
+    requestAnimationFrame(() => { if (captionCurrent === text) el.classList.add("show"); });
+  }, 300);
+}
+function fadeInEl(el) {
+  el.hidden = false;
+  requestAnimationFrame(() => el.classList.add("show"));
+}
+function fadeOutEl(el) {
+  el.classList.remove("show");
+  setTimeout(() => { if (!el.classList.contains("show")) el.hidden = true; }, 520);
 }
 function setOrdinaryClothes() {
   girl.dressM.color.setHex(0xd96c57); girl.sashM.color.setHex(0x4a6a8c); girl.shoeM.color.setHex(0x8a5a3a);
@@ -4694,146 +4787,177 @@ function resetBookstoreScene() {
   glowBookCover.rotation.y = 0; glowBookLight.intensity = 0;
   glowBook.userData.coverMats.forEach(m => m.emissiveIntensity = 0);
   shopDoor.rotation.y = 0;
+  glowAmt = 0; bookFrom = null;
+  openingVel = { vx: 0, vz: 0 }; openingSpeed = 0;
   player.position.set(-4.5, 0, SHOP_Z + 7.6); player.rotation.y = Math.PI;
-  camYaw = 0; camPitch = 0.42;
-  camera.position.set(1.8, 2.9, SHOP_Z + 5.4);
-  camera.lookAt(-1.4, 1.6, SHOP_Z - 1.5);
-  $("sceneTap").hidden = true; $("nameBox").hidden = true;
+  girl.headG.rotation.set(0, 0, 0);
+  camYaw = 0; camPitch = 0.42; openingYawOff = 0; openingPitchOff = 0;
+  const s = openingCamSample(openingCamBeat);
+  camera.position.set(s.pos[0], s.pos[1], s.pos[2] + SHOP_Z);
+  openingLookSmooth = new THREE.Vector3(s.look[0], s.look[1], s.look[2] + SHOP_Z);
+  camera.lookAt(openingLookSmooth);
+  for (const id of ["sceneTap", "nameBox"]) { $(id).classList.remove("show"); $(id).hidden = true; }
 }
-function startOpeningScene() {
+function startOpeningScene(fromChoice = false) {
   namePromptCount = 0; namePromptSuppressed = false;
+  if (!fromChoice) openingCamBeat = OPENING_BEAT_INDEX.enter; // first frame: no prior shot to jump from
   resetBookstoreScene();
   openingPhase = "enter"; phaseT = 0;
-  openingWalkTarget = new THREE.Vector3(-4.35, 0, SHOP_Z + 4.3);
+  // One path: through the door, across the rug, to the centre shelf.
+  openingPath = [[-4.35, SHOP_Z + 4.3], [-1.7, SHOP_Z + 2.0], [0.85, SHOP_Z - 3.15]];
+  openingPathIdx = 0;
   setCaption("One quiet afternoon, a girl stepped into The Corner Bookshop…");
 }
-function walkGirlToward(target, dt, speed = 2.15) {
-  const dx = target.x - player.position.x, dz = target.z - player.position.z;
-  const d = Math.hypot(dx, dz);
-  if (d < 0.12) { moveBlend = Math.max(0, moveBlend - dt * 5); return true; }
-  const step = Math.min(d, speed * dt);
-  player.position.x += dx / d * step; player.position.z += dz / d * step;
-  player.rotation.y = angleLerp(player.rotation.y, Math.atan2(dx, dz), 1 - Math.pow(0.001, dt));
-  walkPhase += dt * 9.2; moveBlend = Math.min(1, moveBlend + dt * 5);
-  return d - step < 0.12;
+// Steer toward (tx,tz); returns true once settled there. Velocity is
+// continuous across calls and across phase changes — no start/stop jumps.
+function steerGirl(tx, tz, dt, maxSpeed, arrive = true) {
+  const dx = tx - player.position.x, dz = tz - player.position.z;
+  const r = openingSteer(openingVel.vx, openingVel.vz, dx, dz, maxSpeed, dt, arrive);
+  openingVel = { vx: r.vx, vz: r.vz }; openingSpeed = r.speed;
+  player.position.x += r.vx * dt; player.position.z += r.vz * dt;
+  if (r.speed > 0.12)
+    player.rotation.y = angleLerp(player.rotation.y, Math.atan2(r.vx, r.vz), dampFactor(4.5, dt));
+  return r.dist < 0.2 && r.speed < 0.6;
 }
-const OPENING_CAM = {
-  choice: [new THREE.Vector3(2.4, 2.7, SHOP_Z + 5.6), new THREE.Vector3(-1.6, 1.5, SHOP_Z - 1.8)],
-  enter: [new THREE.Vector3(1.8, 2.9, SHOP_Z + 5.4), new THREE.Vector3(-2.2, 1.5, SHOP_Z + 1.6)],
-  browseWalk: [new THREE.Vector3(3.6, 2.8, SHOP_Z + 2.2), new THREE.Vector3(0.4, 1.6, SHOP_Z - 3.4)],
-  browse: [new THREE.Vector3(3.9, 2.5, SHOP_Z - 0.4), new THREE.Vector3(0.9, 1.7, SHOP_Z - 4.2)],
-  glow: [new THREE.Vector3(3.7, 2.4, SHOP_Z - 0.6), new THREE.Vector3(1.35, 1.7, SHOP_Z - 4.3)],
-  pickup: [new THREE.Vector3(3.5, 2.3, SHOP_Z - 0.8), new THREE.Vector3(1.55, 1.55, SHOP_Z - 3.6)],
-  open: [new THREE.Vector3(3.1, 2.15, SHOP_Z - 1.15), new THREE.Vector3(1.6, 1.5, SHOP_Z - 3.55)],
-  name: [new THREE.Vector3(2.9, 2.1, SHOP_Z - 1.3), new THREE.Vector3(1.6, 1.55, SHOP_Z - 3.5)],
-};
+function settleGirl(dt) { // ease to a standstill where she is
+  steerGirl(player.position.x, player.position.z, dt, 0, true);
+}
 function updateOpening(dt, t) {
   phaseT += dt;
   // gentle shop life
   if (shopCat) shopCat.userData.body.scale.y = 0.55 + Math.sin(t * 1.7) * 0.035;
   if (shopDust) { shopDust.rotation.y = Math.sin(t * 0.07) * 0.02; shopDust.position.y = Math.sin(t * 0.24) * 0.08; }
   let armRTarget = null, armLTarget = null;
+  let headYTarget = Math.sin(t * 0.5) * 0.1, headXTarget = 0.02;
 
   if (openingPhase === "choice") {
-    moveBlend = Math.max(0, moveBlend - dt * 5);
-    girl.headG.rotation.y = Math.sin(t * 0.5) * 0.14;
-  } else if (openingPhase === "enter") {
-    shopDoor.rotation.y = Math.min(1.85, shopDoor.rotation.y + dt * 2.6); // door swings in, bell rings
-    if (phaseT > 0.25 && walkGirlToward(openingWalkTarget, dt)) {
-      if (openingWalkTarget.z > SHOP_Z + 3) {
-        openingWalkTarget = new THREE.Vector3(-1.7, 0, SHOP_Z + 2.0); // in through the door, across the rug
-      } else {
+    settleGirl(dt);
+    headYTarget = Math.sin(t * 0.5) * 0.14;
+  } else if (openingPhase === "enter" || openingPhase === "browseWalk") {
+    const [tx, tz] = openingPath[Math.min(openingPathIdx, openingPath.length - 1)];
+    const last = openingPathIdx >= openingPath.length - 1;
+    const settled = steerGirl(tx, tz, dt, 2.15, last);
+    const dist = Math.hypot(tx - player.position.x, tz - player.position.z);
+    if (!last && dist < 0.65) { // corner the waypoint at speed, no pause
+      openingPathIdx++;
+      if (openingPathIdx === 2 && openingPhase === "enter") {
         openingPhase = "browseWalk"; phaseT = 0;
-        openingWalkTarget = new THREE.Vector3(0.85, 0, SHOP_Z - 3.15);
         setCaption("She wandered past the shelves, running her finger along the spines — looking for a story that felt like hers.");
       }
+    } else if (last && settled) {
+      openingPhase = "browse"; phaseT = 0; // facing eases to the shelf below
     }
-    if (phaseT > 1.6) shopDoor.rotation.y = Math.max(0, shopDoor.rotation.y - dt * 1.1);
-  } else if (openingPhase === "browseWalk") {
-    if (walkGirlToward(openingWalkTarget, dt)) {
-      openingPhase = "browse"; phaseT = 0;
-      player.rotation.y = Math.PI; // face the shelf
-    }
+    // door: swings as she nears it, drifts shut once she is inside
+    const doorDist = Math.hypot(player.position.x + 4.5, player.position.z - (SHOP_Z + 6));
+    const doorTarget = (player.position.z > SHOP_Z + 4.4 && doorDist < 2.6) ? 1.85 : 0;
+    shopDoor.rotation.y += (doorTarget - shopDoor.rotation.y) * dampFactor(2.4, dt);
   } else if (openingPhase === "browse") {
-    moveBlend = Math.max(0, moveBlend - dt * 5);
-    player.position.x = lerp(player.position.x, 1.42, dt * 0.55); // slow sidestep along the shelf
-    player.rotation.y = angleLerp(player.rotation.y, Math.PI, dt * 3);
-    girl.headG.rotation.y = Math.sin(phaseT * 0.85) * 0.42;          // reading the spines
-    girl.headG.rotation.x = 0.08 + Math.sin(phaseT * 0.5) * 0.07;
-    armRTarget = -1.15 + Math.sin(phaseT * 0.85) * 0.16;             // fingertips on the books
+    // slow sidestep along the shelf, fingertips on the spines; if a
+    // watchdog skip left her far away she simply walks the rest of the way
+    const dist = Math.hypot(1.42 - player.position.x, SHOP_Z - 3.15 - player.position.z);
+    steerGirl(1.42, SHOP_Z - 3.15, dt, clamp(dist * 0.8, 0.34, 1.7), true);
+    if (dist < 1.1) // blend travel facing into shelf facing, never a snap
+      player.rotation.y = angleLerp(player.rotation.y, Math.PI, dampFactor(2.2, dt));
+    headYTarget = Math.sin(phaseT * 0.85) * 0.42;             // reading the spines
+    headXTarget = 0.08 + Math.sin(phaseT * 0.5) * 0.07;
+    armRTarget = -1.15 + Math.sin(phaseT * 0.85) * 0.16;
     if (phaseT > 3.4) {
       openingPhase = "glow"; phaseT = 0;
       setCaption("Then — one book began to glow. As if it had been waiting for her all along.");
-      const tap = $("sceneTap"); tap.textContent = "✨ Tap the glowing book"; tap.hidden = false;
+      const tap = $("sceneTap"); tap.textContent = "✨ Tap the glowing book"; fadeInEl(tap);
       AudioMagic.bell();
     }
   } else if (openingPhase === "glow") {
-    moveBlend = Math.max(0, moveBlend - dt * 5);
-    girl.headG.rotation.y = angleLerp(girl.headG.rotation.y, 0.12, dt * 2);
+    settleGirl(dt);
+    player.rotation.y = angleLerp(player.rotation.y, Math.PI, dampFactor(2.2, dt));
+    headYTarget = 0.12; headXTarget = 0.05;
+    armRTarget = -0.95; // hand hovering, drawn to it
+    glowAmt = Math.min(1, glowAmt + dt / 1.7);
+    const e = glowAmt * glowAmt * (3 - 2 * glowAmt);
     const pulse = 0.5 + 0.5 * Math.sin(t * 3.4);
-    glowBookLight.intensity = 3.2 + pulse * 3.4;
-    glowBook.userData.coverMats.forEach(m => m.emissiveIntensity = 0.22 + pulse * 0.3);
-    glowBook.position.z = GLOW_BOOK_HOME.z + pulse * 0.07;           // easing itself out of the shelf
-    if (Math.random() < dt * 5)
+    glowBookLight.intensity = e * (3.2 + pulse * 3.4);
+    glowBook.userData.coverMats.forEach(m => m.emissiveIntensity = e * (0.22 + pulse * 0.3));
+    glowBook.position.z = GLOW_BOOK_HOME.z + e * 0.24; // eases itself out, monotonic
+    if (Math.random() < dt * 5 * e)
       sparkleBurst(glowBook.position.x, glowBook.position.y, glowBook.position.z + SHOP_Z, 0xffd166, 4, 0.35);
   } else if (openingPhase === "pickup") {
     const k = clamp(phaseT / 2.3, 0, 1), e = k * k * (3 - 2 * k);
-    walkGirlToward(new THREE.Vector3(1.6, 0, SHOP_Z - 3.45), dt, 1.1);
+    steerGirl(1.6, SHOP_Z - 3.45, dt, 1.0, true);
+    player.rotation.y = angleLerp(player.rotation.y, Math.PI, dampFactor(2.5, dt));
+    headYTarget = 0.05; headXTarget = 0.14;
     armRTarget = -1.35 + e * 0.55; armLTarget = -0.25 - e * 0.75;    // both hands come up to hold it
-    const hands = new THREE.Vector3(player.position.x, 1.32, player.position.z - 0.58);
-    const from = new THREE.Vector3(GLOW_BOOK_HOME.x, GLOW_BOOK_HOME.y, GLOW_BOOK_HOME.z + SHOP_Z);
-    const world = from.lerp(hands, e);
-    glowBook.position.set(world.x, world.y, world.z - SHOP_Z);
-    glowBook.rotation.x = -0.35 * e;
+    if (!bookFrom) bookFrom = { pos: glowBook.position.clone(), rotX: glowBook.rotation.x };
+    const hands = new THREE.Vector3(player.position.x, 1.32, player.position.z - SHOP_Z - 0.58);
+    glowBook.position.lerpVectors(bookFrom.pos, hands, e); // from where it glowed, no snap home
+    glowBook.rotation.x = bookFrom.rotX + (-0.35 - bookFrom.rotX) * e;
     glowBookLight.intensity = 5 + e * 3;
+    glowBook.userData.coverMats.forEach(m => m.emissiveIntensity = 0.3 + e * 0.15);
     if (k >= 1) {
       openingPhase = "open"; phaseT = 0;
       setCaption("“The Last Bell of the Listening Kingdom…” she read — and opened it.");
       AudioMagic.sparkle();
     }
   } else if (openingPhase === "open" || openingPhase === "name") {
-    moveBlend = Math.max(0, moveBlend - dt * 5);
+    settleGirl(dt);
     armRTarget = -0.8; armLTarget = -1.0;
+    headYTarget = 0; headXTarget = 0.22; // looking down into the pages
     const k = openingPhase === "name" ? 1 : clamp(phaseT / 2.6, 0, 1), e = k * k * (3 - 2 * k);
     glowBookCover.rotation.y = -2.35 * e;                            // cover swings open
-    glowBook.rotation.x = -0.35 - 0.3 * e;
-    glowBook.position.y = 1.32 + Math.sin(t * 1.6) * 0.02;
-    glowBookLight.intensity = 8 + e * 26 + Math.sin(t * 2.6) * 2.2;  // gold light swells
+    glowBook.rotation.x += ((-0.35 - 0.3 * e) - glowBook.rotation.x) * dampFactor(3, dt);
+    // book stays in her hands; the gentle float fades in with the opening
+    const fx = Math.sin(player.rotation.y), fz = Math.cos(player.rotation.y);
+    const anchor = new THREE.Vector3(
+      player.position.x + fx * 0.58,
+      1.32 + Math.sin(t * 1.6) * 0.02 * e,
+      player.position.z - SHOP_Z + fz * 0.58);
+    glowBook.position.lerp(anchor, dampFactor(3.2, dt));
+    glowBookLight.intensity = 8 + e * 26 + Math.sin(t * 2.6) * 2.2 * e; // gold light swells
     glowBook.userData.coverMats.forEach(m => m.emissiveIntensity = 0.35 + e * 0.4);
-    if (openingPhase === "open" && Math.random() < dt * 14)
+    if (openingPhase === "open" && Math.random() < dt * 14 * e)
       sparkleBurst(glowBook.position.x, glowBook.position.y + 0.25, glowBook.position.z + SHOP_Z, 0xffe9a8, 5, 0.8);
     if (openingPhase === "name") {
-      player.rotation.y = angleLerp(player.rotation.y, 0.35, dt * 1.6); // turns toward us, book in hands
-      const fx = Math.sin(player.rotation.y), fz = Math.cos(player.rotation.y);
-      glowBook.position.x = lerp(glowBook.position.x, player.position.x + fx * 0.58, dt * 3);
-      glowBook.position.z = lerp(glowBook.position.z, player.position.z - SHOP_Z + fz * 0.58, dt * 3);
-      glowBook.rotation.y = angleLerp(glowBook.rotation.y, player.rotation.y, dt * 3);
+      player.rotation.y = angleLerp(player.rotation.y, 0.35, dampFactor(1.4, dt)); // turns toward us
+      glowBook.rotation.y = angleLerp(glowBook.rotation.y, player.rotation.y, dampFactor(2.5, dt));
+      headYTarget = 0; headXTarget = 0.08; // lifts her eyes to us
     }
     if (openingPhase === "open" && phaseT > 3.0) showNameBox();
   }
 
-  // walk cycle (same rig as the village) + arm overrides for the scene beats
+  // walk cycle: stride follows actual speed, limbs settle as she settles
+  const blendTarget = clamp(openingSpeed / 2.15, 0, 1);
+  moveBlend += (blendTarget - moveBlend) * dampFactor(5, dt);
+  walkPhase += dt * (2.0 + openingSpeed * 3.5) * Math.max(moveBlend, 0.001);
   const swing = Math.sin(walkPhase) * 0.75 * moveBlend;
   girl.legL.rotation.x = swing; girl.legR.rotation.x = -swing;
-  girl.armL.rotation.x = armLTarget !== null ? lerp(girl.armL.rotation.x, armLTarget, dt * 5) : -swing * 0.85;
-  girl.armR.rotation.x = armRTarget !== null ? lerp(girl.armR.rotation.x, armRTarget, dt * 5) : swing * 0.85;
+  girl.armL.rotation.x += ((armLTarget !== null ? armLTarget : -swing * 0.85) - girl.armL.rotation.x) * dampFactor(4.5, dt);
+  girl.armR.rotation.x += ((armRTarget !== null ? armRTarget : swing * 0.85) - girl.armR.rotation.x) * dampFactor(4.5, dt);
+  girl.headG.rotation.y = angleLerp(girl.headG.rotation.y, headYTarget, dampFactor(3.2, dt));
+  girl.headG.rotation.x += (headXTarget - girl.headG.rotation.x) * dampFactor(3.2, dt);
   player.position.y = Math.abs(Math.cos(walkPhase)) * 0.035 * moveBlend; // model-only bob, never camera
   girl.dress.rotation.z = Math.sin(walkPhase) * 0.05 * moveBlend;
 
-  // camera: scripted framing per beat + the player's drag pan as an offset
-  const [camPos, camTarget] = OPENING_CAM[openingPhase] || OPENING_CAM.enter;
-  const yawOff = clamp(camYaw, -0.65, 0.65), pitchOff = clamp(camPitch - 0.42, -0.22, 0.34);
+  // camera: one eased path through the beats + smoothed drag-pan offset.
+  // Position and look target both damp; nothing switches instantly.
+  const beatTarget = OPENING_BEAT_INDEX[openingPhase] ?? OPENING_BEAT_INDEX.enter;
+  openingCamBeat = openingBeatStep(openingCamBeat, beatTarget, dt);
+  const s = openingCamSample(openingCamBeat);
+  const camPos = new THREE.Vector3(s.pos[0], s.pos[1], s.pos[2] + SHOP_Z);
+  const camTarget = new THREE.Vector3(s.look[0], s.look[1], s.look[2] + SHOP_Z);
+  openingYawOff += (clamp(camYaw, -0.65, 0.65) - openingYawOff) * dampFactor(6, dt);
+  openingPitchOff += (clamp(camPitch - 0.42, -0.22, 0.34) - openingPitchOff) * dampFactor(6, dt);
   const off = camPos.clone().sub(camTarget);
-  off.applyAxisAngle(new THREE.Vector3(0, 1, 0), yawOff);
-  off.y += pitchOff * 3.2;
+  off.applyAxisAngle(new THREE.Vector3(0, 1, 0), openingYawOff);
+  off.y += openingPitchOff * 3.2;
   const desired = camTarget.clone().add(off);
   if (enteringWorld) { // gold-light dissolve: slow push toward the book
     const dk = clamp((performance.now() - enterStartedAt) / DISSOLVE.swapAt, 0, 1);
-    desired.lerp(camTarget, dk * 0.38);
+    desired.lerp(camTarget, (dk * dk * (3 - 2 * dk)) * 0.38);
     glowBookLight.intensity += dk * 30;
   }
-  camera.position.lerp(desired, 1 - Math.pow(0.012, dt));
-  camera.lookAt(camTarget.x, camTarget.y, camTarget.z);
+  camera.position.lerp(desired, dampFactor(2.6, dt));
+  if (!openingLookSmooth) openingLookSmooth = camTarget.clone();
+  openingLookSmooth.lerp(camTarget, dampFactor(2.6, dt));
+  camera.lookAt(openingLookSmooth);
 }
 function showNameBox() {
   // lb00009: exactly one prompt per new story. Watchdog/phase forcing and
@@ -4843,14 +4967,15 @@ function showNameBox() {
   namePromptCount = next;
   openingPhase = "name"; phaseT = 0;
   setCaption(null);
-  $("sceneTap").hidden = true;
-  $("nameBox").hidden = false;
+  fadeOutEl($("sceneTap"));
+  fadeInEl($("nameBox")); // rises and fades in as she turns to us
   if (hadSave && S.name) $("nameInput").value = S.name;
   try { $("nameInput").focus({ preventScroll: true }); } catch { try { $("nameInput").focus(); } catch {} }
 }
 function tapGlowingBook() {
   if (!openingActive || openingPhase !== "glow") return;
-  $("sceneTap").hidden = true;
+  fadeOutEl($("sceneTap"));
+  bookFrom = { pos: glowBook.position.clone(), rotX: glowBook.rotation.x };
   openingPhase = "pickup"; phaseT = 0;
   try { AudioMagic.enable(); refreshSoundBtn(); AudioMagic.sparkle(); } catch {}
   setCaption("She pulled it gently from the shelf. It was warm, like it had been sitting in sunlight.");
@@ -4947,7 +5072,7 @@ function enterWorld(fresh) {
   enteringWorld = true; enterSwapped = false; enterFresh = fresh;
   enterStartedAt = performance.now();
   // prompts leave at once — she is never asked twice, not even in the fade
-  $("nameBox").hidden = true; $("choiceBox").hidden = true; setCaption(null);
+  fadeOutEl($("nameBox")); fadeOutEl($("choiceBox")); setCaption(null);
   try { $("nameInput").blur(); } catch {}
   try { AudioMagic.transitionSwell(); } catch {}
   requestAnimationFrame(() => $("fadeWhite").classList.add("on")); // gold light rises
@@ -4959,8 +5084,18 @@ function enterWorld(fresh) {
 const safeAudio = () => { try { AudioMagic.enable(); refreshSoundBtn(); } catch {} };
 $("beginBtn").onclick = () => { enterWorld(true); safeAudio(); };
 $("continueBtn").onclick = () => { enterWorld(false); safeAudio(); };
+let openingRestarting = false;
 $("newStoryBtn").onclick = () => {
-  $("choiceBox").hidden = true; startOpeningScene(); safeAudio();
+  if (openingRestarting) return;
+  openingRestarting = true; safeAudio();
+  fadeOutEl($("choiceBox"));
+  const fade = $("fadeWhite");
+  fade.classList.add("quick", "on"); // gold light rises over the choice
+  setTimeout(() => {
+    startOpeningScene(true); // reset happens under the light, beat eases on
+    requestAnimationFrame(() => fade.classList.remove("on"));
+    setTimeout(() => { fade.classList.remove("quick"); openingRestarting = false; }, 700);
+  }, 520);
 };
 $("nameInput").addEventListener("keydown", e => {
   // the one and only Enter handler for the name prompt (lb00009: the old
@@ -4992,16 +5127,17 @@ $("nameInput").addEventListener("keydown", e => {
     else if (action === "pickup") tapGlowingBook();
     else if (action === "glow") {
       openingPhase = "glow"; phaseT = 0;
-      const tap = $("sceneTap"); tap.textContent = "✨ Tap the glowing book"; tap.hidden = false;
+      const tap = $("sceneTap"); tap.textContent = "✨ Tap the glowing book"; fadeInEl(tap);
     } else { openingPhase = action; phaseT = 0; }
   }, 500);
 }
 if (hadSave) {
+  openingCamBeat = OPENING_BEAT_INDEX.choice;
   resetBookstoreScene();
   openingPhase = "choice"; phaseT = 0;
   player.position.set(-3.4, 0, SHOP_Z + 3.4); player.rotation.y = 0.55;
   setCaption(null);
-  $("choiceBox").hidden = false;
+  fadeInEl($("choiceBox"));
 } else {
   startOpeningScene();
 }
@@ -5525,5 +5661,5 @@ window.__lastBell = {
   nextDialogue: () => $("bubbleNext").click(),
   choose: i => document.querySelectorAll("#bubbleChoices button")[i]?.click(),
   dialogueText: () => dialogue ? $("bubbleName").textContent + ": " + $("bubbleText").textContent : null,
-  saveNow, northRefs, act3Stage, m8SuppliesReady, version: "lb00016", chests: CHEST_DEFS, openChest, creatures: CREATURE_TALK, signs: SIGNS, waterAt, get water() { return window.__water; }, aurelia, mendTargets, mendPlace, grantBracelet, objectiveText, terrainHeightAt, slopeSpeedFactor, softBound, whisperCount, canRevealName, hiddenCreatures, toggleGlasses, interactables, get openingPhase() { return openingPhase; }, tapBook: tapGlowingBook, enterWorld, showNameBox, openingWatchdogAction, uiOpen, dialogueKeyAction, get namePromptCount() { return namePromptCount; }, get enteringWorld() { return enteringWorld; },
+  saveNow, northRefs, act3Stage, m8SuppliesReady, version: "lb00017", chests: CHEST_DEFS, openChest, creatures: CREATURE_TALK, signs: SIGNS, waterAt, get water() { return window.__water; }, aurelia, mendTargets, mendPlace, grantBracelet, objectiveText, terrainHeightAt, slopeSpeedFactor, softBound, whisperCount, canRevealName, hiddenCreatures, toggleGlasses, interactables, get openingPhase() { return openingPhase; }, tapBook: tapGlowingBook, enterWorld, showNameBox, openingWatchdogAction, uiOpen, dialogueKeyAction, get namePromptCount() { return namePromptCount; }, get enteringWorld() { return enteringWorld; },
 };

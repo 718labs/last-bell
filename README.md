@@ -127,3 +127,21 @@ installable PWA). Modeling quality here is Akito's baseline standard for any
   walk through the doorway only — walls and glowing windows always block.
   Locked / nobody-home answers in a dialogue bubble. Same in and out
   (Marigold's interior included).
+
+## Bookstore opening, one continuous motion (lb00017)
+
+- Akito: the opening jumped beat to beat and looked cheap. Rebuilt as a
+  single eased timeline: the camera rides one Catmull-Rom path through
+  the beat keyframes (choice → enter → browse → glow → pickup → open →
+  name), a fractional beat eases along it rate-capped, and position +
+  look target both damp — no per-phase framings, no look-at switches.
+- The girl steers one waypoint path (door → rug → shelf) with bounded
+  acceleration: corners at speed, settles gently, stride follows actual
+  speed, facing/head/arms/door all damp toward targets (no shelf snap).
+- The book eases out of the shelf monotonically and pickup starts from
+  where it glowed; captions crossfade; tap/choice/name prompts fade and
+  rise; starting a new story resets under a quick gold dissolve.
+- Watchdog, exactly-one name prompt, Amy default, and the gold-light
+  dissolve into the kingdom preserved. Harness
+  `node tests/lb00017-harness.mjs` (45 assertions: camera/look continuity,
+  bounded steering at 60/20fps, no snap mechanisms left in source).
