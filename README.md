@@ -4,7 +4,9 @@ A gentle magical 3D world for Alyssa (8), built on Terra Engine (vendored
 Three.js + dual-slot crash-proof SaveSystem). Designed with Akito, Dec 30, 2026.
 Full design: [SPEC.md](SPEC.md).
 
-**Play:** https://718labs.github.io/last-bell/ (landscape; installable PWA)
+**Play:** https://718labs.github.io/last-bell/ (desktop first, iPad second;
+installable PWA). Modeling quality here is Akito's baseline standard for any
+3D world build (Dec 30, 2026).
 
 ## First playable slice (lb00001)
 
@@ -28,6 +30,30 @@ Full design: [SPEC.md](SPEC.md).
 - Silent autosave (name, quest, inventory, position) via Terra dual-slot
   SaveSystem; resume on reload. No fail state, nothing scary.
 
+## The Aurelia arc (lb00004)
+
+- After the Dry Fountain: clue trail — Luma, Poppy, Old Oak and Biscuit each
+  hold a piece of the way to Aurelia (Story Page: "The Way to Aurelia").
+- The Thick Forest south of the village: winding rune-stone path, dense
+  joined-canopy trees, canopy arches, faded quiet patches, fireflies, dimmer
+  light that warms again in the grove.
+- The hidden grove: clearing, ring of great trees, crescent pond, crystals,
+  rainbow, light shafts — and Aurelia, the First Unicorn (curved neck,
+  flowing pastel mane/tail, spiralled glowing horn, gentle idle: breathing,
+  ear twitches, head bowed to talk).
+- Talk-bubble conversation with choices → she gives the magical bracelet →
+  transformation into mystic clothes (violet/gold, cape, circlet, bracelet)
+  → **Mend** unlocked.
+- Mend three faded places little by little: the flower arch at the forest
+  entrance, the dark forest lantern, the sleepy sapling at the grove's edge.
+  Return to Aurelia for the quest reward; Kingdom Heart meter in the Journal
+  fills (fountain → grove → bracelet → 3 mends → gift = 7).
+- Desktop controls polished (WASD/arrows, drag pan, E to talk/mend, J/B/H/R);
+  dialogue bubbles and panels sized to fit desktop + iPad landscape/portrait
+  without clipping. Phone is not a target (Akito, Dec 30, 2026).
+- lb00003 saves migrate: fountain already repaired → Aurelia quest starts at
+  the clue step; position/inventory/Story Pages carry over.
+
 ## Tech notes
 
 - Plain materials only, no custom shader injection (Desktop Safari lesson
@@ -35,5 +61,5 @@ Full design: [SPEC.md](SPEC.md).
 - Vendored: `vendor/three.module.min.js`,
   `vendor/terra/engine-state/` (SaveSystem). Hell Creek's coupled
   engine-core was not forked; game code is clean in `src/main.js`.
-- Versioned service-worker cache (`lb00001`); bump VERSION in `sw.js` and the
+- Versioned service-worker cache (`lb00004`); bump VERSION in `sw.js` and the
   `?v=` strings in `index.html` together on each release.
