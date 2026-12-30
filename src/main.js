@@ -1,4 +1,4 @@
-// The Last Bell of the Listening Kingdom — M16 Relight the Hearth + M17 Restart the Waterfall (lb00034).
+// The Last Bell of the Listening Kingdom — M18 Wake the Oldest Oak + M19 Crystal Cave (lb00035).
 // Terra Engine: vendored Three.js + dual-slot SaveSystem (@terra/engine-state).
 // Clean game code; plain materials only (Desktop Safari lesson from Hell Creek).
 import * as THREE from "three";
@@ -48,7 +48,7 @@ function resolveMoveHeading(ix, iz, camYaw, latch) {
    not just flat land". One continuous heightfield: village/meadows stay
    flat (built pieces), beyond them rolling hills, a stream cut, a lake
    bowl, the Hollow dip and a rise. Dependency-free for the harness. */
-const WORLD_BOUNDS = { minX: -260, maxX: 330, minZ: -1080, maxZ: 68 }; // lb00016 long road north
+const WORLD_BOUNDS = { minX: -345, maxX: 330, minZ: -1080, maxZ: 68 }; // lb00016 long road north
 // lb00010 ruling (Akito): NO restricted areas — walk wherever. No quest or
 // region gates, no invisible bounds. Only solid-object collision and the
 // true edge of the land. Aurelia's grove is hidden by distance, forest and
@@ -362,6 +362,10 @@ const ENTERABLE_HOUSES = {
        wall: 0xe8f4e0, accent: 0x4a9c8c, line: "A visitor, all the way past the silver stream. The Hollow stopped expecting knocks, dear. Yours just proved the trail still works both ways." },
   13: { owner: "Nettle", look: { dress: 0xffd166, hair: 0xe2725b, scale: 0.85 }, room: "Nettle's root-burrow", pad: [820, -340], exit: [34, -676], host: "Nettle the Young Tracker", chest: "nettleRoom", theme: "lanterns",
        wall: 0xfff3d6, accent: 0xd9a441, line: "You came through the arch! Nobody comes through the arch. Did the prints vanish on you? They do that. Glasses make them behave — Sable taught me." },
+  14: { owner: "Prism", look: { dress: 0x9be7ff, hair: 0x5a4a8c, glasses: true, scale: 1.05 }, room: "Prism's crystal cottage", pad: [880, -340], exit: [-258, -172], host: "Prism the Crystal-Tuner", chest: "prismRoom", theme: "lanterns",
+       wall: 0xe8f4ff, accent: 0x74c0e8, line: "A visitor, all the way west! Mind the crystals — they chime when they're happy, and they are very happy. Tea? It sings a little. Everything here does, when visited." },
+  15: { owner: "Facet", look: { dress: 0xc77dff, hair: 0x33241a, cap: 0x9be7ff, scale: 0.88 }, room: "Facet's crystal cottage", pad: [940, -340], exit: [-314, -176], host: "Facet the Gem-Keeper", chest: "facetRoom", theme: "garden",
+       wall: 0xf3e8ff, accent: 0xc77dff, line: "You knocked! Nobody knocks this far west. I keep the cave gems sorted by song. Ember sleeps in the cave — stories are dragon firewood, did you know?" },
   10: { owner: "Briar", look: { dress: 0x95d5b2, hair: 0x8a5a3c, cap: 0x7a6fc9, scale: 0.82 }, room: "Briar's house", pad: [640, -340], exit: [-18.6, 14.2], host: "Briar the Song-Keeper Boy", chest: "briarRoom", theme: "music",
        wall: 0xfff6e0, accent: 0x7a6fc9, line: "You came in! Nobody comes in. I keep the village songs in jars so they don't fade — listen, this one is almost still humming." },
 };
@@ -419,6 +423,8 @@ const MAP_REGIONS = [
   { id: "thirdstone", name: "The Third Stone", x: 64, z: -716, r: 40 },
   { id: "hiddenforest", name: "The Hidden Forest", x: 52, z: -860, r: 85 },
   { id: "grove", name: "Aurelia's Grove", x: 40, z: -1025, r: 34 },
+  { id: "crystalcave", name: "Crystal Cave", x: -292, z: -205, r: 52 },
+  { id: "oldestoak", name: "The Oldest Oak", x: 18, z: -880, r: 36 },
 ];
 const regionAt = (x, z) => MAP_REGIONS.find(r => Math.hypot(x - r.x, z - r.z) < r.r) || null;
 /* lb00020 multiple quests active at once: main + side run in parallel,
@@ -471,9 +477,16 @@ function questStates(S) {
         : S.act4 && S.act4.crew ? "Mirror Lake east shore: the frog crew is hauling roots. Mend the root-dam and restart the waterfall."
         : S.act4 && S.act4.m17 === 1 ? "Ask Captain Froth at the stream crossing to bring his frog crew to the root-dam."
         : "Mirror Lake: Heron remembers why the waterfall stopped. Ask Heron on the north shore."),
+    q("m18", "🌳 M18 · Wake the Oldest Oak", a3.m14 >= 2, (S.act4 && S.act4.m18 >= 2),
+      S.act4 && S.act4.m18 === 1 ? "Hidden Forest: Mend the Oldest Oak's roots. Tree spirits follow footsteps — walk the old road."
+        : "Old Oak in Lantern Village has a grandfather asleep in the Hidden Forest. Ask Old Oak."),
+    q("m19", "🐉 M19 · Relight the Heart-Crystal", a3.m14 >= 2, (S.act4 && S.act4.m19 >= 2),
+      S.act4 && S.act4.heartCrystal ? "Ember is awake and warm. Visit the Crystal Cave west, past the Witchwood."
+        : S.act4 && S.act4.m19 === 1 ? "Crystal Cave, far west: tell Ember a story from your Story Pages, then Mend the heart-crystal."
+        : "Far west past the Witchwood: Crystal Cave, where a baby dragon sleeps cold. Follow the crystal signs."),
     q("side-houses", "🏡 Side · Every Door a Welcome", S.questStep >= 1,
-      (side.houses || []).length >= 14,
-      `Visit inside every house in the kingdom. (${(side.houses || []).length}/14)`, true),
+      (side.houses || []).length >= 16,
+      `Visit inside every house in the kingdom. (${(side.houses || []).length}/16)`, true),
     q("side-witch", "🧙 Side · The Witch in the Witchwood", S.questStep >= 4,
       !!side.witch, "Find Mother Bramble's crooked house deep in the western woods.", true),
     q("side-seasons", "🍂 Side · Four Seasons", true,
@@ -727,7 +740,7 @@ const freshState = () => ({
   // lb00016 Act III long road: M8 prepare, M9 first patch, M10 bells
   side: { houses: [], witch: false, fish: {}, housesReward: false, fishReward: false, seasonsSeen: {}, seasonsReward: false }, dayFloat: 0,
   pinnedQuest: "",
-  act4: { choir: false, sunflower: false, seedling: false, planted: [], m16: 0, feast: false, hearth: false, binocular: false, m17: 0, crew: false, waterfall: false, dewdropSpell: false },
+  act4: { choir: false, sunflower: false, seedling: false, planted: [], m16: 0, feast: false, hearth: false, binocular: false, m17: 0, crew: false, waterfall: false, dewdropSpell: false, m18: 0, oldestOak: false, untangle: false, m19: 0, ember: false, heartCrystal: false },
   act3: { m8: 0, supplies: false, hoot: false, ribbon: false,
     m9: 0, rune1: false, fern: false, m10: 0, rune2: false, chimes: false, m11: 0, prints: 0, rune3: false, m12: 0, glasses2: false, m13: 0, m14: 0, m15: 0 },
 });
@@ -780,7 +793,7 @@ if (typeof S.dayFloat !== "number") S.dayFloat = 0;
 if (!Array.isArray(S.side.houses)) S.side.houses = [];
 if (!S.side.fish || typeof S.side.fish !== "object") S.side.fish = {};
 if (typeof S.pinnedQuest !== "string") S.pinnedQuest = "";
-S.act4 = Object.assign({ choir: false, sunflower: false, seedling: false, planted: [], m16: 0, feast: false, hearth: false, binocular: false, m17: 0, crew: false, waterfall: false, dewdropSpell: false }, S.act4 || {});
+S.act4 = Object.assign({ choir: false, sunflower: false, seedling: false, planted: [], m16: 0, feast: false, hearth: false, binocular: false, m17: 0, crew: false, waterfall: false, dewdropSpell: false, m18: 0, oldestOak: false, untangle: false, m19: 0, ember: false, heartCrystal: false }, S.act4 || {});
 if (!Array.isArray(S.act4.planted)) S.act4.planted = [];
 let saveTimer = 0;
 function saveNow() {
@@ -3945,6 +3958,7 @@ function applyMendVisuals() { // lb00033 real visuals (overrides lb00014 stub)
   if (northRefs.motherSunflower) northRefs.motherSunflower.apply(!!(S.act4 && S.act4.sunflower));
   if (northRefs.daisyChoir) northRefs.daisyChoir.visible = !!(S.act4 && S.act4.choir);
   if (typeof applyAct4Visuals === "function") applyAct4Visuals();
+  if (typeof applyAct4Visuals2 === "function") applyAct4Visuals2();
 }
 { // --- Mother Sunflower, asleep in Rainbow Meadows, face turned down ---
   const mx = -28, mz = -62, my = terrainHeightAt(mx, mz);
@@ -4175,6 +4189,198 @@ function applyAct4Visuals() {
   northRefs.waterfall.apply(false);
 }
 applyAct4Visuals();
+
+/* ================= lb00035: M18 Oldest Oak + M19 Crystal Cave ========== */
+function applyAct4Visuals2() {
+  if (northRefs.oldestOak) northRefs.oldestOak.apply(!!(S.act4 && S.act4.oldestOak));
+  if (northRefs.crystalCave) northRefs.crystalCave.apply(!!(S.act4 && S.act4.heartCrystal));
+}
+{ // --- The Oldest Oak, asleep standing in the Hidden Forest ---
+  const ox = 18, oz = -880, oy = terrainHeightAt(ox, oz);
+  const g = new THREE.Group(); g.position.set(ox, oy, oz); scene.add(g);
+  const barkM = mat(0x8b8d90), leafM = mat(0x9aa8a0);
+  const trunkPts = [];
+  for (let i = 0; i <= 8; i++) { const t = i / 8; trunkPts.push(new THREE.Vector2(2.6 - t * 1.5 + Math.sin(t * 5) * 0.18, t * 11)); }
+  g.add(mesh(new THREE.LatheGeometry(trunkPts, 18), barkM, 0, 0, 0, true, true));
+  for (let i = 0; i < 7; i++) { // great roots, the Mend target
+    const a = i / 7 * Math.PI * 2;
+    const root = mesh(new THREE.CylinderGeometry(0.32, 0.62, 5.2, 9), barkM,
+      Math.cos(a) * 3.1, 0.55, Math.sin(a) * 3.1);
+    root.rotation.z = Math.cos(a) * 1.15; root.rotation.x = -Math.sin(a) * 1.15; g.add(root);
+  }
+  const canopy = new THREE.Group(); canopy.position.y = 11.5; g.add(canopy);
+  for (let i = 0; i < 9; i++) {
+    const a = i / 9 * Math.PI * 2;
+    const br = mesh(new THREE.CylinderGeometry(0.22, 0.45, 6.4, 8), barkM,
+      Math.cos(a) * 2.8, 1.4, Math.sin(a) * 2.8);
+    br.rotation.z = Math.cos(a) * 0.85; br.rotation.x = -Math.sin(a) * 0.85; canopy.add(br);
+    const blob = mesh(new THREE.SphereGeometry(2.7, 18, 14), leafM,
+      Math.cos(a) * 5.6, 3.4 + (i % 3) * 0.7, Math.sin(a) * 5.6);
+    blob.scale.y = 0.78; canopy.add(blob);
+  }
+  const crown = mesh(new THREE.SphereGeometry(3.6, 20, 16), leafM, 0, 5.2, 0);
+  crown.scale.y = 0.8; canopy.add(crown);
+  // kind face: closed eyes asleep, open awake
+  const eyesShut = new THREE.Group(), eyesOpen = new THREE.Group();
+  [-1, 1].forEach(sd => {
+    const shut = mesh(new THREE.TorusGeometry(0.42, 0.09, 8, 16, Math.PI), mat(0x4a3a2a), sd * 1.05, 6.4, 1.95, false);
+    shut.rotation.z = Math.PI; eyesShut.add(shut);
+    eyesOpen.add(mesh(new THREE.SphereGeometry(0.3, 14, 12), mat(0x33241a), sd * 1.05, 6.4, 2.0, false));
+    eyesOpen.add(mesh(new THREE.SphereGeometry(0.1, 8, 6),
+      new THREE.MeshBasicMaterial({ color: 0xffffff }), sd * 1.15, 6.55, 2.25, false));
+  });
+  g.add(eyesShut, eyesOpen);
+  const smile = mesh(new THREE.TorusGeometry(0.85, 0.11, 8, 20, Math.PI), mat(0x4a3a2a), 0, 5.1, 2.15, false);
+  smile.rotation.z = Math.PI; g.add(smile);
+  const spirits = new THREE.Group(); g.add(spirits);
+  const spiritOrbs = [];
+  for (let i = 0; i < 8; i++) {
+    const orb = mesh(new THREE.SphereGeometry(0.34, 12, 10),
+      new THREE.MeshBasicMaterial({ color: 0xbfffd9, transparent: true, opacity: 0.8,
+        blending: THREE.AdditiveBlending, depthWrite: false }), 0, 0, 0, false);
+    spirits.add(orb); spiritOrbs.push({ orb, phase: i * 0.8, r: 6.5 + (i % 3) * 1.6 });
+  }
+  spirits.visible = false;
+  const oakLight = new THREE.PointLight(0x9be7a8, 0, 26, 1.7);
+  oakLight.position.set(0, 7, 3); g.add(oakLight);
+  addCollider(ox, oz, 2.7);
+  northRefs.oldestOak = { g, canopy, spirits, spiritOrbs, oakLight, x: ox, z: oz,
+    apply(on) {
+      barkM.color.setHex(on ? 0x7d5a40 : 0x8b8d90);
+      leafM.color.setHex(on ? 0x3f9e57 : 0x9aa8a0);
+      leafM.emissive = new THREE.Color(on ? 0x1e6b38 : 0x000000);
+      leafM.emissiveIntensity = on ? 0.4 : 0;
+      eyesShut.visible = !on; eyesOpen.visible = on;
+      spirits.visible = on; oakLight.intensity = on ? 26 : 0;
+      g.scale.setScalar(on ? 1.06 : 1);
+    } };
+  northRefs.oldestOak.apply(false);
+}
+{ // --- Crystal Cave expanse, far west past the Witchwood ---
+  // way-signs across the western expanse (in-world language only)
+  expanseSign("crystal-path", -176, -128, 2.4, "💎 Crystal Cave → west, follow the chiming stones",
+    "🪧 The Crystal Path Sign", "West across the wide land, past the Witchwood. Crystals chime when visited. A baby dragon sleeps cold in the cave — stories are dragon firewood.");
+  expanseSign("crystal-cave", -272, -192, 2.2, "💎 Crystal Cave — Prism & Facet keep the gems",
+    "🪧 The Crystal Cave Sign", "Prism tunes the crystals, Facet sorts gems by song, and Ember the baby dragon sleeps on dull gems. Knock on the crystal cottages — visitors are rare and welcome.");
+  const cx = -292, cz = -205, cy = terrainHeightAt(cx, cz);
+  const g = new THREE.Group(); g.position.set(cx, cy, cz); g.rotation.y = 0.9; scene.add(g);
+  const rockM = mat(0x6b7a8c), rockM2 = mat(0x55636f);
+  for (let i = 0; i < 11; i++) { // cave hill of joined rocks
+    const a = (i / 10 - 0.5) * 2.2;
+    const rock = mesh(new THREE.SphereGeometry(3.4 - Math.abs(i - 5) * 0.28, 16, 12), i % 2 ? rockM : rockM2,
+      Math.sin(a) * 8.5, 2.2 + Math.cos(a) * 3.4, -2.5 - Math.cos(a) * 1.6, true, true);
+    rock.scale.set(1.1, 1, 0.85); g.add(rock);
+  }
+  const mouth = mesh(new THREE.CircleGeometry(3.1, 24), mat(0x1c2433), 0, 3.0, 0.4, false);
+  mouth.scale.y = 1.18; g.add(mouth);
+  const arch = mesh(new THREE.TorusGeometry(3.25, 0.5, 10, 24, Math.PI), rockM2, 0, 3.0, 0.55);
+  g.add(arch);
+  // crystal spires around the cave + expanse (dim -> bright)
+  const crystalMats = [];
+  const crystalCols = [0x9be7ff, 0xc77dff, 0xff8fa3, 0x95d5b2];
+  const crystalAt = (x, z, h, ci, parent) => {
+    const m = mat(crystalCols[ci % 4], { emissive: crystalCols[ci % 4], emissiveIntensity: 0.12,
+      transparent: true, opacity: 0.92, roughness: 0.25 });
+    crystalMats.push(m);
+    const c = mesh(new THREE.ConeGeometry(0.42, h, 6), m, x, terrainHeightAt(x, z) + h / 2 - 0.2, z, false);
+    c.rotation.z = rand(-0.22, 0.22); (parent || scene).add(c); addCollider(x, z, 0.55);
+    return c;
+  };
+  for (let i = 0; i < 16; i++) {
+    const a = i / 16 * Math.PI * 2;
+    crystalAt(cx + Math.cos(a) * rand(9, 17), cz + Math.sin(a) * rand(9, 15), rand(1.4, 3.4), i);
+  }
+  [[-205, -145], [-232, -162], [-252, -178], [-160, -118]].forEach(([x, z], i) => {
+    crystalAt(x, z, 2.2, i); crystalAt(x + 1.4, z + 0.8, 1.4, i + 1);
+  });
+  // heart-crystal in the cave mouth
+  const heartM = mat(0x8a93a8, { emissive: 0x333a4a, emissiveIntensity: 0.2, roughness: 0.2 });
+  const heart = mesh(new THREE.OctahedronGeometry(1.25), heartM, 0, 2.6, 1.15, false);
+  heart.scale.y = 1.55; g.add(heart);
+  const heartLight = new THREE.PointLight(0xc77dff, 0, 24, 1.7);
+  heartLight.position.set(0, 3, 2.4); g.add(heartLight);
+  const heartHalo = mesh(new THREE.SphereGeometry(2.3, 18, 14),
+    new THREE.MeshBasicMaterial({ color: 0xc77dff, transparent: true, opacity: 0,
+      blending: THREE.AdditiveBlending, depthWrite: false }), 0, 2.6, 1.15, false);
+  g.add(heartHalo);
+  addCollider(cx, cz, 3.6);
+  // Ember the baby dragon, asleep cold on dull gems -> awake and warm
+  const ember = new THREE.Group();
+  const ex = -284, ez = -196; ember.position.set(ex, terrainHeightAt(ex, ez), ez);
+  ember.rotation.y = 2.4; scene.add(ember);
+  const emberM = mat(0xb8a8a8), bellyM = mat(0xf3ead9), wingM = mat(0xc9b8c9,
+    { transparent: true, opacity: 0.9, side: THREE.DoubleSide });
+  const body = mesh(new THREE.SphereGeometry(1.05, 18, 14), emberM, 0, 0.85, 0);
+  body.scale.set(0.95, 0.85, 1.35); ember.add(body);
+  const belly = mesh(new THREE.SphereGeometry(0.82, 16, 12), bellyM, 0, 0.72, 0.42, false);
+  belly.scale.set(0.78, 0.8, 1.15); ember.add(belly);
+  const neck = mesh(new THREE.CylinderGeometry(0.34, 0.5, 1.25, 12), emberM, 0, 1.65, 0.95);
+  neck.rotation.x = 0.5; ember.add(neck);
+  const headG = new THREE.Group(); headG.position.set(0, 2.25, 1.35); ember.add(headG);
+  const head = mesh(new THREE.SphereGeometry(0.62, 18, 14), emberM, 0, 0, 0);
+  head.scale.set(0.95, 0.9, 1.1); headG.add(head);
+  const snout = mesh(new THREE.SphereGeometry(0.4, 14, 10), bellyM, 0, -0.14, 0.52, false);
+  snout.scale.set(0.9, 0.7, 1); headG.add(snout);
+  [-1, 1].forEach(sd => {
+    const horn = mesh(new THREE.ConeGeometry(0.13, 0.62, 8), mat(0xf2e3c9), sd * 0.34, 0.55, -0.18);
+    horn.rotation.z = sd * -0.35; headG.add(horn);
+    const ear = mesh(new THREE.ConeGeometry(0.2, 0.55, 8), wingM, sd * 0.58, 0.28, -0.1, false);
+    ear.rotation.z = sd * -1.1; headG.add(ear);
+  });
+  const emberEyesShut = new THREE.Group(), emberEyesOpen = new THREE.Group();
+  [-1, 1].forEach(sd => {
+    const shut = mesh(new THREE.TorusGeometry(0.15, 0.04, 8, 14, Math.PI), mat(0x4a3226), sd * 0.3, 0.14, 0.56, false);
+    shut.rotation.z = Math.PI; emberEyesShut.add(shut);
+    emberEyesOpen.add(mesh(new THREE.SphereGeometry(0.13, 12, 10), mat(0x33241a), sd * 0.3, 0.14, 0.58, false));
+    emberEyesOpen.add(mesh(new THREE.SphereGeometry(0.045, 8, 6),
+      new THREE.MeshBasicMaterial({ color: 0xffffff }), sd * 0.34, 0.2, 0.69, false));
+  });
+  headG.add(emberEyesShut, emberEyesOpen);
+  const wings = [];
+  [-1, 1].forEach(sd => {
+    const wing = new THREE.Group(); wing.position.set(sd * 0.75, 1.55, -0.25); ember.add(wing);
+    const membrane = mesh(new THREE.CircleGeometry(1.25, 14, 0, Math.PI * 0.85), wingM, sd * 0.85, 0.35, 0, false);
+    membrane.rotation.z = sd * 0.5; wing.add(membrane);
+    wing.rotation.z = sd * 0.55; wings.push(wing); // folded asleep
+  });
+  const tail = mesh(new THREE.CylinderGeometry(0.14, 0.4, 2.1, 10), emberM, 0, 0.55, -1.85);
+  tail.rotation.x = 1.25; ember.add(tail);
+  ember.add(mesh(new THREE.ConeGeometry(0.3, 0.6, 4), mat(0xff8a3c), 0, 0.5, -2.85, false));
+  for (let i = 0; i < 8; i++) { // dull gem bed
+    const a = i / 8 * Math.PI * 2;
+    ember.add(mesh(new THREE.OctahedronGeometry(0.3), mat(crystalCols[i % 4],
+      { emissive: crystalCols[i % 4], emissiveIntensity: 0.1 }),
+      Math.cos(a) * 1.7, 0.18, Math.sin(a) * 1.7, false));
+  }
+  const smokeRings = [];
+  for (let k = 0; k < 3; k++) {
+    const ring = mesh(new THREE.TorusGeometry(0.22 + k * 0.1, 0.05, 8, 16),
+      mat(0xd8d8e0, { transparent: true, opacity: 0.55 - k * 0.14 }), 0, 2.05 + k * 0.42, 2.05 + k * 0.2, false);
+    ember.add(ring); smokeRings.push(ring);
+  }
+  const emberLight = new THREE.PointLight(0xff9a4d, 0, 16, 1.7);
+  emberLight.position.set(0, 2, 1.6); ember.add(emberLight);
+  addCollider(ex, ez, 1.5);
+  makeTreasureChest(-302, -214, 0.8, "caveChest");
+  northRefs.crystalCave = { g, heart, heartM, heartLight, heartHalo, crystalMats,
+    ember, headG, wings, smokeRings, emberLight, emberM, wingM, x: cx, z: cz, emberX: ex, emberZ: ez,
+    apply(on) {
+      heartM.color.setHex(on ? 0xe8b8ff : 0x8a93a8);
+      heartM.emissive.setHex(on ? 0xa84ae8 : 0x333a4a);
+      heartM.emissiveIntensity = on ? 1.7 : 0.2;
+      heartLight.intensity = on ? 30 : 0;
+      heartHalo.material.opacity = on ? 0.3 : 0;
+      crystalMats.forEach(m => m.emissiveIntensity = on ? 0.85 : 0.12);
+      emberM.color.setHex(on ? 0xe2725b : 0xb8a8a8);
+      wingM.color.setHex(on ? 0xffa26b : 0xc9b8c9);
+      emberEyesShut.visible = !on; emberEyesOpen.visible = on;
+      headG.rotation.x = on ? -0.12 : 0.42; // asleep bowed -> awake lifted
+      wings.forEach((w, i) => w.rotation.z = (i ? 1 : -1) * (on ? 0.12 : 0.55));
+      emberLight.intensity = on ? 20 : 0;
+    } };
+  northRefs.crystalCave.apply(false);
+}
+applyAct4Visuals2();
 
 /* ---- Hollow + lake + meadow denizens (every creature talkable) ---- */
 function placeDenizen(g, x, z, rotY, hover = 0) {
@@ -4495,11 +4701,11 @@ function noteFishTalk(k) {
 function noteHouseVisit(i) {
   if (!S.side.houses.includes(i)) {
     S.side.houses.push(i);
-    if (S.side.houses.length >= 14 && !S.side.housesReward) {
+    if (S.side.houses.length >= 16 && !S.side.housesReward) {
       S.side.housesReward = true; S.inventory.gold += 50;
       setTimeout(() => toast("🏡 Side quest done: Every Door a Welcome! +50 🪙 gold. Every house in the kingdom knows your knock now.", 5600), 900);
     } else if (S.side.houses.length > 1)
-      setTimeout(() => toast(`🏡 Houses visited: ${S.side.houses.length}/14 — Every Door a Welcome`, 3200), 900);
+      setTimeout(() => toast(`🏡 Houses visited: ${S.side.houses.length}/16 — Every Door a Welcome`, 3200), 900);
     markDirty(); refreshHud();
   }
 }
@@ -4732,6 +4938,17 @@ function poppyDialogue() {
 }
 function oakDialogue() {
   if (S.act2.m7 === 1 && !S.act2.whispers.oak) return oakWhisper();
+  if (S.act3.m14 >= 2 && S.act4.m18 < 2) {
+    if (S.act4.m18 === 0) return [
+      { who: "Old Oak", text: `…Mystic. The roots felt the bracelet before they saw you. Then hear a family piece, ${name()}: my grandfather, the Oldest Oak, sleeps standing in the Hidden Forest. He remembers the first bell, and the road that used to run village to grove, walked weekly.` },
+      { who: "Old Oak", text: "Walk the old road end to end — tree spirits follow footsteps — and Mend his roots. He will teach you Untangle. Will you wake my grandfather?", choices: [
+        { label: "🌳 Wake the Oldest Oak", action: () => { S.act4.m18 = 1; markDirty(); refreshHud();
+          setTimeout(() => questToast("new", "M18 · Wake the Oldest Oak", "Hidden Forest: Mend the Oldest Oak's roots."), 650);
+          return [{ who: "Old Oak", text: "…Go gently, and walk, don't rush. Grandfather wakes the way forests do: all at once, after long patience." }]; } },
+      ]}];
+    return [{ who: "Old Oak", text: "…The Hidden Forest, mystic. Grandfather's roots, your Mend, and footsteps for the tree spirits to follow home." }];
+  }
+  if (S.act4.oldestOak) return [{ who: "Old Oak", text: "…Grandfather is awake. The roots are singing it village to grove. You carry Untangle now — use it gently, the way you woke us." }];
   const lines = [];
   if (!S.talked.oak) lines.push({ who: "Old Oak", text: `…Ahh. Small feet. A small voice that listens. I am Old Oak, ${name()}. I have stood here since the bell first rang.` });
   else lines.push({ who: "Old Oak", text: `…${name()}. The roots felt you coming. Sit in my shade a moment, in your heart at least.` });
@@ -5074,7 +5291,7 @@ const CHEST_REWARDS = {
   briarRoom: { gold: 30, gems: 10, songBubble: 1 }, sableRoom: { gold: 40, gems: 12, lanternOil: 1 },
   vetchRoom: { gold: 35, gems: 12, seeds: 2 }, nettleRoom: { gold: 35, gems: 10, honeyCake: 2 },
   silverShore: { gold: 55, gems: 14 }, hollowEast: { gold: 60, gems: 16, starlightJar: 1 },
-  hollowBakery: { gold: 50, gems: 10, honeyCake: 2 },
+  hollowBakery: { gold: 50, gems: 10, honeyCake: 2 }, prismRoom: { gold: 35, gems: 12 }, facetRoom: { gold: 30, gems: 14 }, caveChest: { gold: 60, gems: 20 },
   towerWest: { gold: 60, gems: 14, lanternOil: 1 },
   lakeShore: { gold: 45, gems: 12, starlightJar: 1 },
   expanseHill: { gold: 40, gems: 8, honeyCake: 1 },
@@ -5358,6 +5575,57 @@ if (window.__decorateHouseDoor) window.__decorateHouseDoor(HOUSE_DEFS.length - 1
   nettle.g.position.set(40, terrainHeightAt(40, -666) + 1.5, -666); scene.add(nettle.g);
   denizenIdle.push({ g: nettle.g, baseY: nettle.g.position.y, phase: 4.1, hover: 1.5 });
   addCollider(40, -666, 0.6);
+/* lb00035 Crystal Cave cottages (indices 14-15): crystal-spired cottages,
+   gem gardens — distinct architecture, owned + enterable like every house. */
+{
+  const crystalCottage = (x, z, rotY, wall, roof) => {
+    const before = HOUSE_DEFS.length;
+    makeHouse(x, z, rotY, wall, roof);
+    const def = HOUSE_DEFS[before];
+    const spireCols = [0x9be7ff, 0xc77dff, 0xff8fa3];
+    for (let i = 0; i < 5; i++) {
+      const a = i / 5 * Math.PI * 2 + 0.4;
+      const sp = mesh(new THREE.ConeGeometry(0.34, 1.9 + (i % 3) * 0.6, 6),
+        mat(spireCols[i % 3], { emissive: spireCols[i % 3], emissiveIntensity: 0.55 }),
+        Math.cos(a) * 3.4, 1.1, Math.sin(a) * 3.4, false);
+      sp.rotation.z = Math.cos(a) * 0.18; def.g.add(sp);
+    }
+    interactables.push(knockFor(def, before));
+    if (window.__decorateHouseDoor) window.__decorateHouseDoor(before);
+    return def;
+  };
+  crystalCottage(-262, -178, 0.85, 0xe8f4ff, 0x74c0e8); // Prism (14)
+  crystalCottage(-318, -182, -0.7, 0xf3e8ff, 0xc77dff); // Facet (15)
+  makeLantern(-278, -190, true); makeLantern(-300, -194, true);
+  const prism = makeFairy(); prism.g.scale.setScalar(1.0);
+  prism.g.position.set(-268, terrainHeightAt(-268, -186) + 1.7, -186); scene.add(prism.g);
+  denizenIdle.push({ g: prism.g, baseY: prism.g.position.y, phase: 1.3, hover: 1.7 });
+  addCollider(-268, -186, 0.7);
+  const facet = makeFairy(); facet.g.scale.setScalar(0.78);
+  facet.g.position.set(-310, terrainHeightAt(-310, -190) + 1.5, -190); scene.add(facet.g);
+  denizenIdle.push({ g: facet.g, baseY: facet.g.position.y, phase: 3.4, hover: 1.5 });
+  addCollider(-310, -190, 0.6);
+  interactables.push(
+    { id: "prism", label: () => "💬 Talk to Prism the Crystal-Tuner",
+      pos: () => prism.g.position.clone().add(new THREE.Vector3(0, 1.2, 0)), r: 3.6,
+      act: () => startDialogue([
+        { who: "Prism the Crystal-Tuner", text: `A visitor, all the way west! I'm Prism. I tune the cave crystals — each one a note, all of them dim since the bell stopped tuning them. Knock on my cottage any time, ${name()}.` },
+        { who: "Prism the Crystal-Tuner", text: S.act4.heartCrystal
+          ? "Hear them? Bright again, every note. Ember hums along now. Visiting did that. You did that."
+          : "Ember sleeps cold in the cave. Dragons sleep when nobody tells them stories — stories are dragon firewood. Tell her one from your journal, then Mend the heart-crystal.", choices: [
+          { label: "💎 What do crystals know?", lines: [{ who: "Prism the Crystal-Tuner", text: "That a note with nothing to resonate in dies quietly. The bell tuned us once. Wake the heart-crystal and we remember the tune together." }] },
+        ]}], prism.g.position.clone().add(new THREE.Vector3(0, 2.4, 0))) },
+    { id: "facet", label: () => "💬 Talk to Facet the Gem-Keeper",
+      pos: () => facet.g.position.clone().add(new THREE.Vector3(0, 1.0, 0)), r: 3.6,
+      act: () => startDialogue([
+        { who: "Facet the Gem-Keeper", text: `Facet! Gem-keeper, cottage-knocker-welcomer. I sort cave gems by song, ${name()}. Rubies hum low, sapphires hum high, and Ember snores in smoke rings.` },
+        { who: "Facet the Gem-Keeper", text: S.act4.heartCrystal
+          ? "Ember's awake and the gems are SINGING. My sorting is ruined and I have never been happier."
+          : "Tell Ember a story — any Story Page you've collected — then Mend the heart-crystal in the cave mouth. Warm dragon, bright cave, happy Facet.", choices: [
+          { label: "🐉 Is Ember friendly?", lines: [{ who: "Facet the Gem-Keeper", text: "Ember is a baby dragon who collects stories and chest-guards out of habit. Wake her kindly and she'll guard YOU. From boredom, mostly." }] },
+        ]}], facet.g.position.clone().add(new THREE.Vector3(0, 2.2, 0))) },
+  );
+}
   northRefs.sable = sable; northRefs.nettle = nettle;
 }
 
@@ -6200,6 +6468,85 @@ interactables.push(
       { who: "The River Spirit", text: "Take Dewdrop, the water-shaping spell, from your Bag. Shape water gently, the way visiting shapes a village: a little, often, together. The koi thank you by leaping. So do I.", choices: [
         { label: "💧 Thank you, River Spirit", lines: [{ who: "The River Spirit", text: "Come stand in my light whenever the asking gets heavy. Water remembers every visitor. So does a river." }] },
       ]}], new THREE.Vector3(216, LAKE.surfaceY + 4.2, -124)) },
+  { id: "oldest-oak", label: () => S.act4.oldestOak ? "🌳 Talk to the Oldest Oak"
+      : S.act4.m18 === 1 ? "✨ Mend the Oldest Oak's roots" : "🌳 Look at the Oldest Oak",
+    pos: () => new THREE.Vector3(18, terrainHeightAt(18, -880) + 6, -880), r: 7,
+    act: () => {
+      if (S.act4.oldestOak) { startDialogue([
+        { who: "The Oldest Oak", text: `…${name()}. I remember the first bell, and the road walked weekly, and hooves in the grove. The tree spirits follow your footsteps now. Untangle is yours — knots are just roots that forgot the way.` },
+      ], new THREE.Vector3(18, terrainHeightAt(18, -880) + 9, -880)); return; }
+      if (S.act4.m18 === 1) {
+        S.act4.oldestOak = true; S.act4.m18 = 2; S.act4.untangle = true; applyAct4Visuals2();
+        S.inventory.gems += 25;
+        addStoryPage("Grandfather Wakes",
+          "The Oldest Oak remembers the first bell and the road walked weekly from village to grove. I mended his roots, his eyes opened, and tree spirits came drifting back along my footsteps. He taught me Untangle: knots are just roots that forgot the way.");
+        AudioMagic.mendChime(); setTimeout(() => AudioMagic.bell(), 650);
+        sparkleBurst(18, terrainHeightAt(18, -880) + 8, -880, 0x9be7a8, 140, 3.4);
+        setTimeout(() => questToast("complete", "M18 · Wake the Oldest Oak",
+          "Tree spirits return. Untangle learned.", "+25 gems 💎 · Untangle 🪢"), 700);
+        markDirty(); refreshHud(); saveNow();
+        startDialogue([
+          { who: "The Oldest Oak", text: "…Ahh. Small feet, a bracelet, and my grandson's regards in the roots. I slept standing through the quiet years. You walked the old road, and the spirits followed your footsteps home." },
+          { who: "Wicka “Wick”", text: "HE'S AWAKE. Look at the tree spirits — drifting lights with faces, all around us. Untangle is yours, mystic. The forest is listening again." },
+        ], new THREE.Vector3(18, terrainHeightAt(18, -880) + 9, -880));
+        return;
+      }
+      startDialogue([{ who: "Wicka “Wick”", text: S.act3.m14 >= 2
+        ? "The Oldest Oak, asleep standing. Old Oak in the village is his grandson — ask him first. Family first, Mend second."
+        : "A tree older than the bell, asleep standing. Some hearts wake later in the story, mystic-to-be." }],
+        new THREE.Vector3(18, terrainHeightAt(18, -880) + 9, -880));
+    } },
+  { id: "ember", label: () => S.act4.heartCrystal ? "🐉 Talk to Ember the dragon" : "🐉 Look at Ember, asleep and cold",
+    pos: () => new THREE.Vector3(-284, terrainHeightAt(-284, -196) + 2.2, -196), r: 4.6,
+    act: () => {
+      if (S.act4.heartCrystal) { startDialogue([
+        { who: "Ember the Baby Dragon", text: `Mystic! Warm, awake, and FULL of your story. I guard chests out of habit, but I'd rather guard you. From boredom. And cold. Especially cold.` },
+        { who: "Ember the Baby Dragon", text: "Someday I'll fly you over the whole kingdom. Wings first, growing second, stories always. Come tell me another one soon — dragon firewood, remember?", choices: [
+          { label: "🐉 You're my dragon friend", lines: [{ who: "Ember the Baby Dragon", text: "FRIEND. Official. The crystals heard it. Prism is crying into a tuning fork." }] },
+        ]}], new THREE.Vector3(-284, terrainHeightAt(-284, -196) + 3.8, -196)); return; }
+      if (S.act3.m14 >= 2) {
+        if (S.act4.m19 === 0) { S.act4.m19 = 1; markDirty(); refreshHud();
+          setTimeout(() => questToast("new", "M19 · Relight the Heart-Crystal",
+            "Tell Ember a story, then Mend the heart-crystal in the cave mouth."), 650); }
+        const page = S.storyPages.length ? S.storyPages[S.storyPages.length - 1] : null;
+        startDialogue([
+          { who: "Wicka “Wick”", text: "Ember, asleep and cold on dull gems. Smoke rings, tiny snores. Dragons sleep when nobody tells them stories — stories are dragon firewood. Tell her one, mystic." },
+          { who: "Wicka “Wick”", text: page ? `Read her “${page.title}” from your journal. Then Mend the heart-crystal in the cave mouth.` : "Any story will do. Then Mend the heart-crystal in the cave mouth.", choices: [
+            { label: page ? `📖 Tell Ember “${page.title}”` : "📖 Tell Ember a story", lines: [
+              { who: "Ember the Baby Dragon", text: "…mm. Warm words. …more soon. …heart-crystal… mend it warm…" },
+              { who: "Wicka “Wick”", text: "Her tail thumped. She's listening in her sleep. Now the heart-crystal, in the cave mouth — Mend it." }] },
+          ]}], new THREE.Vector3(-284, terrainHeightAt(-284, -196) + 3.8, -196));
+        return;
+      }
+      startDialogue([{ who: "Wicka “Wick”", text: "A baby dragon, asleep and cold. Stories are dragon firewood — but this heart wakes later in the story, mystic-to-be." }],
+        new THREE.Vector3(-284, terrainHeightAt(-284, -196) + 3.8, -196));
+    } },
+  { id: "heart-crystal", label: () => S.act4.heartCrystal ? "💎 Listen to the crystal choir"
+      : S.act4.m19 === 1 ? "✨ Mend the heart-crystal" : "💎 Look at the dim heart-crystal",
+    pos: () => new THREE.Vector3(-292, terrainHeightAt(-292, -205) + 2.8, -205), r: 5.4,
+    act: () => {
+      if (S.act4.heartCrystal) { sparkleBurst(-292, terrainHeightAt(-292, -205) + 3.4, -205, 0xc77dff, 70, 2.2);
+        AudioMagic.sparkle(); toast("💎 The crystal choir chimes the bell's tune, note by note. Prism is conducting with both hands."); return; }
+      if (S.act4.m19 === 1) {
+        S.act4.heartCrystal = true; S.act4.ember = true; S.act4.m19 = 2; applyAct4Visuals2();
+        S.inventory.gems += 30;
+        addStoryPage("Stories Are Dragon Firewood",
+          "Ember slept cold because nobody told her stories. I read her one from my journal, mended the heart-crystal, and the whole cave lit up chiming. Ember woke warm and declared herself my dragon friend. Flight someday. Stories always.");
+        AudioMagic.mendChime(); setTimeout(() => AudioMagic.bell(), 650);
+        sparkleBurst(-292, terrainHeightAt(-292, -205) + 3.6, -205, 0xc77dff, 140, 3.2);
+        setTimeout(() => questToast("complete", "M19 · Relight the Heart-Crystal",
+          "Ember the dragon friend is awake and warm.", "+30 gems 💎 · Ember 🐉"), 700);
+        markDirty(); refreshHud(); saveNow();
+        startDialogue([
+          { who: "Wicka “Wick”", text: "THE CAVE IS CHIMING. Every crystal, every note — and Ember's eyes are OPEN. Warm dragon, bright cave. Go say hello to your dragon friend, mystic." },
+        ], new THREE.Vector3(-292, terrainHeightAt(-292, -205) + 5, -205));
+        return;
+      }
+      startDialogue([{ who: "Wicka “Wick”", text: S.act3.m14 >= 2
+        ? "The heart-crystal, dim. Ember first — tell her a story, she's right there snoring smoke rings. Firewood, then Mend."
+        : "A dim heart-crystal in a quiet cave. Later, mystic-to-be. Later." }],
+        new THREE.Vector3(-292, terrainHeightAt(-292, -205) + 5, -205));
+    } },
   { id: "glowcaps", label: () => "💬 Talk to the Glowcap Children",
     pos: () => new THREE.Vector3(157, terrainHeightAt(157, -71) + 1, -71), r: 3.6,
     act: () => startDialogue([
@@ -6390,6 +6737,7 @@ const ITEM_INFO = {
   compass: { icon: "🧭", name: "Compass of Wonder", desc: "Points to the nearest undiscovered wonder. Never to chores. Elder Marigold's gift.", usable: true },
   seedling: { icon: "🌱", name: "Seedling (spell)", desc: "Mother Sunflower's creating spell. Use to plant a named flower where you stand. Visit it sometimes!", usable: true },
   wateringCan: { icon: "🪣", name: "Bottomless Watering Can", desc: "Never empties, like visiting. For flowers you plant and friends you water.", usable: true },
+  untangle: { icon: "🪢", name: "Untangle (spell)", desc: "The Oldest Oak's spell. Knots are just roots that forgot the way. Use anywhere for sparkles.", usable: true },
   binocular: { icon: "🔭", name: "Pella's Binocular", desc: "To see far things properly — and it names what it sees. Use anywhere.", usable: true },
   dewdropSpell: { icon: "💧", name: "Dewdrop (spell)", desc: "The River Spirit's water-shaping spell. Use near water for a gentle fountain of sparkles.", usable: true },
   bracelet: { icon: "🔔", name: "Aurelia's Bracelet", desc: "Turns listening into mending. Walk up to a faded place and press E to Mend it.", usable: true },
@@ -6405,6 +6753,11 @@ $("panelClose").onclick = closePanel;
 $("panel").addEventListener("click", e => { if (e.target === $("panel")) closePanel(); });
 function useItem(key) {
   if (key === "seedling") { plantSeedling(); showBag(); return; }
+  if (key === "untangle") {
+    sparkleBurst(player.position.x, 2.4, player.position.z, 0x9be7a8, 80, 2);
+    AudioMagic.sparkle(); toast("🪢 Untangle! Every knot nearby loosens and remembers the way. Roots approve.");
+    return;
+  }
   if (key === "binocular") {
     const wonders = MAP_REGIONS.map(r => [r.name, Math.hypot(player.position.x - r.x, player.position.z - r.z)])
       .sort((a, b) => a[1] - b[1]);
@@ -6452,7 +6805,7 @@ function useItem(key) {
 }
 function showBag() {
   const items = Object.entries(ITEM_INFO).filter(([k]) =>
-    k === "seedling" ? S.act4.seedling : k === "dewdropSpell" ? S.act4.dewdropSpell : S.inventory[k] > 0);
+    k === "seedling" ? S.act4.seedling : k === "dewdropSpell" ? S.act4.dewdropSpell : k === "untangle" ? S.act4.untangle : S.inventory[k] > 0);
   openPanel("🎒 " + name() + "'s Bag",
     items.length ? `<div class="bag-grid">${items.map(([k, info]) => `
       <div class="bag-item"><div class="ic">${info.icon}</div><div class="nm">${info.name}</div>
@@ -8018,6 +8371,27 @@ function animate() {
               W.spirit.position.y = LAKE.surfaceY + 0.4 + Math.sin(t * 1.1) * 0.16;
               W.spirit.rotation.y = Math.sin(t * 0.4) * 0.3;
             }
+            if (northRefs.oldestOak && S.act4.oldestOak) {
+              northRefs.oldestOak.canopy.rotation.z = Math.sin(t * 0.5) * 0.012;
+              for (const sp of northRefs.oldestOak.spiritOrbs) {
+                const a = t * 0.35 + sp.phase;
+                sp.orb.position.set(Math.cos(a) * sp.r, 4.5 + Math.sin(t * 0.9 + sp.phase) * 1.6, Math.sin(a) * sp.r);
+              }
+            }
+            if (northRefs.crystalCave) {
+              const C = northRefs.crystalCave;
+              C.heart.rotation.y = t * 0.5;
+              C.heart.position.y = 2.6 + Math.sin(t * 1.3) * 0.14;
+              C.smokeRings.forEach((ring, k) => {
+                ring.position.y = 2.05 + ((t * 0.35 + k / 3) % 1) * 1.3;
+                ring.material.opacity = 0.55 * (1 - ((t * 0.35 + k / 3) % 1));
+              });
+              if (S.act4.heartCrystal) {
+                C.headG.rotation.y = Math.sin(t * 0.7) * 0.22;
+                C.wings.forEach((w, i) => w.rotation.z = (i ? 1 : -1) * (0.12 + Math.sin(t * 2.2) * 0.08));
+                C.emberLight.intensity = 18 + Math.sin(t * 5.1) * 4;
+              }
+            }
             if (northRefs.forestLantern && S.mended.includes("lantern"))
               northRefs.forestLantern.halo.material.opacity = 0.28 + Math.sin(t * 2.2) * 0.07;
           }
@@ -8151,7 +8525,10 @@ function objectiveTextMain() {
       if (S.act4.m17 < 2) return S.act4.crew
         ? "💧 M17: the frog crew hauls — Mend the root-dam on Mirror Lake's east shore."
         : "💧 M17 Restart the Waterfall: Heron at Mirror Lake, then Captain Froth's frog crew.";
-      return "💛 Act IV: Mother Sunflower, the Hollow hearth and the waterfall all awake. More heart-places sleep — the old forest, the frozen garden, the shore, the cave, the canopy.";
+      if (S.act4.m18 < 2 && S.act4.m19 < 2) return "💛 Act IV, any order: M18 Wake the Oldest Oak (ask Old Oak) · M19 Crystal Cave far west (Ember + heart-crystal).";
+      if (S.act4.m18 < 2) return "🌳 M18: Mend the Oldest Oak's roots in the Hidden Forest.";
+      if (S.act4.m19 < 2) return "🐉 M19: Crystal Cave far west — tell Ember a story, Mend the heart-crystal.";
+      return "💛 Act IV: Sunflower, hearth, waterfall, Oldest Oak and Ember all awake. More heart-places sleep — frozen garden, shore, canopy.";
     }
   }
 }
@@ -8190,9 +8567,9 @@ function showJournal() {
   const heartMax = act4 ? 10 : 7;
   const heart = Math.min(heartMax, heartBase + (act4
     ? (S.act3.m13 >= 2 ? 1 : 0) + 1 + (S.act3.m15 >= 2 ? 1 : 0)
-      + (S.act4.m16 >= 2 ? 1 : 0) + (S.act4.m17 >= 2 ? 1 : 0) : 0));
+      + (S.act4.m16 >= 2 ? 1 : 0) + (S.act4.m17 >= 2 ? 1 : 0) + (S.act4.m18 >= 2 ? 1 : 0) + (S.act4.m19 >= 2 ? 1 : 0) : 0));
   const heartNote = act4
-    ? `Act IV — heart-places in any order. Aurelia 💛 · First Mends 💛 · Mother Sunflower ${S.act3.m15 >= 2 ? "💛" : "🤍"} · Hollow Hearth ${S.act4.m16 >= 2 ? "💛" : "🤍"} · Waterfall ${S.act4.m17 >= 2 ? "💛" : "🤍"} · more regions still sleep.`
+    ? `Act IV — heart-places in any order. Aurelia 💛 · First Mends 💛 · Mother Sunflower ${S.act3.m15 >= 2 ? "💛" : "🤍"} · Hollow Hearth ${S.act4.m16 >= 2 ? "💛" : "🤍"} · Waterfall ${S.act4.m17 >= 2 ? "💛" : "🤍"} · Oldest Oak ${S.act4.m18 >= 2 ? "💛" : "🤍"} · Ember ${S.act4.m19 >= 2 ? "💛" : "🤍"} · more regions still sleep.`
     : "the near kingdom is waking. Far regions still sleep.";
   openPanel("📖 " + name() + "'s Journal",
     `<h3>Quests</h3>${quests.join("")}<h3>Story Pages</h3>${pages}
@@ -8310,5 +8687,5 @@ window.__lastBell = {
   nextDialogue: () => $("bubbleNext").click(),
   choose: i => document.querySelectorAll("#bubbleChoices button")[i]?.click(),
   dialogueText: () => dialogue ? $("bubbleName").textContent + ": " + $("bubbleText").textContent : null,
-  saveNow, wick, wickAnchor, wickFollowStep, resolveCameraBoom, interiorPadAt, promptLabel, isTouchDevice, placeWickAtShoulder, northRefs, act3Stage, m8SuppliesReady, version: "lb00034", chests: CHEST_DEFS, openChest, creatures: CREATURE_TALK, signs: SIGNS, waterAt, get water() { return window.__water; }, aurelia, groveGroup, refreshGroveGate, applyMendVisuals, plantSeedling, wakeMotherSunflower, motherSunflowerDialogue, groveUnlocked, inGrove, wickWaitsAtGap, GROVE, mendTargets, mendPlace, grantBracelet, objectiveText, terrainHeightAt, slopeSpeedFactor, softBound, whisperCount, canRevealName, hiddenCreatures, toggleGlasses, interactables, get openingPhase() { return openingPhase; }, tapBook: tapGlowingBook, enterWorld, showNameBox, openingWatchdogAction, uiOpen, dialogueKeyAction, get namePromptCount() { return namePromptCount; }, get enteringWorld() { return enteringWorld; },
+  saveNow, wick, wickAnchor, wickFollowStep, resolveCameraBoom, interiorPadAt, promptLabel, isTouchDevice, placeWickAtShoulder, northRefs, act3Stage, m8SuppliesReady, version: "lb00035", chests: CHEST_DEFS, openChest, creatures: CREATURE_TALK, signs: SIGNS, waterAt, get water() { return window.__water; }, aurelia, groveGroup, refreshGroveGate, applyMendVisuals, plantSeedling, wakeMotherSunflower, motherSunflowerDialogue, groveUnlocked, inGrove, wickWaitsAtGap, GROVE, mendTargets, mendPlace, grantBracelet, objectiveText, terrainHeightAt, slopeSpeedFactor, softBound, whisperCount, canRevealName, hiddenCreatures, toggleGlasses, interactables, get openingPhase() { return openingPhase; }, tapBook: tapGlowingBook, enterWorld, showNameBox, openingWatchdogAction, uiOpen, dialogueKeyAction, get namePromptCount() { return namePromptCount; }, get enteringWorld() { return enteringWorld; },
 };

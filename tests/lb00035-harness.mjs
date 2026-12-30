@@ -1,0 +1,25 @@
+// lb00035 harness: M18 Oldest Oak + M19 Crystal Cave.
+import { readFileSync } from "node:fs";
+const main = readFileSync(new URL("../src/main.js", import.meta.url), "utf8");
+let pass = 0, fail = 0;
+const ck = (name, cond) => { if (cond) pass++; else { fail++; console.log("FAIL", name); } };
+ck("version lb00035", main.includes('version: "lb00035"'));
+ck("bounds west -345", main.includes("minX: -345"));
+ck("map regions cave+oak", main.includes('"Crystal Cave"') && main.includes('"The Oldest Oak"'));
+ck("state fields", main.includes("m18: 0, oldestOak: false, untangle: false, m19: 0, ember: false, heartCrystal: false"));
+ck("houses 16 tracker", main.includes("length >= 16") && main.includes("/16"));
+ck("crystal cottages", main.includes("crystalCottage(-262, -178") && main.includes("crystalCottage(-318, -182"));
+ck("enterable prism facet", main.includes('owner: "Prism"') && main.includes('owner: "Facet"'));
+ck("chest rewards", main.includes("prismRoom:") && main.includes("caveChest:"));
+ck("old oak asks", main.includes("Wake the Oldest Oak") && main.includes("my grandfather"));
+ck("mend oak rewards untangle", main.includes("S.act4.untangle = true") && main.includes("Grandfather Wakes"));
+ck("tree spirits", main.includes("spiritOrbs") && main.includes("spirits.visible = on"));
+ck("ember story", main.includes("Stories are dragon firewood") || main.includes("stories are dragon firewood"));
+ck("heart crystal mend", main.includes("S.act4.heartCrystal = true") && main.includes("dragon friend"));
+ck("crystal signs", main.includes("crystal-path") && main.includes("crystal-cave"));
+ck("untangle usable", main.includes('key === "untangle"'));
+ck("prism facet talk", main.includes("Talk to Prism") && main.includes("Talk to Facet"));
+ck("apply visuals2 restore", main.includes("applyAct4Visuals2();"));
+ck("objective any order", main.includes("M18 Wake the Oldest Oak (ask Old Oak)"));
+console.log(`lb00035-harness: ${pass}/${pass + fail} passed`);
+process.exit(fail ? 1 : 0);
