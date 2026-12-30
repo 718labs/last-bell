@@ -3117,15 +3117,15 @@ const interactables = [...HOUSE_DEFS.map(knockFor),
 /* ---- Act II (lb00005, bible M3/M4 + Wick 12.7) ---- */
 const marigold = makeFairy(); marigold.g.position.set(-3.2, 2.0, 14.5); marigold.g.scale.setScalar(1.3); scene.add(marigold.g);
 const tobin = mabel; // partial-build stall fairy is Tobin the market fairy (bible 4.1)
-const wick = makeFairy(); wick.g.scale.setScalar(1.3); wick.g.position.set(2, 2.6, 12); scene.add(wick.g);
-{ // lb00010: Wick must be unmissable — lantern, halo, name label, light
-  const lamp = new THREE.Group(); lamp.position.set(0.55, -0.25, 0.25); wick.g.add(lamp);
+const wick = makeFairy(); wick.g.scale.setScalar(0.5); // lb00015 Tinkerbell size (~1/3 heroine) wick.g.position.set(2, 2.6, 12); scene.add(wick.g);
+{ // lb00010/15: tiny but unmissable — lantern, halo, label counter-scaled up
+  const lamp = new THREE.Group(); lamp.position.set(0.55, -0.25, 0.25); lamp.scale.setScalar(1.7); wick.g.add(lamp);
   lamp.add(mesh(new THREE.ConeGeometry(0.2, 0.18, 10), mat(0x4a7a8c), 0, 0.22, 0, false));
   const bulb = mesh(new THREE.SphereGeometry(0.17, 14, 10),
     mat(0xffe6a3, { emissive: 0xffc65c, emissiveIntensity: 2.4 }), 0, 0, 0, false);
   bulb.scale.y = 1.25; lamp.add(bulb);
   lamp.add(mesh(new THREE.CylinderGeometry(0.15, 0.11, 0.07, 10), mat(0x4a7a8c), 0, -0.2, 0, false));
-  const halo = mesh(new THREE.SphereGeometry(0.95, 18, 12),
+  const halo = mesh(new THREE.SphereGeometry(1.7, 18, 12),
     new THREE.MeshBasicMaterial({ color: 0xffd98a, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false }),
     0, 0.1, 0, false);
   halo.renderOrder = 20; wick.g.add(halo);
@@ -3137,7 +3137,7 @@ const wick = makeFairy(); wick.g.scale.setScalar(1.3); wick.g.position.set(2, 2.
   cx2.strokeText("Wick", 128, 62); cx2.fillStyle = "#fff3c9"; cx2.fillText("Wick", 128, 62);
   const label = new THREE.Sprite(new THREE.SpriteMaterial({
     map: new THREE.CanvasTexture(cv), transparent: true, depthTest: false }));
-  label.scale.set(1.9, 0.71, 1); label.position.y = 1.25; label.renderOrder = 30;
+  label.scale.set(3.4, 1.27, 1); label.position.y = 1.9; label.renderOrder = 30;
   wick.g.add(label);
 }
 const wren = makeFairy(); wren.g.scale.setScalar(0.68); wren.g.position.set(-16, 1.8, 12); scene.add(wren.g);
@@ -4856,5 +4856,5 @@ window.__lastBell = {
   nextDialogue: () => $("bubbleNext").click(),
   choose: i => document.querySelectorAll("#bubbleChoices button")[i]?.click(),
   dialogueText: () => dialogue ? $("bubbleName").textContent + ": " + $("bubbleText").textContent : null,
-  saveNow, version: "lb00014", chests: CHEST_DEFS, openChest, creatures: CREATURE_TALK, signs: SIGNS, waterAt, get water() { return window.__water; }, aurelia, mendTargets, mendPlace, grantBracelet, objectiveText, terrainHeightAt, slopeSpeedFactor, softBound, whisperCount, canRevealName, hiddenCreatures, toggleGlasses, interactables, get openingPhase() { return openingPhase; }, tapBook: tapGlowingBook, enterWorld, showNameBox, openingWatchdogAction, uiOpen, dialogueKeyAction, get namePromptCount() { return namePromptCount; }, get enteringWorld() { return enteringWorld; },
+  saveNow, version: "lb00015", chests: CHEST_DEFS, openChest, creatures: CREATURE_TALK, signs: SIGNS, waterAt, get water() { return window.__water; }, aurelia, mendTargets, mendPlace, grantBracelet, objectiveText, terrainHeightAt, slopeSpeedFactor, softBound, whisperCount, canRevealName, hiddenCreatures, toggleGlasses, interactables, get openingPhase() { return openingPhase; }, tapBook: tapGlowingBook, enterWorld, showNameBox, openingWatchdogAction, uiOpen, dialogueKeyAction, get namePromptCount() { return namePromptCount; }, get enteringWorld() { return enteringWorld; },
 };

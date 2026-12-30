@@ -61,7 +61,7 @@ installable PWA). Modeling quality here is Akito's baseline standard for any
 - Vendored: `vendor/three.module.min.js`,
   `vendor/terra/engine-state/` (SaveSystem). Hell Creek's coupled
   engine-core was not forked; game code is clean in `src/main.js`.
-- Versioned service-worker cache (`lb00014`); bump VERSION in `sw.js` and the
+- Versioned service-worker cache (`lb00015`); bump VERSION in `sw.js` and the
   `?v=` strings in `index.html` together on each release.
 
 ## The wide kingdom + Mushroom Hollow (lb00008)
