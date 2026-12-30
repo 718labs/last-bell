@@ -167,3 +167,6 @@ Verify: `node tests/lb00018-harness.mjs`.
 
 ## lb00020 (Dec 30, 2026)
 - Multiple quests active simultaneously (M5+M6 parallel, 3 side quests: Every Door a Welcome 11 houses, Witch in the Witchwood, Small Ears fish). Journal lists all 12 quests with state; pin/unpin any active quest to drive the objective; side quests never block main. Harness tests/lb00020-harness.mjs.
+
+## lb00021 (Dec 30, 2026)
+- Wick follow fix: joins unconditionally at the fountain ("I'm going to follow you from now on and help you navigate and understand how everything works"), snaps to the shoulder on join/reload/interior entry/exit, fast chase outrunning run speed, catch-up snap if far/stuck, never frustum-culled; glow/label kept. Harness tests/lb00021-harness.mjs.

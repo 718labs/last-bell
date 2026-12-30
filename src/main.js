@@ -1,4 +1,4 @@
-// The Last Bell of the Listening Kingdom — the long way to Aurelia (lb00020).
+// The Last Bell of the Listening Kingdom — the long way to Aurelia (lb00021).
 // Terra Engine: vendored Three.js + dual-slot SaveSystem (@terra/engine-state).
 // Clean game code; plain materials only (Desktop Safari lesson from Hell Creek).
 import * as THREE from "three";
@@ -421,6 +421,17 @@ function wickAnchor(px, pz, facing) {
     x: px + Math.sin(facing) * 0.9 + Math.cos(facing) * 1.55,
     z: pz + Math.cos(facing) * 0.9 - Math.sin(facing) * 1.55,
   };
+}
+/* lb00021 Wick follow: she joins unconditionally and never gets lost.
+   Far/stuck/non-finite -> catch-up snap to the shoulder anchor; otherwise a
+   fast chase (outruns the girl's 9.4 run) so she stays in frame. */
+function wickFollowStep(pos, anchor, dt) {
+  const dx = anchor.x - pos.x, dz = anchor.z - pos.z;
+  const d = Math.hypot(dx, dz);
+  if (!isFinite(d) || d > 6) return { x: anchor.x, z: anchor.z, snapped: true };
+  const step = Math.min(d, (14 + d * 6) * Math.max(dt, 0));
+  if (d < 0.001) return { x: anchor.x, z: anchor.z, snapped: false };
+  return { x: pos.x + dx / d * step, z: pos.z + dz / d * step, snapped: false };
 }
 /* ---- end lb00010 pure logic ---- */
 /* ---- end lb00009 pure logic ---- */
@@ -3306,14 +3317,14 @@ function enterHouseInterior(i) {
   const info = ENTERABLE_HOUSES[i]; if (!info) return;
   noteHouseVisit(i);
   const h = HOUSE_DEFS[i]; if (h && h.door) h.door.open = false;
-  player.position.set(info.pad[0], 0, info.pad[1] + 4.2); player.rotation.y = Math.PI; camYaw = 0;
+  player.position.set(info.pad[0], 0, info.pad[1] + 4.2); player.rotation.y = Math.PI; camYaw = 0; placeWickAtShoulder();
   toast(`🏡 ${info.room}. Talk, look around, warm your hands.`, 4200);
   markDirty();
 }
 function enterInterior() {
   noteHouseVisit(0);
   const h = HOUSE_DEFS[MARIGOLD_HOUSE]; if (h && h.door) h.door.open = false;
-  player.position.set(INT.x, 0, INT.z + 4.2); player.rotation.y = Math.PI; camYaw = 0;
+  player.position.set(INT.x, 0, INT.z + 4.2); player.rotation.y = Math.PI; camYaw = 0; placeWickAtShoulder();
   if (!S.journey.interiorVisited) {
     S.journey.interiorVisited = true;
     addStoryPage("Elder Marigold's Room",
@@ -3326,7 +3337,7 @@ function exitHouseInterior(i) {
   const info = ENTERABLE_HOUSES[i]; if (!info) return;
   const it = window.__interiors && window.__interiors[i];
   if (it) it.exitDoor.open = false;
-  player.position.set(info.exit[0], 0, info.exit[1]); player.rotation.y = 0.6; camYaw = 0;
+  player.position.set(info.exit[0], 0, info.exit[1]); player.rotation.y = 0.6; camYaw = 0; placeWickAtShoulder();
   toast("🌤️ Back outside. Visiting is the whole spell.", 2600);
   markDirty();
 }
@@ -3999,7 +4010,7 @@ const interactables = [...HOUSE_DEFS.map(knockFor),
     pos: () => new THREE.Vector3(0, 1.5, 0), r: 5.2,
     act: () => {
       if (S.questStep === 3) {
-        S.questStep = 4; S.fountainRepaired = true; S.act2.wickJoined = true; setTimeout(() => { if (!dialogue) startDialogue(wickJoinDialogue(), wick.g.position.clone().add(new THREE.Vector3(0,1,0))); }, 1600); if (!S.aureliaStep) S.aureliaStep = 1; S.inventory.moonpetal = Math.max(0, S.inventory.moonpetal - 3);
+        S.questStep = 4; S.fountainRepaired = true; S.act2.wickJoined = true; placeWickAtShoulder(); setTimeout(() => { if (!dialogue) startDialogue(wickJoinDialogue(), wick.g.position.clone().add(new THREE.Vector3(0,1,0))); }, 1600); if (!S.aureliaStep) S.aureliaStep = 1; S.inventory.moonpetal = Math.max(0, S.inventory.moonpetal - 3);
         S.inventory.gems += 25; S.inventory.starlightJar += 1; S.inventory.honeyCake += 3;
         setFountainRepaired(true); refreshPetals();
         addStoryPage("The Fountain Sings", "Three moonpetals, gathered where love still lingered, woke the fountain. Listening first, mending second — it works.");
@@ -4047,6 +4058,12 @@ const wick = makeFairy(); wick.g.scale.setScalar(0.5); // lb00015 Tinkerbell siz
     map: new THREE.CanvasTexture(cv), transparent: true, depthTest: false }));
   label.scale.set(3.4, 1.27, 1); label.position.y = 1.9; label.renderOrder = 30;
   wick.g.add(label);
+  wick.g.traverse(o => { o.frustumCulled = false; }); // lb00021 never culled away
+}
+function placeWickAtShoulder() { // lb00021: join/reload/interior — beside her, now
+  const a = wickAnchor(player.position.x, player.position.z, player.rotation.y);
+  wick.g.position.set(a.x, player.position.y + 2.15, a.z);
+  wick.g.visible = S.act2.wickJoined && !openingActive;
 }
 const wren = makeFairy(); wren.g.scale.setScalar(0.68); wren.g.position.set(-16, 1.8, 12); scene.add(wren.g);
 const willa = makeFairy(); willa.g.scale.setScalar(0.68); willa.g.position.set(17, 1.8, -14); scene.add(willa.g);
@@ -4075,9 +4092,8 @@ function applyHouseLanterns() {
 applyHouseLanterns();
 function wickJoinDialogue() {
   return [
-    { who: "Wicka “Wick”", text: `I'm Wick! Youngest lantern-keeper apprentice, best noticer in the village. Elder Marigold says I may come with you, ${name()} — if you'll have me.`, choices: [
-      { label: "Come with me, Wick! ✨", lines: [{ who: "Wicka “Wick”", text: "YES. I notice things — who looks talkable, which doors are knockable, where treasure glints. Press Q or tap Ask Wick when you're stuck. I won't solve things. I'll help you SEE them." }] },
-      { label: "What do you know about the fading?", lines: [{ who: "Wicka “Wick”", text: "Only what everyone knows: houses went dark one by one. Beyond the meadows? Rumors. I don't know more than you — we'll learn together." }] },
+    { who: "Wicka “Wick”", text: `I'm Wick! Youngest lantern-keeper apprentice, best noticer in the village. I'm going to follow you from now on and help you navigate and understand how everything works, ${name()}.`, choices: [
+      { label: "Let's go, Wick! ✨", lines: [{ who: "Wicka “Wick”", text: "YES. I notice things — who looks talkable, which doors are knockable, where treasure glints. Press Q or tap Ask Wick when you're stuck. I won't solve things. I'll help you SEE them. And I'll always be right beside you." }] },
     ]},
   ];
 }
@@ -5528,6 +5544,7 @@ function swapIntoWorld() {
     camYaw = S.camYaw || 0; camPitch = 0.42;
   }
   openingActive = false; openingPhase = "done";
+  if (S.fountainRepaired) S.act2.wickJoined = true; placeWickAtShoulder();
   try {
     applyOutfit();                     // ordinary -> kingdom clothes, in the light
     applyMendVisuals();
@@ -5929,8 +5946,8 @@ function animate() {
   if (wick.g.visible) {
     const anchor = wickAnchor(player.position.x, player.position.z, player.rotation.y);
     const wk = 1 - Math.pow(0.002, dt);
-    wick.g.position.x += (anchor.x - wick.g.position.x) * wk;
-    wick.g.position.z += (anchor.z - wick.g.position.z) * wk;
+    const ws = wickFollowStep(wick.g.position, anchor, dt);
+    wick.g.position.x = ws.x; wick.g.position.z = ws.z;
     wick.g.position.y = player.position.y + 2.15 + Math.sin(t * 2.4) * 0.14; // shoulder height
     if (Math.random() < dt * 7) // light trail
       sparkleBurst(wick.g.position.x, wick.g.position.y - 0.4, wick.g.position.z, 0xffd98a, 2, 0.22);
@@ -6251,5 +6268,5 @@ window.__lastBell = {
   nextDialogue: () => $("bubbleNext").click(),
   choose: i => document.querySelectorAll("#bubbleChoices button")[i]?.click(),
   dialogueText: () => dialogue ? $("bubbleName").textContent + ": " + $("bubbleText").textContent : null,
-  saveNow, northRefs, act3Stage, m8SuppliesReady, version: "lb00018", chests: CHEST_DEFS, openChest, creatures: CREATURE_TALK, signs: SIGNS, waterAt, get water() { return window.__water; }, aurelia, mendTargets, mendPlace, grantBracelet, objectiveText, terrainHeightAt, slopeSpeedFactor, softBound, whisperCount, canRevealName, hiddenCreatures, toggleGlasses, interactables, get openingPhase() { return openingPhase; }, tapBook: tapGlowingBook, enterWorld, showNameBox, openingWatchdogAction, uiOpen, dialogueKeyAction, get namePromptCount() { return namePromptCount; }, get enteringWorld() { return enteringWorld; },
+  saveNow, wick, wickAnchor, wickFollowStep, placeWickAtShoulder, northRefs, act3Stage, m8SuppliesReady, version: "lb00021", chests: CHEST_DEFS, openChest, creatures: CREATURE_TALK, signs: SIGNS, waterAt, get water() { return window.__water; }, aurelia, mendTargets, mendPlace, grantBracelet, objectiveText, terrainHeightAt, slopeSpeedFactor, softBound, whisperCount, canRevealName, hiddenCreatures, toggleGlasses, interactables, get openingPhase() { return openingPhase; }, tapBook: tapGlowingBook, enterWorld, showNameBox, openingWatchdogAction, uiOpen, dialogueKeyAction, get namePromptCount() { return namePromptCount; }, get enteringWorld() { return enteringWorld; },
 };
