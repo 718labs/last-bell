@@ -327,3 +327,10 @@ Verify: `node tests/lb00018-harness.mjs`.
 - Keep the book or shelve it for the next reader; both honored.
 - Post-ending exploration unlocked: healed festival kingdom stays open,
   return interactable in the bookstore.
+
+## A House of Her Own (lb00042)
+
+- Widow Hazel's big two-story house, Rainbow Meadows east edge: mend her
+  garden, bring a honey cake, earn the house. Living room, kitchen,
+  bedroom loft, bookshelf, chest, garden — furnished, saved, returnable.
+- Fix: interiors/hosts for houses 14–21 were missing (empty pads); built now.

@@ -1,4 +1,4 @@
-// The Last Bell of the Listening Kingdom — M23 Great Lantern + M24 Birds Tune (lb00041).
+// The Last Bell of the Listening Kingdom — M23 Great Lantern + M24 Birds Tune (lb00042).
 // Terra Engine: vendored Three.js + dual-slot SaveSystem (@terra/engine-state).
 // Clean game code; plain materials only (Desktop Safari lesson from Hell Creek).
 import * as THREE from "three";
@@ -527,6 +527,12 @@ function questStates(S) {
       !!(S.act5 && S.act5.m26 >= 2), !!(S.act5 && S.act5.m27 >= 2),
       S.act5 && S.act5.postEnding ? "The kingdom stays healed, and yours to explore. Side quests, creations and small kindnesses remain."
         : "Enjoy the festival. When your heart turns toward home, find Aurelia in her grove — one last page is yours to write."),
+    q("house", "🏡 Side · A House of Her Own",
+      !!(S.act3 && S.act3.m14 >= 2), !!(S.houseQuest && S.houseQuest.owned),
+      S.houseQuest && S.houseQuest.owned ? "Your big house at the meadow's east edge — living room, kitchen, bedroom loft, garden. Yours, whenever you visit."
+        : S.houseQuest && S.houseQuest.step === 2 ? "Bring Widow Hazel a honey cake at the big house, Rainbow Meadows east edge."
+        : S.houseQuest && S.houseQuest.step === 1 ? "Mend Widow Hazel's garden flowers beside the big house, Rainbow Meadows east edge."
+        : "Rainbow Meadows east edge: a big two-story house, and Widow Hazel on its porch. Knock. Visit. Listen.", true),
     q("side-houses", "🏡 Side · Every Door a Welcome", S.questStep >= 1,
       (side.houses || []).length >= 22,
       `Visit inside every house in the kingdom. (${(side.houses || []).length}/22)`, true),
@@ -541,9 +547,11 @@ function questStates(S) {
   ];
 }
 const activeQuests = S => questStates(S).filter(q => q.state === "active");
-const inAnyInterior = (x, z) => Object.values(ENTERABLE_HOUSES)
-  .some(h => Math.hypot(x - h.pad[0], z - h.pad[1]) < 12);
-const interiorPadAt = (x, z) => { const h = Object.values(ENTERABLE_HOUSES)
+const BIG_HOUSE_PAD = [1400, -340];
+const inAnyInterior = (x, z) => Math.hypot(x - BIG_HOUSE_PAD[0], z - BIG_HOUSE_PAD[1]) < 17
+  || Object.values(ENTERABLE_HOUSES).some(h => Math.hypot(x - h.pad[0], z - h.pad[1]) < 12);
+const interiorPadAt = (x, z) => { if (Math.hypot(x - BIG_HOUSE_PAD[0], z - BIG_HOUSE_PAD[1]) < 17) return BIG_HOUSE_PAD;
+  const h = Object.values(ENTERABLE_HOUSES)
   .find(h => Math.hypot(x - h.pad[0], z - h.pad[1]) < 12); return h ? h.pad : null; };
 /* lb00031 camera/wall physics (engine core): the boom segment player->camera
    is clamped at the first wall it would cross. Inside a house the camera
@@ -552,8 +560,10 @@ const interiorPadAt = (x, z) => { const h = Object.values(ENTERABLE_HOUSES)
 function resolveCameraBoom(px, pz, cx, cz, pad, houses) {
   const dx = cx - px, dz = cz - pz; let t = 1;
   if (pad) { // room walls: x pad+-6.8, z pad-5.2..+5.5 (inset from meshes)
-    const bounds = [[dx, pad[0] - 6.8 - px, pad[0] + 6.8 - px],
-                    [dz, pad[1] - 5.2 - pz, pad[1] + 5.5 - pz]];
+    const big = pad[0] > 1300; // earned big house: wider room bounds
+    const bx = big ? 10.4 : 6.8, bz0 = big ? 7.2 : 5.2, bz1 = big ? 7.6 : 5.5;
+    const bounds = [[dx, pad[0] - bx - px, pad[0] + bx - px],
+                    [dz, pad[1] - bz0 - pz, pad[1] + bz1 - pz]];
     for (const [d, lo, hi] of bounds) {
       if (Math.abs(d) < 1e-9) continue;
       const tHit = d > 0 ? hi / d : lo / d;
@@ -2913,7 +2923,7 @@ const ROUTE = [[26, -62], [48, -58], [70, -62], [streamCenterX(-64), -64],
     INTERIORS[i] = { room, exitDoor: exitEntry, host, fire };
     return INTERIORS[i];
   };
-  [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13].forEach(makeInteriorRoom);
+  [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21].forEach(makeInteriorRoom); // lb00042: 14-21 rooms were missing
   INTERIORS[0] = { room: interiorRoom, exitDoor: interiorRoom.userData.exitDoor, host: granny };
 
   // glowcap ring: small glowing mushrooms the Hollow children tend
@@ -4738,7 +4748,7 @@ function applyAct4Visuals5() {
 }
 applyAct4Visuals5();
 
-/* ================= lb00041: M23 Great Lantern + M24 Birds ============== */
+/* ================= lb00042: M23 Great Lantern + M24 Birds ============== */
 function applyAct4Visuals6() {
   if (northRefs.greatLantern) northRefs.greatLantern.apply(!!(S.act4 && S.act4.greatLantern));
   if (northRefs.maestro) northRefs.maestro.apply(!!(S.act4 && S.act4.birdsTune));
@@ -6633,7 +6643,7 @@ interactables.push(
         swingDoor(e, !e.open);
         toast(e.open ? "🚪 The door swings open. Walk through, back outside 🌤️" : "🚪 Door closed, gently.", 3000); } };
   }),
-  ...[1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13].map(i => { const info = ENTERABLE_HOUSES[i];
+  ...[1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21].map(i => { const info = ENTERABLE_HOUSES[i];
     return { id: "host-" + i, label: () => "💬 Talk to " + info.host,
       pos: () => window.__interiors[i].host.g.position.clone().add(new THREE.Vector3(0, 1.0, 0)), r: 3.8,
       act: () => startDialogue([{ who: info.host, text: info.line },
@@ -9576,7 +9586,7 @@ const heartglowOrbs = new THREE.Group(); scene.add(heartglowOrbs);
   });
   heartglowOrbs.visible = !!S.inventory.heartglow;
 }
-/* ===== lb00041 Act V: M25 Keeper and the Rope · M26 Ring the Bell =====
+/* ===== lb00042 Act V: M25 Keeper and the Rope · M26 Ring the Bell =====
    Bellamy kept ringing a year past listening; arms, then heart, gave out.
    No villain — the rope rotted because nobody came to help him pull it. */
 const TOWER = { x: -140, z: 42 };
@@ -9763,7 +9773,7 @@ interactables.push(
     ], new THREE.Vector3(11, 4.2, -6)) },
 );
 
-/* ===== lb00041 M27 The Last Page: grove -> write -> bookstore -> home ===== */
+/* ===== lb00042 M27 The Last Page: grove -> write -> bookstore -> home ===== */
 function writeLastPage() {
   const finish = sentence => {
     S.act5.lastPage = sentence; S.act5.m27 = 1;
@@ -9854,6 +9864,217 @@ interactables.push(
       toast("🎉 Festival day, forever. Everyone is so glad you visited again!", 4600); } },
 );
 
+/* ===== lb00042 Earned big house: Widow Hazel's gift (Akito ruling) =====
+   Travel first, help truly, earn it. Two floors, living room, kitchen,
+   bedroom loft, garden — furnished, saved, returnable any time. */
+const BIG = { x: 40, z: -84, pad: BIG_HOUSE_PAD };
+{ // exterior: big two-story house, windows, door, garden, sign
+  const gy = terrainHeightAt(BIG.x, BIG.z);
+  const g = new THREE.Group(); g.position.set(BIG.x, gy, BIG.z); g.rotation.y = -0.5; scene.add(g);
+  const wall = mat(0xfff3e0), timber = mat(0x7d5a40), roofM = mat(0x8a5aa8);
+  g.add(mesh(new THREE.BoxGeometry(11.4, 0.6, 9.4), mat(0xb8a49a), 0, 0.3, 0, true, true));
+  g.add(mesh(new THREE.BoxGeometry(11, 7.2, 9), wall, 0, 4.2, 0, true, true));
+  g.add(mesh(new THREE.BoxGeometry(11.3, 0.4, 9.3), timber, 0, 4.1, 0));
+  [[-5.4,-4.4],[5.4,-4.4],[-5.4,4.4],[5.4,4.4]].forEach(([px,pz]) =>
+    g.add(mesh(new THREE.BoxGeometry(0.45, 7.4, 0.45), timber, px, 4.2, pz)));
+  [-1, 1].forEach(sd => { const slab = mesh(new THREE.BoxGeometry(6.8, 0.3, 10.4), roofM, sd * 2.85, 9.3, 0, true);
+    slab.rotation.z = sd * -0.66; g.add(slab); });
+  const chim = mesh(new THREE.BoxGeometry(1.1, 3, 1.1), mat(0xb8a49a), 3.4, 9.6, -1.6, true); g.add(chim);
+  for (let k = 0; k < 3; k++) g.add(mesh(new THREE.SphereGeometry(0.42 + k * 0.2, 12, 10),
+    mat(0xffffff, { transparent: true, opacity: 0.55 - k * 0.13 }), 3.55 + k * 0.5, 11.5 + k * 0.8, -1.6, false));
+  // door (front +Z, heroine-proportioned) + porch + step
+  g.add(mesh(new THREE.BoxGeometry(4.6, 0.35, 2.2), timber, 0, 0.75, 5.4, true, true));
+  [-2, 2].forEach(px => g.add(mesh(new THREE.CylinderGeometry(0.16, 0.16, 3.6, 10), timber, px, 2.6, 6.3, true)));
+  const porchRoof = mesh(new THREE.BoxGeometry(5, 0.22, 2.6), roofM, 0, 4.55, 5.6, true);
+  porchRoof.rotation.x = 0.18; g.add(porchRoof);
+  const doorM = mesh(new THREE.CylinderGeometry(0.95, 0.95, 3.5, 18), mat(0x6a8a5a), 0, 2.35, 4.56, true);
+  doorM.scale.z = 0.3; g.add(doorM);
+  const doorTop = mesh(new THREE.SphereGeometry(0.95, 18, 12), mat(0x6a8a5a), 0, 4.1, 4.56, true);
+  doorTop.scale.set(1, 0.8, 0.3); g.add(doorTop);
+  g.add(mesh(new THREE.SphereGeometry(0.13, 10, 8), mat(0xf2c14e), 0.55, 2.2, 4.9, false));
+  // glowing windows both floors
+  const winM = mat(0xffdf8e, { emissive: 0xffb84d, emissiveIntensity: 1.15 });
+  [[-3.6, 2.6], [3.6, 2.6], [-3.6, 6.2], [0, 6.4], [3.6, 6.2]].forEach(([wx, wy]) => {
+    g.add(mesh(new THREE.TorusGeometry(0.85, 0.13, 10, 24), mat(0xffffff), wx, wy, 4.56, false));
+    g.add(mesh(new THREE.CircleGeometry(0.85, 24), winM, wx, wy, 4.54, false));
+    g.add(mesh(new THREE.BoxGeometry(1.9, 0.3, 0.5), timber, wx, wy - 1.05, 4.7, false));
+    for (let k = 0; k < 4; k++) g.add(mesh(new THREE.SphereGeometry(0.17, 10, 8),
+      mat([0xff8fa3, 0xffd166, 0xc77dff, 0xffffff][k]), wx - 0.66 + k * 0.44, wy - 0.8, 4.78, false));
+  });
+  // garden: flower drifts + fence + path stones
+  for (let i = 0; i < 46; i++) { const a = (i / 46) * Math.PI * 2, r = 7.6 + (i % 3) * 0.9;
+    const fx = Math.cos(a) * r, fz = Math.sin(a) * r * 0.82;
+    if (fz > 4 && Math.abs(fx) < 2.4) continue;
+    g.add(mesh(new THREE.SphereGeometry(0.3, 10, 8),
+      mat([0xff8fa3, 0xc77dff, 0xffd166, 0x9be7ff, 0xffffff][i % 5]), fx, 0.55, fz, false));
+    g.add(mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.55, 6), mat(0x4a9c5a), fx, 0.28, fz, false)); }
+  for (let i = 0; i < 5; i++) g.add(mesh(new THREE.CylinderGeometry(0.85, 0.95, 0.16, 14),
+    mat(0xd8cfc0), (i % 2 ? 0.5 : -0.5), 0.1, 7.4 + i * 1.5, false, true));
+  for (let i = 0; i < 9; i++) { const px = -8 + i * 2;
+    if (Math.abs(px) < 2.2) continue;
+    g.add(mesh(new THREE.BoxGeometry(0.18, 1.15, 0.18), timber, px, 0.58, 11.6, true)); }
+  g.add(mesh(new THREE.BoxGeometry(17, 0.16, 0.14), timber, 0, 0.95, 11.6, false));
+  const sign = makeSignBoard("big-house-sign", "🏡 Hazel House", {});
+  sign.position.set(3.4, 1.5, 10.6); sign.rotation.y = 0.25; g.add(sign);
+  for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2;
+    addCollider(BIG.x + Math.cos(a) * 6.2, BIG.z + Math.sin(a) * 5.4, 1.9); }
+}
+const hazel = makeFairy({ dress: 0x8a5aa8, hair: 0xe8e0d0, glasses: true, scale: 1.12, teacup: true });
+hazel.g.position.set(BIG.x - 3.4, terrainHeightAt(BIG.x - 3.4, BIG.z + 6.4) + 1.7, BIG.z + 6.4);
+hazel.g.rotation.y = 0.4; scene.add(hazel.g);
+denizenIdle.push({ g: hazel.g, baseY: hazel.g.position.y, phase: 2.6, hover: 1.7 });
+{ // interior: living room + kitchen + bedroom loft, furnished, chest, books
+  const [cx, cz] = BIG.pad, room = new THREE.Group(); room.position.set(cx, 0, cz); scene.add(room);
+  const wood = mat(0x9c6644), woodDark = mat(0x7d4f33), wallM = mat(0xfff3e0);
+  for (let k = 0; k < 12; k++) room.add(mesh(new THREE.BoxGeometry(22, 0.12, 1.3),
+    mat(k % 2 ? 0xb8845a : 0xa8764e), 0, -0.06, -7.4 + k * 1.32, false, true));
+  room.add(mesh(new THREE.BoxGeometry(22, 9.5, 0.4), wallM, 0, 4.75, -7.9, false, true));
+  room.add(mesh(new THREE.BoxGeometry(0.4, 9.5, 16), wallM, -11, 4.75, 0, false, true));
+  room.add(mesh(new THREE.BoxGeometry(0.4, 9.5, 16), wallM, 11, 4.75, 0, false, true));
+  room.add(mesh(new THREE.BoxGeometry(22, 9.5, 0.4), wallM, 0, 4.75, 8.2, false, true));
+  room.add(mesh(new THREE.BoxGeometry(22, 0.4, 16.4), mat(0x8a5aa8), 0, 9.6, 0, false));
+  const winM = mat(0xffdf8e, { emissive: 0xffb84d, emissiveIntensity: 1.1 });
+  [[-6, 3.4], [0, 6.8], [6, 3.4], [-6, 6.8], [6, 6.8]].forEach(([wx, wy]) => {
+    room.add(mesh(new THREE.TorusGeometry(1.1, 0.15, 10, 26), mat(0xffffff), wx, wy, -7.65, false));
+    room.add(mesh(new THREE.CircleGeometry(1.1, 26), winM, wx, wy, -7.68, false)); });
+  // fireplace + living room
+  room.add(mesh(new THREE.BoxGeometry(3.4, 4.4, 1.3), mat(0xb8a49a), -8.6, 2.2, -7.1, true, true));
+  room.add(mesh(new THREE.BoxGeometry(1.9, 1.9, 0.3), mat(0x4a3226), -8.6, 1.2, -6.4, false));
+  room.add(mesh(new THREE.ConeGeometry(0.65, 1.5, 14),
+    mat(0xffa26b, { transparent: true, opacity: 0.9, emissive: 0xe2725b, emissiveIntensity: 1.6 }), -8.6, 1.2, -6.25, false));
+  const fireLight = new THREE.PointLight(0xffc98a, 20, 18, 1.8); fireLight.position.set(-8.6, 2, -5.4); room.add(fireLight);
+  const rug = mesh(new THREE.CircleGeometry(3.4, 32), mat(0xc95d7b), -4.5, 0.04, -2.5, false, true);
+  rug.rotation.x = -Math.PI / 2; rug.scale.set(1.3, 0.9, 1); room.add(rug);
+  [[-6.8, -2.5, 0.5], [-2.2, -2.5, -0.5]].forEach(([x, z, ry]) => {
+    const sofa = new THREE.Group(); sofa.position.set(x, 0, z); sofa.rotation.y = ry; room.add(sofa);
+    sofa.add(mesh(new THREE.BoxGeometry(3.2, 0.9, 1.5), mat(0x7a6fc9), 0, 0.75, 0, true, true));
+    sofa.add(mesh(new THREE.BoxGeometry(3.2, 1.4, 0.4), mat(0x6a5ab8), 0, 1.5, -0.6, true));
+    addCollider(cx + x, cz + z, 1.7); });
+  room.add(mesh(new THREE.CylinderGeometry(1.5, 1.5, 0.16, 22), wood, -4.5, 1.05, -2.5, true, true));
+  room.add(mesh(new THREE.CylinderGeometry(0.18, 0.34, 1.05, 10), woodDark, -4.5, 0.52, -2.5));
+  addCollider(cx - 4.5, cz - 2.5, 1.6);
+  // kitchen: counters, stove, table with teapot + cakes
+  room.add(mesh(new THREE.BoxGeometry(7.5, 1.7, 1.6), mat(0x8aab7a), 6.8, 0.85, -6.9, true, true));
+  room.add(mesh(new THREE.BoxGeometry(7.7, 0.18, 1.8), wood, 6.8, 1.79, -6.9, true));
+  room.add(mesh(new THREE.BoxGeometry(1.8, 1.9, 1.5), mat(0x4a4a5a), 9.6, 0.95, -5.2, true, true));
+  room.add(mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.12, 16), mat(0xe2725b, { emissive: 0xc75146, emissiveIntensity: 0.9 }), 9.6, 1.96, -5.2, false));
+  addCollider(cx + 6.8, cz - 6.9, 2.6); addCollider(cx + 9.6, cz - 5.2, 1.3);
+  const kt = new THREE.Group(); kt.position.set(6.2, 0, -1.8); room.add(kt);
+  kt.add(mesh(new THREE.BoxGeometry(4.4, 0.2, 2.2), wood, 0, 1.35, 0, true, true));
+  [[-2,-0.9],[2,-0.9],[-2,0.9],[2,0.9]].forEach(([x,z]) =>
+    kt.add(mesh(new THREE.BoxGeometry(0.24, 1.35, 0.24), woodDark, x, 0.67, z)));
+  const pot = mesh(new THREE.SphereGeometry(0.45, 16, 12), mat(0x74c0e8), -1.2, 1.75, 0); pot.scale.y = 0.85; kt.add(pot);
+  for (let k = 0; k < 3; k++) kt.add(mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.3, 14),
+    mat([0xf2c14e, 0xff8fa3, 0xc77dff][k]), 0.4 + k * 0.95, 1.6, (k % 2 ? 0.45 : -0.45), false));
+  addCollider(cx + 6.2, cz - 1.8, 2.3);
+  // bedroom loft: balcony floor, railing, stairs visual, bed, dresser
+  room.add(mesh(new THREE.BoxGeometry(13, 0.35, 5.6), wood, -4.2, 4.6, -5.1, true, true));
+  for (let i = 0; i < 12; i++) room.add(mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.15, 8),
+    woodDark, -10.2 + i * 1.1, 5.35, -2.45, false));
+  room.add(mesh(new THREE.BoxGeometry(13, 0.14, 0.14), woodDark, -4.2, 5.95, -2.45, false));
+  for (let i = 0; i < 8; i++) room.add(mesh(new THREE.BoxGeometry(2.2, 0.22, 0.85), wood,
+    3.6, 0.55 + i * 0.58, -1.6 - i * 0.62, true, true));
+  const bed = new THREE.Group(); bed.position.set(-7.6, 4.78, -5.6); room.add(bed);
+  bed.add(mesh(new THREE.BoxGeometry(3, 0.6, 4.6), woodDark, 0, 0.3, 0, true, true));
+  bed.add(mesh(new THREE.BoxGeometry(2.8, 0.4, 4.4), mat(0xfff7e0), 0, 0.78, 0, false, true));
+  bed.add(mesh(new THREE.BoxGeometry(2.85, 0.24, 2.9), mat(0xc77dff), 0, 0.95, 0.7, false));
+  const pillow = mesh(new THREE.SphereGeometry(0.7, 16, 12), mat(0xffffff), 0, 1.05, -1.7, false);
+  pillow.scale.set(1.4, 0.45, 0.85); bed.add(pillow);
+  room.add(mesh(new THREE.BoxGeometry(3.4, 2.2, 0.9), woodDark, -2.4, 5.9, -7.3, true, true));
+  // bookshelf wall + reading chair + plant corner: room for her own things
+  room.add(mesh(new THREE.BoxGeometry(0.7, 5.6, 7), woodDark, 10.5, 2.8, 1.5, true, true));
+  const bookCols = [0xe2725b, 0x74c0e8, 0xffd166, 0x95d5b2, 0xc77dff, 0xff8fa3];
+  for (let row = 0; row < 5; row++) for (let k = 0; k < 12; k++)
+    room.add(mesh(new THREE.BoxGeometry(0.45, 0.85, 0.3), mat(bookCols[(row * 3 + k) % 6]),
+      10.05, 0.85 + row * 1.1, -1.4 + k * 0.52, false));
+  addCollider(cx + 10.5, cz + 1.5, 2.2);
+  room.add(mesh(new THREE.CylinderGeometry(0.55, 0.7, 0.9, 14), mat(0xc75146), -9.8, 0.45, 5.8, true));
+  room.add(mesh(new THREE.SphereGeometry(0.95, 16, 12), mat(0x57b86b), -9.8, 1.75, 5.8, false));
+  // exit door visual (south wall)
+  const doorM = mesh(new THREE.CylinderGeometry(0.95, 0.95, 3.5, 18), mat(0x6a8a5a), 0, 1.75, 7.95, true);
+  doorM.scale.z = 0.3; room.add(doorM);
+  room.add(mesh(new THREE.SphereGeometry(0.13, 10, 8), mat(0xf2c14e), -0.55, 1.6, 7.7, false));
+  for (let wx = -10.5; wx <= 10.5; wx += 1.5) {
+    addCollider(cx + wx, cz - 7.9, 0.85);
+    addCollider(cx + wx, cz + 8.2, 0.85, (px, pz) => Math.abs(px - cx) > 1.05);
+  }
+  for (let wz = -7.5; wz <= 7.5; wz += 1.5) { addCollider(cx - 11, cz + wz, 0.85); addCollider(cx + 11, cz + wz, 0.85); }
+  makeTreasureChest(cx + 9.2, cz + 6.4, -2.4, "hazelRoom");
+}
+function hazelDialogue() {
+  const who = "Widow Hazel";
+  const hq = S.houseQuest;
+  if (hq.owned) return [
+    { who, text: `There's my girl. The house looks happier with your knock in it, ${name()}. I take tea on the porch most days — sister's cottage is cozy, but this garden still knows my name. Yours now. Both of us, really.` },
+    { who, text: "Living room for visiting, kitchen for cakes, bedroom loft for dreaming. Put your treasures in the chest, your flowers in the garden, your stories on the shelf. A house is just visiting that stays." }];
+  if (S.act3.m14 < 2) return [
+    { who, text: `Well now. A reader, at my porch. I'm Hazel — widow, gardener, keeper of the big house at the meadow's edge. My husband built it for a houseful; the houseful never came, and then the visiting stopped, and big houses get lonely in a way small ones can't.` },
+    { who, text: "Come back when you've walked farther, dear. Houses choose people who have traveled and listened. I can tell you're becoming one. Tea first, though — always tea first." }];
+  if (hq.step === 0) return [
+    { who, text: `${name()}. Violet and gold, bracelet humming, half the kingdom visited back to life — yes, word travels, even to a porch. I'm Hazel. This big house was built for a houseful that never came. Two floors, a kitchen that misses cakes, a bedroom loft dreaming of someone.` },
+    { who, text: "I'm moving to my sister's cottage in the village — small, warm, near the market. But I won't leave this house to silence. Help me set it right, and if it chooses you… it's yours. First: my garden flowers have faded grey. Mend them awake, the way you mend everything — by visiting.", choices: [
+      { label: "🌸 I'll mend your garden", action: () => { hq.step = 1; markDirty(); refreshHud();
+          setTimeout(() => questToast("new", "A House of Her Own",
+            "Mend Widow Hazel's garden flowers beside the big house."), 650);
+          return [{ who, text: "The flower beds ring the house. Touch them with that bracelet and tell them someone lives here again. I'll put the kettle on." }]; } },
+      { label: "Why me, Hazel?", lines: [{ who, text: "Because you knock. Because you came back. Because a house needs a listener more than it needs an owner, and you, dear, are the best listener this kingdom has had in forty years." }] },
+    ]}];
+  if (hq.step === 1) return [{ who, text: "The garden beds, dear — ring the house, grey as old photographs. Mend them awake. I'll watch from the porch and pretend I'm not crying into my tea." }];
+  if (hq.step === 2) return [
+    { who, text: "LOOK at them. Color! My husband planted those beds the spring we married. …One last thing, and it's a small one: a house should smell of honey cake before it changes hands. Bring me one — Tobin or Bram bakes them — and we'll have tea in YOUR kitchen.", choices: [
+      ...(S.inventory.honeyCake >= 1 ? [{ label: "🍰 Give Hazel a honey cake", action: () => {
+          S.inventory.honeyCake--; hq.step = 3; hq.owned = true;
+          sparkleBurst(BIG.x, terrainHeightAt(BIG.x, BIG.z) + 5, BIG.z + 4, 0xffd9ec, 170, 3.6);
+          AudioMagic.groveSwell(); setTimeout(() => AudioMagic.bell(), 900);
+          addStoryPage("A House of Her Own",
+            "Widow Hazel's big house at the meadow's edge was built for a houseful that never came. I mended her garden awake and brought a honey cake, and she gave me the house — living room, kitchen, bedroom loft, garden and all. 'A house is just visiting that stays,' she said. She takes tea on my porch. Ours, really.");
+          setTimeout(() => questToast("complete", "A House of Her Own",
+            "The big house is yours — go inside! Living room, kitchen, bedroom loft, garden.",
+            "🏡 Hazel House, yours forever"), 650);
+          markDirty(); refreshHud(); saveNow();
+          return [{ who, text: `Then it's settled. The house chooses ${name()}. Keys, garden, kettle, chest for your treasures — all yours. I'll be on the porch for tea most days, and my sister's cottage the rest. Go on in, dear. Knock first, out of habit. Then remember: it's your door now.` }]; } }] : []),
+      { label: "Where do I get a honey cake?", lines: [{ who, text: "Tobin at the market, or Bram at the Hollow bakery. Eight gold, and worth every crumb. Off you go — the kettle and I will wait." }] },
+    ]}];
+  return [{ who, text: "Tea's on, dear. The house is yours — porch included, most days." }];
+}
+interactables.push(
+  { id: "hazel", label: () => "💬 Talk to Widow Hazel", priority: 2.4,
+    pos: () => hazel.g.position.clone().add(new THREE.Vector3(0, 1.3, 0)), r: 4.4,
+    act: () => startDialogue(hazelDialogue(), hazel.g.position.clone().add(new THREE.Vector3(0, 1.8, 0))) },
+  { id: "hazel-garden", label: () => "✨ Mend Hazel's garden flowers", priority: 2.8,
+    when: () => S.houseQuest.step === 1,
+    pos: () => new THREE.Vector3(BIG.x + 7.6, terrainHeightAt(BIG.x, BIG.z) + 1.4, BIG.z + 2), r: 5.2,
+    act: () => { S.houseQuest.step = 2;
+      sparkleBurst(BIG.x, terrainHeightAt(BIG.x, BIG.z) + 2.4, BIG.z, 0xff8fa3, 200, 5.2);
+      AudioMagic.repairSwell();
+      toast("🌸 The garden wakes in color, bed by bed, all around the big house!", 4600);
+      setTimeout(() => toast("🍰 Hazel: “One last thing — bring me a honey cake, and we'll have tea in your kitchen.”", 5200), 1800);
+      markDirty(); refreshHud(); saveNow(); } },
+  { id: "big-house-door", label: () => S.houseQuest.owned ? `🚪 Open your house door` : "🚪 Knock — Hazel House", priority: 2.6,
+    pos: () => new THREE.Vector3(BIG.x - 2.6, terrainHeightAt(BIG.x, BIG.z) + 2, BIG.z + 6.2), r: 4.6,
+    act: () => {
+      if (!S.houseQuest.owned) { startDialogue([
+        { who: "Widow Hazel", text: S.act3.m14 < 2
+          ? "Knock, knock — and someone answers! That's how it should be. Come sit on the porch, dear. The house isn't ready to choose yet, and neither, if I'm honest, are you. Travel farther. Listen more. Then come back."
+          : "That's the spirit — knock first. Help me with the garden and a honey cake, dear, and this door may just become yours to open without knocking." },
+      ], hazel.g.position.clone().add(new THREE.Vector3(0, 1.8, 0))); return; }
+      AudioMagic.bell();
+      player.position.set(BIG.pad[0], 0, BIG.pad[1] + 6.2); player.rotation.y = Math.PI; camYaw = 0;
+      placeWickAtShoulder(); S.houseQuest.visits++;
+      toast(`🏡 ${name()}'s house. Living room, kitchen, bedroom loft — yours.`, 4600);
+      markDirty(); saveNow(); } },
+  { id: "big-house-exit", label: () => "🚪 Go outside to the garden", priority: 2.6,
+    when: () => inAnyInterior(player.position.x, player.position.z) && player.position.x > 1300,
+    pos: () => new THREE.Vector3(BIG.pad[0], 2, BIG.pad[1] + 7), r: 5.4,
+    act: () => { player.position.set(BIG.x - 2.6, 0, BIG.z + 8.6); player.rotation.y = 0.4; camYaw = Math.PI;
+      placeWickAtShoulder(); toast("🌸 Your garden, in full color. Hazel waves from the porch.", 3600); } },
+  { id: "big-house-bed", label: () => "🛏️ Look at your bedroom loft", priority: 1.6,
+    when: () => player.position.x > 1300,
+    pos: () => new THREE.Vector3(BIG.pad[0] - 7.6, 2, BIG.pad[1] - 2.2), r: 5,
+    act: () => startDialogue([{ who: "Wicka “Wick”", text: "Your bedroom loft! Violet quilt, pillow like a cloud, window full of morning. When the story ends and you go home — this room stays yours, and so does every visit back. That's the deal with houses that choose you." }],
+      new THREE.Vector3(BIG.pad[0] - 7.6, 5.6, BIG.pad[1] - 4)) },
+);
+
 refreshHud(); refreshSoundBtn();
 scene.traverse(o => { if (o.isInstancedMesh) o.frustumCulled = false; }); // lb00010 no pop-in
 animate();
@@ -9868,5 +10089,5 @@ window.__lastBell = {
   nextDialogue: () => $("bubbleNext").click(),
   choose: i => document.querySelectorAll("#bubbleChoices button")[i]?.click(),
   dialogueText: () => dialogue ? $("bubbleName").textContent + ": " + $("bubbleText").textContent : null,
-  saveNow, wick, wickAnchor, wickFollowStep, resolveCameraBoom, interiorPadAt, promptLabel, isTouchDevice, placeWickAtShoulder, northRefs, act3Stage, m8SuppliesReady, version: "lb00041", chests: CHEST_DEFS, openChest, creatures: CREATURE_TALK, signs: SIGNS, waterAt, get water() { return window.__water; }, aurelia, groveGroup, refreshGroveGate, applyMendVisuals, plantSeedling, wakeMotherSunflower, motherSunflowerDialogue, groveUnlocked, inGrove, wickWaitsAtGap, GROVE, mendTargets, mendPlace, grantBracelet, objectiveText, terrainHeightAt, slopeSpeedFactor, softBound, whisperCount, canRevealName, hiddenCreatures, toggleGlasses, interactables, get openingPhase() { return openingPhase; }, tapBook: tapGlowingBook, enterWorld, showNameBox, openingWatchdogAction, uiOpen, dialogueKeyAction, get namePromptCount() { return namePromptCount; }, get enteringWorld() { return enteringWorld; },
+  saveNow, wick, wickAnchor, wickFollowStep, resolveCameraBoom, interiorPadAt, promptLabel, isTouchDevice, placeWickAtShoulder, northRefs, act3Stage, m8SuppliesReady, version: "lb00042", chests: CHEST_DEFS, openChest, creatures: CREATURE_TALK, signs: SIGNS, waterAt, get water() { return window.__water; }, aurelia, groveGroup, refreshGroveGate, applyMendVisuals, plantSeedling, wakeMotherSunflower, motherSunflowerDialogue, groveUnlocked, inGrove, wickWaitsAtGap, GROVE, mendTargets, mendPlace, grantBracelet, objectiveText, terrainHeightAt, slopeSpeedFactor, softBound, whisperCount, canRevealName, hiddenCreatures, toggleGlasses, interactables, get openingPhase() { return openingPhase; }, tapBook: tapGlowingBook, enterWorld, showNameBox, openingWatchdogAction, uiOpen, dialogueKeyAction, get namePromptCount() { return namePromptCount; }, get enteringWorld() { return enteringWorld; },
 };
