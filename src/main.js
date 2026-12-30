@@ -1,4 +1,4 @@
-// The Last Bell of the Listening Kingdom — M23 Great Lantern + M24 Birds Tune (lb00042).
+// The Last Bell of the Listening Kingdom — M23 Great Lantern + M24 Birds Tune (lb00043).
 // Terra Engine: vendored Three.js + dual-slot SaveSystem (@terra/engine-state).
 // Clean game code; plain materials only (Desktop Safari lesson from Hell Creek).
 import * as THREE from "three";
@@ -445,6 +445,132 @@ const regionAt = (x, z) => MAP_REGIONS.find(r => Math.hypot(x - r.x, z - r.z) < 
 /* lb00020 multiple quests active at once: main + side run in parallel,
    side quests never block main. Pure state read for the harness.
    state: active | done | locked. Journal lists ALL of them. */
+
+/* lb00043 side quests S1-S32 (knowledge graph): data-driven, parallel,
+   never block main. giver -> step spots -> return. Rewards every quest. */
+const SIDE_DEFS = [
+ { id:"s1", title:"🙈 Side · Hide-and-Seek", unlock:"start", repeat:true,
+   objective:"Find Wren and Willa hiding in Lantern Village. Repeatable!",
+   giver:[-16,12,"Wren & Willa","Hide-and-seek, reader! We hide, you find, Tobin pays us in honey cakes for being findable. Find us both — Willa first or me first, champions don't mind."],
+   steps:[[-16,12,"🙈 Found Wren!","Found me! One twin down. Willa giggles when she's winning, listen for it."],
+          [17,-14,"🙈 Found Willa!","You found us BOTH. Again! You're the best seeker since… ever. Tell Wren I said that. Actually don't, she'll be unbearable."]],
+   reward:{gold:10}, done:"Champions found. Same time tomorrow? We hide better every day. (Mostly Willa.)" },
+ { id:"s2", title:"🌸 Side · Poppy's Admirers", unlock:"start",
+   objective:"Bring 3 admirers to Poppy in Lantern Village — ask Luma, Old Oak and Biscuit to admire her.",
+   giver:[-5.2,6.8,"Poppy the Flower","Reader. I bloomed for the fountain and nobody clapped. Flowers bloom bigger when admired — it's science. Ask three friends to come admire me properly."],
+   steps:[[4,4,"🌸 Ask Luma to admire Poppy","Admire Poppy? I already do, daily, out loud. Tell her Luma says her petals are PERFECT today."],
+          [-9,-4,"🌳 Ask Old Oak to admire Poppy","Hmm. Poppy. Brightest bloom in the village, and I have seen ten thousand springs. Tell her the old tree said so."],
+          [8,14,"🐰 Ask Biscuit to admire Poppy","Poppy? Best flower. Ten out of ten. Would not eat. Highest rabbit honor. Tell her!"]],
+   reward:{gems:15,page:["Poppy, Admired","Poppy bloomed bigger the day three friends admired her out loud. Flowers, fairies, readers — everything grows toward being noticed kindly."]},
+   done:"Did you SEE me bloom? Bigger! Admiration is fertilizer. Thank you, reader." },
+ { id:"s3", title:"🥕 Side · Biscuit's Carrot Patch", unlock:"start",
+   objective:"Plant, water and harvest Biscuit's carrot patch by the village edge.",
+   giver:[8,14,"Biscuit the Rabbit","My carrot patch forgot how to carrot. Plant the seeds, water them, harvest — three visits, like everything good. I'll share. Rabbits share carrots with heroes."],
+   steps:[[13,18,"🌱 Plant Biscuit's carrot seeds","Seeds in, snug as secrets. Now water — carrots drink compliments and actual water."],
+          [13,18,"💧 Water the carrot patch","Splash! They heard that underground. One more visit and we harvest."],
+          [13,18,"🥕 Harvest the carrots","CARROTS. Orange gold. Take five, hero. The patch remembers you now."]],
+   reward:{item:["carrot",5]}, done:"Five carrots, as promised. Come back and we'll do the whole delicious cycle again sometime." },
+ { id:"s4", title:"🏠 Side · The Empty House", unlock:"m3",
+   objective:"Visit the faded fairy house west of the village, three times, until she remembers her name.",
+   giver:[-30,26,"A Faded Voice","…oh. A knock. Nobody knocks. I was someone, once. Visit me again. Names come back to visited houses."],
+   steps:[[-30,26,"🏠 Visit the faded house again","You came back. I remember… a garden. Ferns. My name had green in it. Once more, please."],
+          [-30,26,"🏠 Visit a third time","Fern… light. FERNLIGHT. That's my name! Fernlight! Oh, reader, say it back so the house hears it."]],
+   reward:{gems:25,page:["Fernlight","The empty house wasn't empty. She had just been unvisited so long she forgot her name. Three visits brought it back: Fernlight. Names come back to visited houses."]},
+   done:"Fernlight. Fernlight! The lantern's lit, the kettle's on. You gave me my name back by knocking." },
+ { id:"s5", title:"🏺 Side · Tobin's Jars", unlock:"m4",
+   objective:"Collect 6 empty jars around Lantern Village and Rainbow Meadows for Tobin.",
+   giver:[11.2,0.2,"Tobin the Market Fairy","Jars, reader! Starlight, honey, jam — everything good needs a jar, and mine wandered off during the quiet years. Six empty jars, scattered village and meadows. Shop discount forever if you find them."],
+   steps:[[-14,16,"🏺 Pick up an empty jar","One jar, dusty but willing."],
+          [15,8,"🏺 Pick up an empty jar","Two! This one smells of last summer's jam."],
+          [-18,-8,"🏺 Pick up an empty jar","Three. Halfway, jar hero."],
+          [6,-52,"🏺 Pick up an empty jar","Four — meadow jars catch better light."],
+          [-10,-70,"🏺 Pick up an empty jar","Five! One more."],
+          [12,-86,"🏺 Pick up an empty jar","Six! Tobin is going to polish these until they sing."]],
+   reward:{gold:20,page:["Tobin's Jars","Six jars came home. Tobin polished each one like a small moon. A market is visiting with excuses, and jars are how visiting keeps."]},
+   done:"SIX. All home. Discount forever, reader — market fairy's honor. Now, what shall we fill them with?" },
+ { id:"s6", title:"💜 Side · Violetta's Courage", unlock:"m4",
+   objective:"Walk with Violetta the violet to the daisy sisters in Rainbow Meadows. Walking, not running.",
+   giver:[-16,-58,"Violetta the Violet","I'm Violetta. I whisper. The daisy sisters sing so loud and bright, and I want to tell them their song helped me bloom… but my voice is a violet voice. Walk with me? Slowly. Courage grows at walking pace."],
+   steps:[[-8,-64,"💜 Walk with Violetta (slowly)","Step, step. Violets are brave in small increments. The sisters are just ahead — I can hear them."],
+          [0,-72,"💜 Violetta speaks to the daisy sisters","Dai, Zia, Sy… your song. It reached my patch. I bloomed because of it. THANK YOU. …I said it. Out loud. In my whole voice."]],
+   reward:{gems:15,page:["Violetta's Whole Voice","Violetta whispered all her life. Walking slowly beside a friend, she thanked the daisy sisters in her whole voice. Courage grows at walking pace."]},
+   done:"I did it. And the sisters harmonized with ME. Violets can be heard, reader. You walked proof." },
+ { id:"s7", title:"🌹 Side · Sir Rosalind Blooms", unlock:"m4",
+   objective:"Bring Sir Rosalind the rose a honey cake and a compliment chain in Rainbow Meadows.",
+   giver:[18,-78,"Sir Rosalind the Rose","I am Sir Rosalind, knight of the meadow, and I have not bloomed since the quiet. A knight requires two things: a honey cake for strength, and to be told, precisely, that she is magnificent."],
+   steps:[[18,-78,"🍰 Give Sir Rosalind a honey cake","A cake. For a knight. I shall eat it with dignity and crumbs.",["honeyCake",1]],
+          [18,-78,"🌹 Tell Sir Rosalind she is magnificent","Magnificent. PRECISELY the word. Stand back, reader. A knight blooms."]],
+   reward:{gems:20}, done:"BLOOMED. Red as banners. The meadow is defended once more, and it smells wonderful." },
+ { id:"s8", title:"🌈 Side · Halfway Rainbow", unlock:"m14",
+   objective:"Stand where the meadow rainbow stops and Mend the grey flowers beneath it.",
+   giver:[0,-68,"Wicka “Wick”","See the rainbow over the meadows? It stops halfway — rainbows land where flowers answer. The grey patch underneath needs Mend, brave reader."],
+   steps:[[-22,-92,"✨ Mend the grey flowers under the rainbow","Color, rising like a held breath let go. The rainbow is reaching down… it LANDS. Whole rainbow!"]],
+   reward:{gems:20,page:["The Whole Rainbow","The rainbow stopped halfway for years because the flowers underneath had gone grey. Mend them, and it lands. Rainbows are just light, visiting."]},
+   done:"A whole rainbow, landing in flowers. That's the kingdom in one picture." },
+ { id:"s9", title:"🦄 Side · Herd Trust", unlock:"m14",
+   objective:"Quiet approach: bring 3 carrots to the unicorn herd's meadow edge, gently.",
+   giver:[26,-96,"Wicka “Wick”","Unicorn hoofprints, fresh, at the meadow's far edge. The herd is shy since the quiet. Carrots, quiet feet, no running — trust is built in visits."],
+   steps:[[30,-100,"🥕 Leave 3 carrots for the herd, quietly","You set them down and stepped back. From the trees: a soft whicker. Not today, not fleeing either. Trust, beginning.",["carrot",3]]],
+   reward:{gems:25,page:["Herd Trust","The herd didn't come close. They also didn't run. Some friendships start as a whicker from the trees and carrots left kindly."]},
+   done:"They ate every carrot. Aurelia says the herd talks about you. Kindly. That's unicorn for trust." },
+ { id:"s10", title:"🏮 Side · Path Lanterns", unlock:"m6",
+   objective:"Light 6 path lanterns in Mushroom Hollow with Pella.",
+   giver:[163.5,-76.5,"Pella the Path-Lighter","My paths, reader. Six lanterns along the Hollow ways, dark since the quiet. Light them with me and the Hollow is safe to walk at any hour."],
+   steps:[[150,-66,"🏮 Light a path lantern","One! The path remembers being a path."],
+          [156,-84,"🏮 Light a path lantern","Two. Moths approve."],
+          [166,-62,"🏮 Light a path lantern","Three. Halfway home."],
+          [172,-78,"🏮 Light a path lantern","Four. The Hollow glows in pockets now."],
+          [146,-76,"🏮 Light a path lantern","Five. One more, brave lighter."],
+          [160,-92,"🏮 Light the last path lantern","SIX. Every path lit. The Hollow is a story again."]],
+   reward:{gold:30}, done:"All six lit. Walk my paths any time — they're yours too now." },
+ { id:"s11", title:"🌕 Side · Full-Moon Feast", unlock:"m16",
+   objective:"Invite Lantern Village and Mushroom Hollow to one full-moon feast table.",
+   giver:[151.5,-75.5,"Bram the Beaver","Full moon coming, mystic. Village and Hollow, one table, like the old days. Invite Elder Marigold for the village, Old Morel for the Hollow, then help me set the table."],
+   steps:[[-9.4,6.5,"🌕 Invite Elder Marigold to the feast","A feast with the Hollow? Dear, I shall bring the good spoons and forty years of appetite."],
+          [167.5,-70.5,"🌕 Invite Old Morel to the feast","Full moon. One table. I remember the recipe and the seating and the songs. The Hollow accepts."],
+          [158,-72,"🌕 Set the feast table in the Hollow","Tables, lanterns, honey cakes, mushroom stew — and two villages' worth of laughter arriving down the paths."]],
+   reward:{gold:30,gems:15,page:["The Full-Moon Feast","Village and Hollow at one table under a full moon. Bram cried into the stew, happily. Feasts are visiting with gravy."]},
+   done:"Best feast since the quiet ended. Same moon next month, mystic. You're family now." },
+ { id:"s12", title:"🍄 Side · Glowcap Ring", unlock:"m6",
+   objective:"Talk to each glowcap child in the ring in Mushroom Hollow.",
+   giver:[158,-72,"Wicka “Wick”","The glowcap children ring up in the Hollow, each one a small lantern with opinions. Talk to them all — the ring brightens when every child is heard."],
+   steps:[[152,-80,"🍄 Talk to a glowcap child","I glow BEST. Tell the others."],
+          [164,-80,"🍄 Talk to a glowcap child","No, I glow best. But we can share."],
+          [158,-88,"🍄 Talk to a glowcap child","We practiced glowing together. Watch the ring!"]],
+   reward:{gems:15}, done:"The whole ring, bright as a necklace. Children heard are children glowing." },
+ { id:"s13", title:"⛵ Side · Captain Froth's Jetty", unlock:"m17",
+   objective:"Help Captain Froth repair the jetty at Mirror Lake with his frog crew.",
+   giver:[178,-103,"Captain Froth","Jetty's rotted, reader. Boats need somewhere to arrive, same as visitors. Haul planks with my crew — three loads — and Mirror Lake has a harbor again."],
+   steps:[[184,-110,"🪵 Haul jetty planks with the frog crew","Heave! Frogs haul, reader steadies. One load down."],
+          [184,-110,"🪵 Haul more planks","Two loads. The jetty remembers being a jetty."],
+          [184,-110,"⛵ Finish the jetty","LAST PLANK. Boats can arrive. Visitors can arrive. Same thing, nearly."]],
+   reward:{gold:30}, done:"A harbor again. First boat in gets named after you. Frog law." },
+ { id:"s14", title:"🎵 Side · River Spirit's Song", unlock:"m17",
+   objective:"Learn the River Spirit's three verses at Mirror Lake and sing them back.",
+   giver:[192,-128,"The River Spirit","I keep three verses, listener. Learn them where the water bends, then sing them back to me — a song returned is a river remembered."],
+   steps:[[182,-118,"🎵 Learn verse one","Verse one: water remembers every footstep kindly."],
+          [202,-118,"🎵 Learn verse two","Verse two: what flows away returns as rain, visiting."],
+          [192,-140,"🎵 Learn verse three","Verse three: listen first, and the river answers."],
+          [192,-128,"🎵 Sing the three verses back","You sang them back. The lake is harmonizing. Raincall is yours, listener — gentle rain, when flowers ask."]],
+   reward:{gems:25,page:["The River Spirit's Song","Three verses: water remembers footsteps, rain is returning, listen first. Sung back, the lake harmonized."]},
+   done:"The river sings with you now. Raincall, whenever the flowers are thirsty." },
+ { id:"s15", title:"🐟 Side · Heron's Hundred Fish", unlock:"m6",
+   objective:"Listen to Heron at Mirror Lake list the fish he remembers. All of them.",
+   giver:[178,-103,"Heron","I remember one hundred fish, reader. Names, tempers, favorite currents. Nobody has listened to the whole list since the quiet. Sit. It takes as long as it takes."],
+   steps:[[178,-103,"🐟 Listen: fish 1–25","Goldie the brave, Mina the shy, Old Silver who jumped at moons… twenty-five, and Heron is just warming up."],
+          [178,-103,"🐟 Listen: fish 26–75","…the twins who raced raindrops, the philosopher carp… seventy-five. Your legs are asleep. Your heart isn't."],
+          [178,-103,"🐟 Listen: fish 76–100","…and last, the little one who listened back. One hundred. You stayed for all of them."]],
+   reward:{gems:20,page:["Heron's Hundred Fish","Heron listed one hundred remembered fish and I stayed for every one. Listening to the end is a whole kind of love."]},
+   done:"One hundred fish, remembered out loud. The lake feels fuller. So do I." },
+ { id:"s16", title:"🦌 Side · Deer Paths", unlock:"m9",
+   objective:"Follow Fern the deer on three of her forest paths.",
+   giver:[-6,-300,"Fern the Deer","You walk softly now, reader. My paths are shortcuts the forest keeps for gentle feet. Follow me on three — walking, always walking."],
+   steps:[[-14,-318,"🦌 Follow Fern's first path","Soft ground, silver light. The forest lets you through."],
+          [2,-336,"🦌 Follow Fern's second path","Between the roots, under the arch. You are learning deer."],
+          [-6,-356,"🦌 Follow Fern's third path","Three paths walked. The forest knows your feet now, and trusts them."]],
+   reward:{gems:20}, done:"Deer paths are yours. Walk soft, and the forest is always shorter than it looks." },
+];
+
 function questStates(S) {
   const a2 = S.act2 || {}, a3 = S.act3 || {}, side = S.side || {};
   const q = (id, title, unlocked, done, objective, isSide = false) => ({
@@ -533,6 +659,23 @@ function questStates(S) {
         : S.houseQuest && S.houseQuest.step === 2 ? "Bring Widow Hazel a honey cake at the big house, Rainbow Meadows east edge."
         : S.houseQuest && S.houseQuest.step === 1 ? "Mend Widow Hazel's garden flowers beside the big house, Rainbow Meadows east edge."
         : "Rainbow Meadows east edge: a big two-story house, and Widow Hazel on its porch. Knock. Visit. Listen.", true),
+    ...SIDE_DEFS.map(d => { const st = (S.sideQuests || {})[d.id] || {};
+      const unlocked = d.unlock === "start" ? S.questStep >= 1
+        : d.unlock === "m3" ? S.act2 && S.act2.m3 >= 2
+        : d.unlock === "m4" ? S.act2 && S.act2.m4 >= 2
+        : d.unlock === "m6" ? S.act2 && S.act2.m6 >= 3
+        : d.unlock === "m9" ? S.act3 && S.act3.m9 >= 2
+        : d.unlock === "m14" ? S.act3 && S.act3.m14 >= 2
+        : d.unlock === "m16" ? S.act4 && S.act4.m16 >= 2
+        : d.unlock === "m17" ? S.act4 && S.act4.m17 >= 2
+        : d.unlock === "m19" ? S.act4 && S.act4.m19 >= 2
+        : d.unlock === "m20" ? S.act4 && S.act4.m20 >= 2
+        : d.unlock === "m21" ? S.act4 && S.act4.m21 >= 2
+        : d.unlock === "m22" ? S.act4 && S.act4.m22 >= 2
+        : d.unlock === "m24" ? S.act4 && S.act4.m24 >= 2 : true;
+      return q(d.id, d.title, unlocked, !!st.done,
+        st.done ? "Done — thank you for visiting." : st.step > 0
+          ? `${d.objective} (${Math.min(st.step - 1, d.steps.length)}/${d.steps.length})` : d.objective, true); }),
     q("side-houses", "🏡 Side · Every Door a Welcome", S.questStep >= 1,
       (side.houses || []).length >= 22,
       `Visit inside every house in the kingdom. (${(side.houses || []).length}/22)`, true),
@@ -2923,7 +3066,7 @@ const ROUTE = [[26, -62], [48, -58], [70, -62], [streamCenterX(-64), -64],
     INTERIORS[i] = { room, exitDoor: exitEntry, host, fire };
     return INTERIORS[i];
   };
-  [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21].forEach(makeInteriorRoom); // lb00042: 14-21 rooms were missing
+  [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21].forEach(makeInteriorRoom); // lb00043: 14-21 rooms were missing
   INTERIORS[0] = { room: interiorRoom, exitDoor: interiorRoom.userData.exitDoor, host: granny };
 
   // glowcap ring: small glowing mushrooms the Hollow children tend
@@ -4748,7 +4891,7 @@ function applyAct4Visuals5() {
 }
 applyAct4Visuals5();
 
-/* ================= lb00042: M23 Great Lantern + M24 Birds ============== */
+/* ================= lb00043: M23 Great Lantern + M24 Birds ============== */
 function applyAct4Visuals6() {
   if (northRefs.greatLantern) northRefs.greatLantern.apply(!!(S.act4 && S.act4.greatLantern));
   if (northRefs.maestro) northRefs.maestro.apply(!!(S.act4 && S.act4.birdsTune));
@@ -9586,7 +9729,7 @@ const heartglowOrbs = new THREE.Group(); scene.add(heartglowOrbs);
   });
   heartglowOrbs.visible = !!S.inventory.heartglow;
 }
-/* ===== lb00042 Act V: M25 Keeper and the Rope · M26 Ring the Bell =====
+/* ===== lb00043 Act V: M25 Keeper and the Rope · M26 Ring the Bell =====
    Bellamy kept ringing a year past listening; arms, then heart, gave out.
    No villain — the rope rotted because nobody came to help him pull it. */
 const TOWER = { x: -140, z: 42 };
@@ -9773,7 +9916,7 @@ interactables.push(
     ], new THREE.Vector3(11, 4.2, -6)) },
 );
 
-/* ===== lb00042 M27 The Last Page: grove -> write -> bookstore -> home ===== */
+/* ===== lb00043 M27 The Last Page: grove -> write -> bookstore -> home ===== */
 function writeLastPage() {
   const finish = sentence => {
     S.act5.lastPage = sentence; S.act5.m27 = 1;
@@ -9864,7 +10007,7 @@ interactables.push(
       toast("🎉 Festival day, forever. Everyone is so glad you visited again!", 4600); } },
 );
 
-/* ===== lb00042 Earned big house: Widow Hazel's gift (Akito ruling) =====
+/* ===== lb00043 Earned big house: Widow Hazel's gift (Akito ruling) =====
    Travel first, help truly, earn it. Two floors, living room, kitchen,
    bedroom loft, garden — furnished, saved, returnable any time. */
 const BIG = { x: 40, z: -84, pad: BIG_HOUSE_PAD };
@@ -10075,6 +10218,68 @@ interactables.push(
       new THREE.Vector3(BIG.pad[0] - 7.6, 5.6, BIG.pad[1] - 4)) },
 );
 
+/* ===== lb00043 side-quest engine + big-house chest interactable ===== */
+const sideState = id => (S.sideQuests[id] = S.sideQuests[id] || { step: 0, done: false });
+for (const def of SIDE_DEFS) {
+  const [gx, gz, who, intro] = def.giver;
+  interactables.push({ id: "side-" + def.id + "-giver", priority: 2.9,
+    label: () => { const st = sideState(def.id);
+      return st.done ? `💬 ${who}` : st.step > def.steps.length ? `⭐ Return to ${who}` : `⭐ ${def.title.replace(/^[^ ]+ Side · /, "")} — ${who}`; },
+    when: () => { const st = sideState(def.id); return !st.done || def.repeat; },
+    pos: () => new THREE.Vector3(gx, terrainHeightAt(gx, gz) + 1.8, gz), r: 5.2,
+    act: () => { const st = sideState(def.id);
+      if (st.done && def.repeat) { st.done = false; st.step = 0; }
+      if (st.step === 0) { st.step = 1; markDirty(); refreshHud();
+        setTimeout(() => questToast("new", def.title.replace(/^[^ ]+ /, ""), def.objective), 650);
+        startDialogue([{ who, text: intro }], new THREE.Vector3(gx, terrainHeightAt(gx, gz) + 3, gz)); return; }
+      if (st.step <= def.steps.length) {
+        startDialogue([{ who, text: def.objective + ` (${st.step - 1}/${def.steps.length} done — keep visiting, reader.)` }],
+          new THREE.Vector3(gx, terrainHeightAt(gx, gz) + 3, gz)); return; }
+      st.done = true; st.step = 0;
+      const r = def.reward || {}; let rewardText = "";
+      if (r.gold) { S.inventory.gold += r.gold; rewardText += `+${r.gold} gold 🪙 `; }
+      if (r.gems) { S.inventory.gems += r.gems; rewardText += `+${r.gems} gems 💎 `; }
+      if (r.item) { S.inventory[r.item[0]] = (S.inventory[r.item[0]] || 0) + r.item[1];
+        rewardText += `+${r.item[1]} ${r.item[0]} `; }
+      if (r.page) addStoryPage(r.page[0], r.page[1]);
+      sparkleBurst(gx, terrainHeightAt(gx, gz) + 3, gz, 0xffd166, 110, 2.6);
+      AudioMagic.chestJingle();
+      setTimeout(() => questToast("complete", def.title.replace(/^[^ ]+ /, ""),
+        def.done, rewardText.trim() || "💛 Thank you"), 650);
+      markDirty(); refreshHud(); saveNow();
+      startDialogue([{ who, text: def.done }], new THREE.Vector3(gx, terrainHeightAt(gx, gz) + 3, gz));
+    } });
+  def.steps.forEach((step, i) => {
+    const [sx, sz, label, text, need] = step;
+    interactables.push({ id: `side-${def.id}-step-${i}`, priority: 3.1,
+      label: () => label,
+      when: () => { const st = sideState(def.id); return !st.done && st.step === i + 1; },
+      pos: () => new THREE.Vector3(sx, terrainHeightAt(sx, sz) + 1.6, sz), r: 5.4,
+      act: () => { const st = sideState(def.id);
+        if (need && (S.inventory[need[0]] || 0) < need[1]) {
+          toast(`You need ${need[1]} × ${need[0]} for this. Tobin and Bram can help 🧺`, 4600); return; }
+        if (need) S.inventory[need[0]] -= need[1];
+        st.step = i + 2;
+        sparkleBurst(sx, terrainHeightAt(sx, sz) + 2.4, sz, 0xffd9ec, 80, 2.2);
+        AudioMagic.sparkle();
+        const last = i === def.steps.length - 1;
+        toast(last ? `⭐ ${def.title.replace(/^[^ ]+ Side · /, "")}: return to ${who}!`
+          : `⭐ ${i + 1}/${def.steps.length} — ${def.objective}`, 4600);
+        markDirty(); refreshHud(); saveNow();
+        startDialogue([{ who: label.replace(/^[^ ]+ /, ""), text }],
+          new THREE.Vector3(sx, terrainHeightAt(sx, sz) + 3, sz));
+      } });
+  });
+}
+interactables.push({ id: "hazel-chest", label: () => "🎁 Open your treasure chest", priority: 2.8,
+  when: () => player.position.x > 1300 && !S.journey.chests.hazelRoom,
+  pos: () => new THREE.Vector3(BIG.pad[0] + 9.2, 1.6, BIG.pad[1] + 6.4), r: 4.2,
+  act: () => { S.journey.chests.hazelRoom = true; S.inventory.gold += 60; S.inventory.gems += 25;
+    S.inventory.honeyCake += 2; AudioMagic.chestJingle();
+    sparkleBurst(BIG.pad[0] + 9.2, 2.2, BIG.pad[1] + 6.4, 0xffd166, 110, 2.2);
+    toast("🎁 Hazel left you a housewarming chest: +60 gold 🪙 · +25 gems 💎 · 2 honey cakes 🍰", 5600);
+    markDirty(); refreshHud(); saveNow(); } });
+
 refreshHud(); refreshSoundBtn();
 scene.traverse(o => { if (o.isInstancedMesh) o.frustumCulled = false; }); // lb00010 no pop-in
 animate();
@@ -10089,5 +10294,5 @@ window.__lastBell = {
   nextDialogue: () => $("bubbleNext").click(),
   choose: i => document.querySelectorAll("#bubbleChoices button")[i]?.click(),
   dialogueText: () => dialogue ? $("bubbleName").textContent + ": " + $("bubbleText").textContent : null,
-  saveNow, wick, wickAnchor, wickFollowStep, resolveCameraBoom, interiorPadAt, promptLabel, isTouchDevice, placeWickAtShoulder, northRefs, act3Stage, m8SuppliesReady, version: "lb00042", chests: CHEST_DEFS, openChest, creatures: CREATURE_TALK, signs: SIGNS, waterAt, get water() { return window.__water; }, aurelia, groveGroup, refreshGroveGate, applyMendVisuals, plantSeedling, wakeMotherSunflower, motherSunflowerDialogue, groveUnlocked, inGrove, wickWaitsAtGap, GROVE, mendTargets, mendPlace, grantBracelet, objectiveText, terrainHeightAt, slopeSpeedFactor, softBound, whisperCount, canRevealName, hiddenCreatures, toggleGlasses, interactables, get openingPhase() { return openingPhase; }, tapBook: tapGlowingBook, enterWorld, showNameBox, openingWatchdogAction, uiOpen, dialogueKeyAction, get namePromptCount() { return namePromptCount; }, get enteringWorld() { return enteringWorld; },
+  saveNow, wick, wickAnchor, wickFollowStep, resolveCameraBoom, interiorPadAt, promptLabel, isTouchDevice, placeWickAtShoulder, northRefs, act3Stage, m8SuppliesReady, version: "lb00043", chests: CHEST_DEFS, openChest, creatures: CREATURE_TALK, signs: SIGNS, waterAt, get water() { return window.__water; }, aurelia, groveGroup, refreshGroveGate, applyMendVisuals, plantSeedling, wakeMotherSunflower, motherSunflowerDialogue, groveUnlocked, inGrove, wickWaitsAtGap, GROVE, mendTargets, mendPlace, grantBracelet, objectiveText, terrainHeightAt, slopeSpeedFactor, softBound, whisperCount, canRevealName, hiddenCreatures, toggleGlasses, interactables, get openingPhase() { return openingPhase; }, tapBook: tapGlowingBook, enterWorld, showNameBox, openingWatchdogAction, uiOpen, dialogueKeyAction, get namePromptCount() { return namePromptCount; }, get enteringWorld() { return enteringWorld; },
 };

@@ -334,3 +334,12 @@ Verify: `node tests/lb00018-harness.mjs`.
   garden, bring a honey cake, earn the house. Living room, kitchen,
   bedroom loft, bookshelf, chest, garden — furnished, saved, returnable.
 - Fix: interiors/hosts for houses 14–21 were missing (empty pads); built now.
+
+## Side quests I (lb00043)
+
+- Data-driven side-quest engine (giver → steps → return, rewards, journal,
+  pinning, parallel with main). S1–S16 playable: Hide-and-Seek (repeatable),
+  Poppy's Admirers, Biscuit's Carrots, The Empty House (Fernlight), Tobin's
+  Jars, Violetta's Courage, Sir Rosalind, Halfway Rainbow, Herd Trust,
+  Path Lanterns, Full-Moon Feast, Glowcap Ring, Froth's Jetty, River
+  Spirit's Song, Heron's Hundred Fish, Deer Paths.
