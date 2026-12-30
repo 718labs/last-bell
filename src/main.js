@@ -1,4 +1,4 @@
-// The Last Bell of the Listening Kingdom — the long way to Aurelia (lb00019).
+// The Last Bell of the Listening Kingdom — the long way to Aurelia (lb00020).
 // Terra Engine: vendored Three.js + dual-slot SaveSystem (@terra/engine-state).
 // Clean game code; plain materials only (Desktop Safari lesson from Hell Creek).
 import * as THREE from "three";
@@ -350,6 +350,44 @@ const MAP_REGIONS = [
   { id: "arch", name: "The Misty Arch", x: -6, z: -505, r: 40 },
 ];
 const regionAt = (x, z) => MAP_REGIONS.find(r => Math.hypot(x - r.x, z - r.z) < r.r) || null;
+/* lb00020 multiple quests active at once: main + side run in parallel,
+   side quests never block main. Pure state read for the harness.
+   state: active | done | locked. Journal lists ALL of them. */
+function questStates(S) {
+  const a2 = S.act2 || {}, a3 = S.act3 || {}, side = S.side || {};
+  const q = (id, title, unlocked, done, objective, isSide = false) => ({
+    id, title, side: isSide, objective,
+    state: done ? "done" : unlocked ? "active" : "locked" });
+  return [
+    q("m2", "⛲ M2 · The Dry Fountain", true, S.questStep >= 4,
+      "Help Luma and mend the dry fountain."),
+    q("m3", "🏮 M3 · One Lantern at a Time", S.questStep >= 4, a2.m3 >= 2,
+      `Knock on dark fairy houses, listen, relight. (${(a2.houses || []).length}/5)`),
+    q("m4", "🧺 M4 · The Market of Visiting", a2.m3 >= 2, a2.m4 >= 2,
+      "Help Tobin reopen the market; invite everyone back."),
+    q("m5", "👓 M5 · The Owl's Spectacles", a2.m3 >= 2, a2.m5 >= 5,
+      "Follow Madame Hoot's lending chain: Old Morel, Captain Froth, the stream pool."),
+    q("m6", "✨ M6 · Something Glinting Far Away", a2.m4 >= 2, a2.m6 >= 3,
+      "Hear Pella's secret, climb the Hollow Rise, look far south, report back."),
+    q("m7", "🤍 M7 · Whispers", a2.m6 >= 3, a2.m7 >= 2,
+      "Ask around about the gold glint. Elder Marigold last."),
+    q("m8", "🎀 M8 · The Way North", a2.m7 >= 2, a3.m8 >= 2,
+      "Prepare for the long road: supplies, Hoot's research, Tobin's ribbon."),
+    q("m9", "🌲 M9 · The First Forest Patch", a3.m8 >= 2, a3.m9 >= 2,
+      "Walk north, hear rune-stone 1, approach Fern walking."),
+    q("m10", "🔔 M10 · The Clearing of Bells", a3.m9 >= 2, a3.m10 >= 2,
+      "Cross the north stream, hear rune-stone 2, whisper to the chimes."),
+    q("side-houses", "🏡 Side · Every Door a Welcome", S.questStep >= 1,
+      (side.houses || []).length >= 11,
+      `Visit inside every house in the kingdom. (${(side.houses || []).length}/11)`, true),
+    q("side-witch", "🧙 Side · The Witch in the Witchwood", S.questStep >= 4,
+      !!side.witch, "Find Mother Bramble's crooked house deep in the western woods.", true),
+    q("side-fish", "🐠 Side · Small Ears", S.questStep >= 1,
+      !!(side.fish && side.fish.goldie && side.fish.mina),
+      `Talk to Goldie at the village pond and Mina at Mirror Lake. (${(side.fish?.goldie ? 1 : 0) + (side.fish?.mina ? 1 : 0)}/2)`, true),
+  ];
+}
+const activeQuests = S => questStates(S).filter(q => q.state === "active");
 const inAnyInterior = (x, z) => Object.values(ENTERABLE_HOUSES)
   .some(h => Math.hypot(x - h.pad[0], z - h.pad[1]) < 12);
 // Does this house wall block (x,z)? Only the open doorway corridor passes.
@@ -496,6 +534,8 @@ const freshState = () => ({
     m5: 0, m6: 0, m7: 0, whispers: {}, glassesOn: false,
     expanseSeen: false, hollowSeen: false, lakeSeen: false },
   // lb00016 Act III long road: M8 prepare, M9 first patch, M10 bells
+  side: { houses: [], witch: false, fish: {}, housesReward: false, fishReward: false },
+  pinnedQuest: "",
   act3: { m8: 0, supplies: false, hoot: false, ribbon: false,
     m9: 0, rune1: false, fern: false, m10: 0, rune2: false, chimes: false },
 });
@@ -542,6 +582,10 @@ if (!Array.isArray(S.act2.houses)) S.act2.houses = [];
 S.act3 = Object.assign({ m8: 0, supplies: false, hoot: false, ribbon: false,
   m9: 0, rune1: false, fern: false, m10: 0, rune2: false, chimes: false }, S.act3 || {});
 if (S.fountainRepaired) S.act2.wickJoined = true; // Wick retro-fit (bible 12.7)
+S.side = Object.assign({ houses: [], witch: false, fish: {}, housesReward: false, fishReward: false }, S.side || {});
+if (!Array.isArray(S.side.houses)) S.side.houses = [];
+if (!S.side.fish || typeof S.side.fish !== "object") S.side.fish = {};
+if (typeof S.pinnedQuest !== "string") S.pinnedQuest = "";
 let saveTimer = 0;
 function saveNow() {
   const inInt = inAnyInterior(player.position.x, player.position.z);
@@ -3238,14 +3282,36 @@ function completeHelp(key, reward, toastMsg, pageTitle, pageText) {
   markDirty(); refreshHud(); refreshPickups();
   return true;
 }
+function noteFishTalk(k) {
+  if (S.side.fish[k]) return;
+  S.side.fish[k] = true;
+  if (S.side.fish.goldie && S.side.fish.mina && !S.side.fishReward) {
+    S.side.fishReward = true; S.inventory.gold += 20;
+    setTimeout(() => toast("🐠 Side quest done: Small Ears! +20 🪙 gold. The ponds approve of you.", 5200), 900);
+  }
+  markDirty(); refreshHud();
+}
+function noteHouseVisit(i) {
+  if (!S.side.houses.includes(i)) {
+    S.side.houses.push(i);
+    if (S.side.houses.length >= 11 && !S.side.housesReward) {
+      S.side.housesReward = true; S.inventory.gold += 50;
+      setTimeout(() => toast("🏡 Side quest done: Every Door a Welcome! +50 🪙 gold. Every house in the kingdom knows your knock now.", 5600), 900);
+    } else if (S.side.houses.length > 1)
+      setTimeout(() => toast(`🏡 Houses visited: ${S.side.houses.length}/11 — Every Door a Welcome`, 3200), 900);
+    markDirty(); refreshHud();
+  }
+}
 function enterHouseInterior(i) {
   const info = ENTERABLE_HOUSES[i]; if (!info) return;
+  noteHouseVisit(i);
   const h = HOUSE_DEFS[i]; if (h && h.door) h.door.open = false;
   player.position.set(info.pad[0], 0, info.pad[1] + 4.2); player.rotation.y = Math.PI; camYaw = 0;
   toast(`🏡 ${info.room}. Talk, look around, warm your hands.`, 4200);
   markDirty();
 }
 function enterInterior() {
+  noteHouseVisit(0);
   const h = HOUSE_DEFS[MARIGOLD_HOUSE]; if (h && h.door) h.door.open = false;
   player.position.set(INT.x, 0, INT.z + 4.2); player.rotation.y = Math.PI; camYaw = 0;
   if (!S.journey.interiorVisited) {
@@ -4318,7 +4384,7 @@ interactables.push(
   }),
   { id: "witch", label: () => "💬 Talk to Mother Bramble the Witch",
     pos: () => window.__interiors[9].host.g.position.clone().add(new THREE.Vector3(0, 1.0, 0)), r: 4.0,
-    act: () => { const who = "Mother Bramble the Witch";
+    act: () => { S.side.witch = true; markDirty(); const who = "Mother Bramble the Witch";
       const shop = () => [
         ...[["dewdrop", 10, "💧 Dewdrop Potion"], ["clover", 8, "🍀 Lucky Clover Tonic"], ["songBubble", 14, "🫧 Song Bubble Brew"]].map(([item, price, label]) => ({
           label: `${label} — ${price} gold`,
@@ -4339,16 +4405,16 @@ interactables.push(
     act: () => { AudioMagic.knock(); startDialogue([{ who: "🔔 The Silent Bell Tower", text: "Knock, knock… the great door does not move. Above you the bell hangs silent. This door opens when the kingdom is ready to listen together — not before, and not alone. The garden, though, is glad you came." }], new THREE.Vector3(-140, terrainHeightAt(-140, 42) + 3.2, 45.6)); } },
   { id: "goldie", label: () => "🐠 Talk to Goldie the Goldfish",
     pos: () => new THREE.Vector3(-11.5, 0.6, -20), r: 3.6,
-    act: () => startDialogue([
+    act: () => { noteFishTalk("goldie"); startDialogue([
       { who: "Goldie the Goldfish", text: `Blub. Oh! A listener at the pond edge. I'm Goldie. We goldfish remember everything said near water, ${name()} — ponds are just slow ears.` },
       { who: "Goldie the Goldfish", text: "The fountain used to sing us the village news. When it went quiet, we swam in circles. Now look at us — wandering anywhere. That's what visiting does, even underwater." }],
-      new THREE.Vector3(-11.5, 2.2, -20)) },
+      new THREE.Vector3(-11.5, 2.2, -20)); } },
   { id: "mina", label: () => "🐟 Talk to Mina the Minnow",
     pos: () => new THREE.Vector3(163, 0.8, -112), r: 4.0,
-    act: () => startDialogue([
+    act: () => { noteFishTalk("mina"); startDialogue([
       { who: "Mina the Minnow", text: "Tiny fish, big lake, no complaints. I'm Mina. The heron pretends not to know me. We have an arrangement: I am too small and too beloved." },
       { who: "Mina the Minnow", text: "Mirror Lake shows the sky its face, and shows us the clouds swimming. If you ever feel small, reader, come watch minnows. Small is just a school that hasn't gathered yet." }],
-      new THREE.Vector3(163, 2.4, -112)) },
+      new THREE.Vector3(163, 2.4, -112)); } },
   { id: "granny", label: () => "💬 Talk to Elder Marigold", pos: () => granny.g.position, r: 3.6,
     act: () => startDialogue([{ who: "Elder Marigold", text: "You came inside. Do you know how long since someone came inside? Sit. The kettle remembers how." },
       { who: "Elder Marigold", text: "Visiting is the whole spell, dear. Everything else is just… lighting." }],
@@ -6004,7 +6070,7 @@ function animate() {
 }
 
 /* ---- lb00005 objective/journal/help (graph order M2→M3→M4) ---- */
-function objectiveText() {
+function objectiveTextMain() {
   if (S.questStep < 4) return [
     "✨ Talk to the fairy by the lantern — she looks worried.",
     `🌸 Ask Poppy the flower and Old Oak about the fountain. (${(S.clues.flower ? 1 : 0) + (S.clues.tree ? 1 : 0)}/2)`,
@@ -6037,21 +6103,35 @@ function objectiveText() {
       if (a.m10 === 1) return !a.rune2
         ? "🔔 The Clearing of Bells: cross the north stream into the denser patch. Find rune-stone 2."
         : "🔔 Two notes harmonize. Whisper to the silent wind-chimes in the Clearing of Bells.";
-      return "💛 Heartglow learned, the bells ring again. The hidden forest beyond the arch is a promise, not yet — explore the wide land, visit everyone, and let the kingdom wake.";
+      return "💛 Heartglow learned, the bells ring again. The hidden forest beyond the arch keeps its secret a while longer — explore the wide land, visit everyone, and let the kingdom wake.";
     }
   }
 }
+function objectiveText() {
+  // lb00020: a pinned active quest drives the objective; side quests can
+  // be pinned without ever blocking the main story.
+  if (S.pinnedQuest) {
+    const q = questStates(S).find(x => x.id === S.pinnedQuest && x.state === "active");
+    if (q) return "📌 " + q.title.replace(/^[^ ]+ /, "") + " — " + q.objective;
+  }
+  return objectiveTextMain();
+}
 function showJournal() {
-  const quests = [];
-  quests.push(`<div class="quest ${S.questStep >= 4 ? "done" : ""}"><b>⛲ M2 · The Dry Fountain</b><span class="st">${S.questStep >= 4 ? "✅ Done" : "⭐ Active"}</span><p>${S.questStep >= 4 ? "The fountain sings. Wick joined you — she notices things." : objectiveText()}</p></div>`);
-  if (S.questStep >= 4) quests.push(`<div class="quest ${S.act2.m3 >= 2 ? "done" : ""}"><b>🏮 M3 · One Lantern at a Time</b><span class="st">${S.act2.m3 >= 2 ? "✅ Done" : "⭐ Active"}</span><p>${S.act2.m3 >= 2 ? "Five houses lit, five reasons heard. Interiors are open." : objectiveText()}</p></div>`);
-  if (S.act2.m3 >= 2) quests.push(`<div class="quest ${S.act2.m4 >= 2 ? "done" : ""}"><b>🧺 M4 · The Market of Visiting</b><span class="st">${S.act2.m4 >= 2 ? "✅ Done" : "⭐ Active"}</span><p>${S.act2.m4 >= 2 ? "Tobin's shop is open. A market is visiting with excuses." : objectiveText()}</p></div>`);
-  if (S.act2.m3 >= 2) quests.push(`<div class="quest ${S.act2.m5 >= 5 ? "done" : ""}"><b>👓 M5 · The Owl's Spectacles</b><span class="st">${S.act2.m5 >= 5 ? "✅ Done" : "⭐ Active"}</span><p>${S.act2.m5 >= 5 ? "Returned, then given: the Magic Glasses are yours (G). Hidden creatures shimmer into view." : objectiveText()}</p></div>`);
-  if (S.act2.m5 >= 5 || S.act2.m6 > 0) quests.push(`<div class="quest ${S.act2.m6 >= 3 ? "done" : ""}"><b>✨ M6 · Something Glinting Far Away</b><span class="st">${S.act2.m6 >= 3 ? "✅ Done" : "⭐ Active"}</span><p>${S.act2.m6 >= 3 ? "Gold, far south, deep in the forest. Pella's map fragment marks it '???'." : objectiveText()}</p></div>`);
-  if (S.act2.m6 >= 3 || S.act2.m7 > 0) quests.push(`<div class="quest ${S.act2.m7 >= 2 ? "done" : ""}"><b>🤍 M7 · Whispers</b><span class="st">${S.act2.m7 >= 2 ? "✅ Done" : "⭐ Active"}</span><p>${S.act2.m7 >= 2 ? "Her name is Aurelia, the First Unicorn. The long road comes later; the Compass of Wonder is yours." : objectiveText()}</p><p>Whispers: ${[["oak","Old Oak"],["biscuit","Biscuit"],["morel","Old Morel"],["daisies","Dai, Zia & Sy"],["heron","Heron"]].map(([k,n]) => `${S.act2.whispers[k] ? "💛" : "🤍"} ${n}`).join(" · ")} · Elder Marigold last</p></div>`);
-  if (S.act2.m7 >= 2) quests.push(`<div class="quest ${S.act3.m8 >= 2 ? "done" : ""}"><b>🎀 M8 · The Way North</b><span class="st">${S.act3.m8 >= 2 ? "✅ Done" : "⭐ Active"}</span><p>${S.act3.m8 >= 2 ? "Supplies, research, ribbon. The long road is open, mile by earned mile." : objectiveText()}</p></div>`);
-  if (S.act3.m8 >= 2) quests.push(`<div class="quest ${S.act3.m9 >= 2 ? "done" : ""}"><b>🌲 M9 · The First Forest Patch</b><span class="st">${S.act3.m9 >= 2 ? "✅ Done" : "⭐ Active"}</span><p>${S.act3.m9 >= 2 ? "Rune-stone 1 hummed; Fern trusted slow feet; fireflies returned." : objectiveText()}</p></div>`);
-  if (S.act3.m9 >= 2) quests.push(`<div class="quest ${S.act3.m10 >= 2 ? "done" : ""}"><b>🔔 M10 · The Clearing of Bells</b><span class="st">${S.act3.m10 >= 2 ? "✅ Done" : "⭐ Active"}</span><p>${S.act3.m10 >= 2 ? "The chimes ring; Heartglow shows feelings as soft color. The arch beyond keeps its secret a while longer." : objectiveText()}</p></div>`);
+  // lb00020: journal lists ALL quests — main + side active at once,
+  // pin any active one to drive the objective. Side never blocks main.
+  const all = questStates(S);
+  const quests = all.map(q => {
+    const pinned = S.pinnedQuest === q.id;
+    const st = q.state === "done" ? "✅ Done" : q.state === "active"
+      ? (pinned ? "📌 Pinned" : "⭐ Active") : "🔒 Not yet begun";
+    const body = q.state === "locked"
+      ? "A story that has not begun. Keep listening — it will find you."
+      : q.state === "done" ? "Done, and remembered. 💛" : q.objective;
+    const pin = q.state === "active"
+      ? `<button class="pin-btn" data-pin="${q.id}">${pinned ? "📌 Unpin" : "📌 Pin objective"}</button>` : "";
+    return `<div class="quest ${q.state === "done" ? "done" : ""}"><b>${q.title}</b><span class="st">${st}</span><p>${body}</p>${pin}</div>`;
+  });
+  if (S.act2.m6 >= 3 || S.act2.m7 > 0) quests.push(`<div class="quest"><b>🤍 Whispers heard</b><p>${[["oak","Old Oak"],["biscuit","Biscuit"],["morel","Old Morel"],["daisies","Dai, Zia & Sy"],["heron","Heron"]].map(([k,n]) => `${S.act2.whispers[k] ? "💛" : "🤍"} ${n}`).join(" · ")} · Elder Marigold last</p></div>`);
   if (S.bracelet) quests.push(`<div class="quest done"><b>🔔 A bracelet from far away</b><span class="st">✅ Kept</span><p>You carry a bracelet from an earlier telling. The road to its giver is long, and still being earned — nothing earned is ever taken away.</p></div>`);
   const pages = S.storyPages.length
     ? S.storyPages.map(p => `<div class="story-page"><b>${p.title}</b><br>${p.text}</div>`).join("")
@@ -6062,6 +6142,12 @@ function showJournal() {
      <h3>Kingdom Heart</h3>
      <div class="heart-meter"><div class="heart-fill" style="width:${heart / 7 * 100}%"></div></div>
      <p class="empty-note">${"💛".repeat(heart)}${"🤍".repeat(7 - heart)} — the near kingdom is waking. Far regions still sleep.</p>`);
+  document.querySelectorAll(".pin-btn").forEach(b => b.onclick = () => {
+    S.pinnedQuest = S.pinnedQuest === b.dataset.pin ? "" : b.dataset.pin;
+    markDirty(); saveNow(); refreshHud(); showJournal();
+    toast(S.pinnedQuest ? "📌 Objective pinned — follow it, or pin another any time. Side quests never block the main story."
+      : "📌 Objective unpinned — back to the main story.", 3600);
+  });
 }
 function showHelp() {
   openPanel("❓ How to Play", `<ul class="help-list">
@@ -6077,6 +6163,7 @@ function showHelp() {
     <li>🧺 <b>Market:</b> Tobin's shop sells honey cakes, lantern oil, carrots, seeds, jars.</li>
     <li>🌈 <b>Explore:</b> the land is wide in every direction — Rainbow Meadows south, Mushroom Hollow east past the stream, Mirror Lake south-east, the Silent Bell Tower west. Hills slow you uphill; water never harms.</li>
     <li>👓 <b>Magic Glasses (G):</b> once Madame Hoot gives them to you, toggle them to see hidden creatures — moon rabbits, fox spirits, tree spirits. Talk to them!</li>
+    <li>📌 <b>Quests:</b> main and side quests run at once — the Journal (J) lists them all; pin any active quest to follow it. Side quests never block the main story.</li>
     <li>🗺️ <b>Map (M)</b> · 📖 <b>Journal (J)</b> · 🎒 <b>Bag (B)</b> · 🔊 <b>Sound</b> needs a tap on Safari</li>
     <li>💾 Your story saves itself. 💛 There is no way to lose. Listen, help, mend.</li></ul>`);
 }

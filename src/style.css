@@ -130,3 +130,4 @@ button{font:inherit;cursor:pointer}
  font-size:24px;line-height:1.1;font-weight:800;color:#3d2c4e;box-shadow:0 6px 20px #0004;z-index:22}
 #runBtn span{font-size:14px;font-weight:900}
 #runBtn.on{background:linear-gradient(#ffe9a8,#f2c14e);outline:3px solid #b45a8c}
+.pin-btn{margin-top:8px;border:2px solid #b45a8c;background:#fff0f6;border-radius:999px;padding:8px 16px;font-weight:800;color:#7a2a52;min-height:44px}

@@ -164,3 +164,6 @@ Verify: `node tests/lb00018-harness.mjs`.
 - Feet exactly on terrain mesh (bilinear grid height, no dry-land lag); wade only in water. Rainbow/old-road barrier removed; colliders match visuals (pines/hedges solid, no invisible blockers).
 - Signs player-language only. Run button pinned always-visible bottom-right + R. Parchment map (Map button/M): visited labeled, unvisited fogged, houses/lanterns/player facing, no Aurelia spoiler.
 - Harness: tests/lb00019-harness.mjs (107 assertions).
+
+## lb00020 (Dec 30, 2026)
+- Multiple quests active simultaneously (M5+M6 parallel, 3 side quests: Every Door a Welcome 11 houses, Witch in the Witchwood, Small Ears fish). Journal lists all 12 quests with state; pin/unpin any active quest to drive the objective; side quests never block main. Harness tests/lb00020-harness.mjs.
