@@ -1,4 +1,4 @@
-// The Last Bell of the Listening Kingdom — M20 Melt the Frozen Garden (lb00036).
+// The Last Bell of the Listening Kingdom — M21 Return the Fallen Stars (lb00037).
 // Terra Engine: vendored Three.js + dual-slot SaveSystem (@terra/engine-state).
 // Clean game code; plain materials only (Desktop Safari lesson from Hell Creek).
 import * as THREE from "three";
@@ -48,7 +48,7 @@ function resolveMoveHeading(ix, iz, camYaw, latch) {
    not just flat land". One continuous heightfield: village/meadows stay
    flat (built pieces), beyond them rolling hills, a stream cut, a lake
    bowl, the Hollow dip and a rise. Dependency-free for the harness. */
-const WORLD_BOUNDS = { minX: -345, maxX: 330, minZ: -1080, maxZ: 68 }; // lb00016 long road north
+const WORLD_BOUNDS = { minX: -345, maxX: 345, minZ: -1080, maxZ: 82 }; // lb00016 long road north
 // lb00010 ruling (Akito): NO restricted areas — walk wherever. No quest or
 // region gates, no invisible bounds. Only solid-object collision and the
 // true edge of the land. Aurelia's grove is hidden by distance, forest and
@@ -370,6 +370,10 @@ const ENTERABLE_HOUSES = {
        wall: 0xeaf7ff, accent: 0x74c0e8, line: "Come in, come in — mind the icicles, they drip music when visited. Tea first, garden after. The garden has waited this long; it can wait for tea." },
   17: { owner: "Holly", look: { dress: 0xe63946, hair: 0x2e5e3a, cap: 0xffffff, scale: 0.85 }, room: "Holly's ice cottage", pad: [1060, -340], exit: [-306, -404], host: "Holly the Snow-Keeper", chest: "hollyRoom", theme: "feast",
        wall: 0xfff6f0, accent: 0xe63946, line: "A visitor in the Frozen Garden! I keep the snow swept and the cocoa warm. Knock any time — cold houses need warm guests." },
+  18: { owner: "Marina", look: { dress: 0x2a9d8f, hair: 0x123a5c, glasses: false, scale: 1.05 }, room: "Marina's shell cottage", pad: [1120, -340], exit: [262, 22], host: "Marina the Tide-Keeper", chest: "marinaRoom", theme: "paths",
+       wall: 0xe0f7fa, accent: 0x2a9d8f, line: "A visitor on the twilight shore! Mind the shells, they gossip. Tea tastes of sea air here — in a good way. Knock any time." },
+  19: { owner: "Coral", look: { dress: 0xff8fa3, hair: 0x7a2a4a, cap: 0xffe6a3, scale: 0.85 }, room: "Coral's shell cottage", pad: [1180, -340], exit: [318, 22], host: "Coral the Shell-Collector", chest: "coralRoom", theme: "garden",
+       wall: 0xfff0f3, accent: 0xff8fa3, line: "You knocked! On THIS shore! I collect shells that remember songs. Come in — the star-shards hum if you hold them right." },
   10: { owner: "Briar", look: { dress: 0x95d5b2, hair: 0x8a5a3c, cap: 0x7a6fc9, scale: 0.82 }, room: "Briar's house", pad: [640, -340], exit: [-18.6, 14.2], host: "Briar the Song-Keeper Boy", chest: "briarRoom", theme: "music",
        wall: 0xfff6e0, accent: 0x7a6fc9, line: "You came in! Nobody comes in. I keep the village songs in jars so they don't fade — listen, this one is almost still humming." },
 };
@@ -430,6 +434,7 @@ const MAP_REGIONS = [
   { id: "crystalcave", name: "Crystal Cave", x: -292, z: -205, r: 52 },
   { id: "oldestoak", name: "The Oldest Oak", x: 18, z: -880, r: 36 },
   { id: "frozengarden", name: "Frozen Garden", x: -285, z: -430, r: 56 },
+  { id: "starlitshore", name: "Starlit Shore", x: 292, z: 42, r: 54 },
 ];
 const regionAt = (x, z) => MAP_REGIONS.find(r => Math.hypot(x - r.x, z - r.z) < r.r) || null;
 /* lb00020 multiple quests active at once: main + side run in parallel,
@@ -492,9 +497,12 @@ function questStates(S) {
     q("m20", "❄️ M20 · Melt the Frozen Garden", a3.m14 >= 2, (S.act4 && S.act4.m20 >= 2),
       S.act4 && S.act4.m20 === 1 ? "Frozen Garden, far northwest: Mend the sundial heart. Sunbeam melts gently, never all at once."
         : "Far northwest past the Crystal Cave: a garden frozen mid-bloom. Gardener Frost keeps it. Follow the frost signs."),
+    q("m21", "⭐ M21 · Return the Fallen Stars", a3.m14 >= 2, (S.act4 && S.act4.m21 >= 2),
+      S.act4 && S.act4.m21 === 1 ? `Starlit Shore, southeast twilight: find the 5 fallen star-shards (${(S.act4.shards || []).length}/5), then bring them to the Moon Lady.`
+        : "Southeast past Mirror Lake: the Starlit Shore, where twilight stays and stars fell. The Moon Lady waits. Follow the shell signs."),
     q("side-houses", "🏡 Side · Every Door a Welcome", S.questStep >= 1,
-      (side.houses || []).length >= 18,
-      `Visit inside every house in the kingdom. (${(side.houses || []).length}/18)`, true),
+      (side.houses || []).length >= 20,
+      `Visit inside every house in the kingdom. (${(side.houses || []).length}/20)`, true),
     q("side-witch", "🧙 Side · The Witch in the Witchwood", S.questStep >= 4,
       !!side.witch, "Find Mother Bramble's crooked house deep in the western woods.", true),
     q("side-seasons", "🍂 Side · Four Seasons", true,
@@ -748,7 +756,7 @@ const freshState = () => ({
   // lb00016 Act III long road: M8 prepare, M9 first patch, M10 bells
   side: { houses: [], witch: false, fish: {}, housesReward: false, fishReward: false, seasonsSeen: {}, seasonsReward: false }, dayFloat: 0,
   pinnedQuest: "",
-  act4: { choir: false, sunflower: false, seedling: false, planted: [], m16: 0, feast: false, hearth: false, binocular: false, m17: 0, crew: false, waterfall: false, dewdropSpell: false, m18: 0, oldestOak: false, untangle: false, m19: 0, ember: false, heartCrystal: false, m20: 0, frozenGarden: false, kindling: false, sunbeam: false },
+  act4: { choir: false, sunflower: false, seedling: false, planted: [], m16: 0, feast: false, hearth: false, binocular: false, m17: 0, crew: false, waterfall: false, dewdropSpell: false, m18: 0, oldestOak: false, untangle: false, m19: 0, ember: false, heartCrystal: false, m20: 0, frozenGarden: false, kindling: false, sunbeam: false, m21: 0, shards: [], starsReturned: false, fireflyLantern: false },
   act3: { m8: 0, supplies: false, hoot: false, ribbon: false,
     m9: 0, rune1: false, fern: false, m10: 0, rune2: false, chimes: false, m11: 0, prints: 0, rune3: false, m12: 0, glasses2: false, m13: 0, m14: 0, m15: 0 },
 });
@@ -801,7 +809,7 @@ if (typeof S.dayFloat !== "number") S.dayFloat = 0;
 if (!Array.isArray(S.side.houses)) S.side.houses = [];
 if (!S.side.fish || typeof S.side.fish !== "object") S.side.fish = {};
 if (typeof S.pinnedQuest !== "string") S.pinnedQuest = "";
-S.act4 = Object.assign({ choir: false, sunflower: false, seedling: false, planted: [], m16: 0, feast: false, hearth: false, binocular: false, m17: 0, crew: false, waterfall: false, dewdropSpell: false, m18: 0, oldestOak: false, untangle: false, m19: 0, ember: false, heartCrystal: false, m20: 0, frozenGarden: false, kindling: false, sunbeam: false }, S.act4 || {});
+S.act4 = Object.assign({ choir: false, sunflower: false, seedling: false, planted: [], m16: 0, feast: false, hearth: false, binocular: false, m17: 0, crew: false, waterfall: false, dewdropSpell: false, m18: 0, oldestOak: false, untangle: false, m19: 0, ember: false, heartCrystal: false, m20: 0, frozenGarden: false, kindling: false, sunbeam: false, m21: 0, shards: [], starsReturned: false, fireflyLantern: false }, S.act4 || {});
 if (!Array.isArray(S.act4.planted)) S.act4.planted = [];
 let saveTimer = 0;
 function saveNow() {
@@ -3968,6 +3976,7 @@ function applyMendVisuals() { // lb00033 real visuals (overrides lb00014 stub)
   if (typeof applyAct4Visuals === "function") applyAct4Visuals();
   if (typeof applyAct4Visuals2 === "function") applyAct4Visuals2();
   if (typeof applyAct4Visuals3 === "function") applyAct4Visuals3();
+  if (typeof applyAct4Visuals4 === "function") applyAct4Visuals4();
 }
 { // --- Mother Sunflower, asleep in Rainbow Meadows, face turned down ---
   const mx = -28, mz = -62, my = terrainHeightAt(mx, mz);
@@ -4485,6 +4494,98 @@ function applyAct4Visuals3() {
 }
 applyAct4Visuals3();
 
+/* ================= lb00037: M21 Starlit Shore ==========================
+   Always-twilight shore (Akito: no day/night cycle — seasons only).
+   The Moon Lady keeps the twilight; fallen stars wait to be returned. */
+function applyAct4Visuals4() {
+  if (northRefs.starlitShore) northRefs.starlitShore.apply(!!(S.act4 && S.act4.starsReturned));
+  if (northRefs.starlitShore) northRefs.starlitShore.refreshShards();
+}
+{
+  expanseSign("shell-path", 238, 8, -1.2, "⭐ Starlit Shore → southeast, follow the shells",
+    "🪧 The Shell Path Sign", "Southeast to where twilight stays. Stars fell there when the bell stopped, and the Moon Lady keeps them company. Marina and Coral keep the shell cottages.");
+  expanseSign("starlit-shore", 292, 12, -3.1, "⭐ The Starlit Shore — Marina & Coral, the Moon Lady",
+    "🪧 The Starlit Shore Sign", "Twilight shore, shell cottages, fallen star-shards in the sand. Return what fell, gently, and the sky remembers.");
+  const sx = 292, sz = 42, sy = terrainHeightAt(sx, sz);
+  const g = new THREE.Group(); g.position.set(sx, sy, sz); scene.add(g);
+  // twilight dome + star field + moon
+  const dome = mesh(new THREE.SphereGeometry(46, 24, 16, 0, Math.PI * 2, 0, Math.PI / 2),
+    new THREE.MeshBasicMaterial({ color: 0x2a2a6b, transparent: true, opacity: 0.34,
+      side: THREE.BackSide, depthWrite: false }), 0, 0, 0, false);
+  dome.renderOrder = 5; g.add(dome);
+  const sandDisc = mesh(new THREE.CircleGeometry(27, 36), mat(0xe8dcc0), 0, 0.06, 0, false, true);
+  sandDisc.rotation.x = -Math.PI / 2; g.add(sandDisc);
+  const sea = mesh(new THREE.CircleGeometry(19, 32),
+    mat(0x2a6b9c, { transparent: true, opacity: 0.88, emissive: 0x123a5c, emissiveIntensity: 0.5 }),
+    6, 0.1, 17, false);
+  sea.rotation.x = -Math.PI / 2; g.add(sea);
+  const moonM = new THREE.MeshBasicMaterial({ color: 0x8a93b8 });
+  const moon = mesh(new THREE.CircleGeometry(4.2, 28), moonM, -16, 26, 30, false);
+  moon.lookAt(sx, sy + 2, sz); g.add(moon);
+  const moonHalo = mesh(new THREE.SphereGeometry(6.4, 18, 14),
+    new THREE.MeshBasicMaterial({ color: 0xcdd8ff, transparent: true, opacity: 0.1,
+      blending: THREE.AdditiveBlending, depthWrite: false }), -16, 26, 30, false);
+  g.add(moonHalo);
+  const starPts = [];
+  for (let i = 0; i < 220; i++) {
+    const a = rand(0, 6.28), e = rand(0.25, 1.35), r = 43;
+    starPts.push(Math.cos(a) * Math.cos(e) * r, Math.sin(e) * r, Math.sin(a) * Math.cos(e) * r);
+  }
+  const starGeo = new THREE.BufferGeometry();
+  starGeo.setAttribute("position", new THREE.Float32BufferAttribute(starPts, 3));
+  const starM = new THREE.PointsMaterial({ color: 0x8a93b8, size: 0.55, transparent: true, opacity: 0.55 });
+  g.add(new THREE.Points(starGeo, starM));
+  const shoreLight = new THREE.PointLight(0x9db8ff, 14, 44, 1.6);
+  shoreLight.position.set(0, 9, 6); g.add(shoreLight);
+  // shells + starfish in the sand
+  for (let i = 0; i < 26; i++) {
+    const a = rand(0, 6.28), r = rand(4, 24);
+    const sh = mesh(new THREE.SphereGeometry(rand(0.22, 0.42), 10, 8),
+      mat([0xffe6ec, 0xfff3d6, 0xffd6c9][i % 3]), Math.cos(a) * r, 0.16, Math.sin(a) * r, false);
+    sh.scale.y = 0.45; g.add(sh);
+  }
+  // fallen star-shards (collectible, 5)
+  const shardSpots = [[-14, -8], [12, -14], [18, 6], [-18, 10], [2, 20]];
+  const shardMeshes = shardSpots.map(([dx, dz], i) => {
+    const shard = mesh(new THREE.OctahedronGeometry(0.55),
+      mat(0xffe6a3, { emissive: 0xffc65c, emissiveIntensity: 1.3 }),
+      dx, 0.85, dz, false);
+    shard.scale.y = 1.6; g.add(shard);
+    const halo = mesh(new THREE.SphereGeometry(1.15, 14, 10),
+      new THREE.MeshBasicMaterial({ color: 0xffd98a, transparent: true, opacity: 0.28,
+        blending: THREE.AdditiveBlending, depthWrite: false }), dx, 0.85, dz, false);
+    g.add(halo);
+    return { shard, halo, i, x: sx + dx, z: sz + dz };
+  });
+  // Moon Lady: tall, silver, kind — keeper of the twilight
+  const lady = makeFairy(); lady.g.scale.setScalar(1.65);
+  lady.g.position.set(sx - 4, terrainHeightAt(sx - 4, sz + 14) + 2.6, sz + 14);
+  scene.add(lady.g);
+  denizenIdle.push({ g: lady.g, baseY: lady.g.position.y, phase: 1.9, hover: 2.6 });
+  addCollider(sx - 4, sz + 14, 0.9);
+  const ladyHalo = mesh(new THREE.SphereGeometry(2.6, 18, 14),
+    new THREE.MeshBasicMaterial({ color: 0xcdd8ff, transparent: true, opacity: 0.22,
+      blending: THREE.AdditiveBlending, depthWrite: false }), 0, 1.2, 0, false);
+  lady.g.add(ladyHalo);
+  makeTreasureChest(sx - 20, sz - 16, 0.7, "shoreChest");
+  northRefs.starlitShore = { g, moonM, moonHalo, starM, shoreLight, shardMeshes, lady,
+    x: sx, z: sz,
+    refreshShards() {
+      const got = (S.act4 && S.act4.shards) || [];
+      shardMeshes.forEach(sm => { const v = !got.includes(sm.i); sm.shard.visible = v; sm.halo.visible = v; });
+    },
+    apply(on) {
+      moonM.color.setHex(on ? 0xfff6d8 : 0x8a93b8);
+      moonHalo.material.opacity = on ? 0.32 : 0.1;
+      starM.color.setHex(on ? 0xffffff : 0x8a93b8);
+      starM.opacity = on ? 1 : 0.55; starM.size = on ? 0.8 : 0.55;
+      shoreLight.intensity = on ? 24 : 14;
+      dome.material.opacity = on ? 0.24 : 0.34;
+    } };
+  northRefs.starlitShore.apply(false);
+}
+applyAct4Visuals4();
+
 /* ---- Hollow + lake + meadow denizens (every creature talkable) ---- */
 function placeDenizen(g, x, z, rotY, hover = 0) {
   g.position.set(x, terrainHeightAt(x, z) + hover, z); g.rotation.y = rotY; scene.add(g);
@@ -4804,11 +4905,11 @@ function noteFishTalk(k) {
 function noteHouseVisit(i) {
   if (!S.side.houses.includes(i)) {
     S.side.houses.push(i);
-    if (S.side.houses.length >= 18 && !S.side.housesReward) {
+    if (S.side.houses.length >= 20 && !S.side.housesReward) {
       S.side.housesReward = true; S.inventory.gold += 50;
       setTimeout(() => toast("🏡 Side quest done: Every Door a Welcome! +50 🪙 gold. Every house in the kingdom knows your knock now.", 5600), 900);
     } else if (S.side.houses.length > 1)
-      setTimeout(() => toast(`🏡 Houses visited: ${S.side.houses.length}/18 — Every Door a Welcome`, 3200), 900);
+      setTimeout(() => toast(`🏡 Houses visited: ${S.side.houses.length}/20 — Every Door a Welcome`, 3200), 900);
     markDirty(); refreshHud();
   }
 }
@@ -5394,7 +5495,7 @@ const CHEST_REWARDS = {
   briarRoom: { gold: 30, gems: 10, songBubble: 1 }, sableRoom: { gold: 40, gems: 12, lanternOil: 1 },
   vetchRoom: { gold: 35, gems: 12, seeds: 2 }, nettleRoom: { gold: 35, gems: 10, honeyCake: 2 },
   silverShore: { gold: 55, gems: 14 }, hollowEast: { gold: 60, gems: 16, starlightJar: 1 },
-  hollowBakery: { gold: 50, gems: 10, honeyCake: 2 }, prismRoom: { gold: 35, gems: 12 }, facetRoom: { gold: 30, gems: 14 }, caveChest: { gold: 60, gems: 20 }, frostRoom: { gold: 35, gems: 12 }, hollyRoom: { gold: 30, gems: 10, honeyCake: 1 }, gardenChest: { gold: 55, gems: 18 },
+  hollowBakery: { gold: 50, gems: 10, honeyCake: 2 }, prismRoom: { gold: 35, gems: 12 }, facetRoom: { gold: 30, gems: 14 }, caveChest: { gold: 60, gems: 20 }, frostRoom: { gold: 35, gems: 12 }, hollyRoom: { gold: 30, gems: 10, honeyCake: 1 }, gardenChest: { gold: 55, gems: 18 }, marinaRoom: { gold: 35, gems: 12 }, coralRoom: { gold: 30, gems: 14 }, shoreChest: { gold: 55, gems: 20 },
   towerWest: { gold: 60, gems: 14, lanternOil: 1 },
   lakeShore: { gold: 45, gems: 12, starlightJar: 1 },
   expanseHill: { gold: 40, gems: 8, honeyCake: 1 },
@@ -5764,6 +5865,56 @@ if (window.__decorateHouseDoor) window.__decorateHouseDoor(HOUSE_DEFS.length - 1
           : "Gardener Frost knows the melt. Gentle sun, sundial heart, no hurrying the ice flowers. I'll keep the cocoa warm.", choices: [
           { label: "☕ Cocoa?", lines: [{ who: "Holly the Snow-Keeper", text: "Always cocoa. That's the whole snow-keeper philosophy. Come inside my cottage and I'll prove it." }] },
         ]}], holly.g.position.clone().add(new THREE.Vector3(0, 2.2, 0))) },
+  );
+  // lb00037 shell cottages (indices 18-19)
+  const shellCottage = (x, z, rotY, wall, roof) => {
+    const before = HOUSE_DEFS.length;
+    makeHouse(x, z, rotY, wall, roof);
+    const def = HOUSE_DEFS[before];
+    const shellTop = mesh(new THREE.SphereGeometry(2.2, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2),
+      mat(0xffe6ec, { emissive: 0xffb8c9, emissiveIntensity: 0.35 }), 0, 5.6, 0, false);
+    shellTop.scale.set(1.25, 0.62, 1.1); def.g.add(shellTop);
+    for (let i = 0; i < 6; i++) {
+      const a = i / 6 * Math.PI * 2;
+      const sh = mesh(new THREE.SphereGeometry(0.4, 10, 8),
+        mat([0xffe6ec, 0xfff3d6, 0xffd6c9][i % 3]),
+        Math.cos(a) * 3.5, 0.35, Math.sin(a) * 3.5, false);
+      sh.scale.y = 0.5; def.g.add(sh);
+    }
+    interactables.push(knockFor(def, before));
+    if (window.__decorateHouseDoor) window.__decorateHouseDoor(before);
+    return def;
+  };
+  shellCottage(266, 28, 2.6, 0xe0f7fa, 0x2a9d8f); // Marina (18)
+  shellCottage(322, 28, -2.6, 0xfff0f3, 0xff8fa3); // Coral (19)
+  makeLantern(292, 20, true);
+  const marina = makeFairy(); marina.g.scale.setScalar(1.05);
+  marina.g.position.set(276, terrainHeightAt(276, 34) + 1.7, 34); scene.add(marina.g);
+  denizenIdle.push({ g: marina.g, baseY: marina.g.position.y, phase: 4.4, hover: 1.7 });
+  addCollider(276, 34, 0.7);
+  const coral = makeFairy(); coral.g.scale.setScalar(0.8);
+  coral.g.position.set(310, terrainHeightAt(310, 34) + 1.5, 34); scene.add(coral.g);
+  denizenIdle.push({ g: coral.g, baseY: coral.g.position.y, phase: 5.6, hover: 1.5 });
+  addCollider(310, 34, 0.6);
+  interactables.push(
+    { id: "marina", label: () => "💬 Talk to Marina the Tide-Keeper",
+      pos: () => marina.g.position.clone().add(new THREE.Vector3(0, 1.2, 0)), r: 3.6,
+      act: () => startDialogue([
+        { who: "Marina the Tide-Keeper", text: `A visitor on the twilight shore! Marina, tide-keeper. Twilight stays here, ${name()} — the Moon Lady keeps it, so the fallen stars have company.` },
+        { who: "Marina the Tide-Keeper", text: S.act4.starsReturned
+          ? "The sky is FULL again. Tides sing, shells gossip happily, and the Moon Lady smiles like a harbour light."
+          : "Five star-shards fell in the sand when the bell stopped. Find them glowing, bring them to the Moon Lady. Knock on my shell cottage any time.", choices: [
+          { label: "🌙 The Moon Lady?", lines: [{ who: "Marina the Tide-Keeper", text: "Tall, silver, kind as low tide. She keeps the twilight and waits for someone to return what fell. That's you, I think." }] },
+        ]}], marina.g.position.clone().add(new THREE.Vector3(0, 2.4, 0))) },
+    { id: "coral", label: () => "💬 Talk to Coral the Shell-Collector",
+      pos: () => coral.g.position.clone().add(new THREE.Vector3(0, 1.0, 0)), r: 3.6,
+      act: () => startDialogue([
+        { who: "Coral the Shell-Collector", text: `Coral! I collect shells that remember songs. Knock on my cottage, ${name()} — nobody knocks on this shore, and it's my favourite sound after the tide.` },
+        { who: "Coral the Shell-Collector", text: S.act4.starsReturned
+          ? "STARS. Back. All of them. My shells are singing harmonies they forgot they knew."
+          : "Star-shards hum if you hold them right. Five in the sand, glowing gold. The Moon Lady will know what to do.", choices: [
+          { label: "🐚 Shells remember songs?", lines: [{ who: "Coral the Shell-Collector", text: "Hold one to your ear. That's not the sea, that's the kingdom remembering. Everything here is listening practice." }] },
+        ]}], coral.g.position.clone().add(new THREE.Vector3(0, 2.2, 0))) },
   );
   interactables.push(
     { id: "prism", label: () => "💬 Talk to Prism the Crystal-Tuner",
@@ -6733,6 +6884,57 @@ interactables.push(
         : "A sundial asleep in a frozen garden. Later, mystic-to-be." }],
         new THREE.Vector3(-285, terrainHeightAt(-285, -430) + 4.5, -430));
     } },
+  ...[[278, 34], [304, 28], [310, 48], [274, 52], [294, 62]].map(([x, z], i) => ({
+    id: "star-shard-" + i,
+    label: () => S.act4.shards.includes(i) ? "⭐ A returned star's resting sand" : "⭐ Pick up the fallen star-shard",
+    pos: () => new THREE.Vector3(x, terrainHeightAt(x, z) + 1, z), r: 3.2,
+    act: () => {
+      if (S.act4.shards.includes(i)) { toast("⭐ Soft sand where a star waited. It hums a little, remembering."); return; }
+      if (S.act3.m14 < 2) { toast("⭐ A fallen star-shard, warm and humming. It waits for a mystic's hands."); return; }
+      if (S.act4.m21 === 0) { S.act4.m21 = 1;
+        setTimeout(() => questToast("new", "M21 · Return the Fallen Stars",
+          "Find 5 star-shards on the Starlit Shore, bring them to the Moon Lady."), 400); }
+      S.act4.shards.push(i); applyAct4Visuals4();
+      sparkleBurst(x, terrainHeightAt(x, z) + 1.6, z, 0xffd98a, 70, 2);
+      AudioMagic.sparkle();
+      toast(`⭐ Star-shard ${S.act4.shards.length}/5 — warm, humming, homesick for the sky.`);
+      markDirty(); refreshHud(); saveNow();
+    } })),
+  { id: "moon-lady", label: () => S.act4.starsReturned ? "🌙 Talk to the Moon Lady"
+      : S.act4.shards.length >= 5 ? "⭐ Return the 5 star-shards to the Moon Lady" : "🌙 Talk to the Moon Lady",
+    pos: () => new THREE.Vector3(288, terrainHeightAt(288, 56) + 3.4, 56), r: 4.6,
+    act: () => {
+      if (S.act4.starsReturned) { startDialogue([
+        { who: "The Moon Lady", text: `Mystic. The sky is full, the twilight is kind, and my shore sings. Your Firefly Lantern will light any dark corner of the kingdom. Come back and watch the stars with me, ${name()}.` },
+      ], new THREE.Vector3(288, terrainHeightAt(288, 56) + 5.4, 56)); return; }
+      if (S.act3.m14 >= 2 && S.act4.shards.length >= 5) {
+        S.act4.starsReturned = true; S.act4.m21 = 2; S.act4.fireflyLantern = true; applyAct4Visuals4();
+        S.inventory.gems += 30;
+        addStoryPage("Return What Fell",
+          "Five stars fell on the twilight shore when the bell stopped, and the Moon Lady kept them company. I gathered the warm humming shards and returned them. The sky filled, the moon brightened, and she gave me the Firefly Lantern: light that follows kindness.");
+        AudioMagic.mendChime(); setTimeout(() => AudioMagic.bell(), 650);
+        sparkleBurst(288, terrainHeightAt(288, 56) + 6, 56, 0xcdd8ff, 160, 3.6);
+        setTimeout(() => questToast("complete", "M21 · Return the Fallen Stars",
+          "The sky is full again. Firefly Lantern yours.", "+30 gems 💎 · Firefly Lantern 🏮"), 700);
+        markDirty(); refreshHud(); saveNow();
+        startDialogue([
+          { who: "The Moon Lady", text: "Five. All five, warm from your hands. Up you go, little ones — home. …There. The sky remembers its pattern, and so do I. Thank you, mystic." },
+          { who: "Wicka “Wick”", text: "THE STARS ARE BACK. Look at the moon — bright as a harbour light. Firefly Lantern, mystic. Light that follows kindness. That's you all over." },
+        ], new THREE.Vector3(288, terrainHeightAt(288, 56) + 5.4, 56));
+        return;
+      }
+      if (S.act3.m14 >= 2) {
+        if (S.act4.m21 === 0) { S.act4.m21 = 1; markDirty(); refreshHud();
+          setTimeout(() => questToast("new", "M21 · Return the Fallen Stars",
+            "Find 5 star-shards on the shore, bring them to the Moon Lady."), 650); }
+        startDialogue([
+          { who: "The Moon Lady", text: `Mystic. I keep the twilight here, so the fallen stars have company. Five shards lie glowing in the sand, ${name()} — ${S.act4.shards.length} gathered, ${5 - S.act4.shards.length} still homesick. Return what fell, gently.` },
+        ], new THREE.Vector3(288, terrainHeightAt(288, 56) + 5.4, 56));
+        return;
+      }
+      startDialogue([{ who: "The Moon Lady", text: `Small reader. Twilight keeps here, and fallen stars wait in the sand. This heart wakes later in your story, ${name()}. Walk the shore, listen to the shells.` }],
+        new THREE.Vector3(288, terrainHeightAt(288, 56) + 5.4, 56));
+    } },
   { id: "glowcaps", label: () => "💬 Talk to the Glowcap Children",
     pos: () => new THREE.Vector3(157, terrainHeightAt(157, -71) + 1, -71), r: 3.6,
     act: () => startDialogue([
@@ -6923,6 +7125,7 @@ const ITEM_INFO = {
   compass: { icon: "🧭", name: "Compass of Wonder", desc: "Points to the nearest undiscovered wonder. Never to chores. Elder Marigold's gift.", usable: true },
   seedling: { icon: "🌱", name: "Seedling (spell)", desc: "Mother Sunflower's creating spell. Use to plant a named flower where you stand. Visit it sometimes!", usable: true },
   wateringCan: { icon: "🪣", name: "Bottomless Watering Can", desc: "Never empties, like visiting. For flowers you plant and friends you water.", usable: true },
+  fireflyLantern: { icon: "🏮", name: "Firefly Lantern", desc: "The Moon Lady's gift. Light that follows kindness. Use for a swirl of fireflies.", usable: true },
   sunbeam: { icon: "☀️", name: "Sunbeam (spell)", desc: "Gardener Frost's gentle sun. Melts what hurry would crack. Use anywhere for warmth.", usable: true },
   kindling: { icon: "🌱", name: "Kindling (spell)", desc: "Make something small and alive, and name it kindly. Use to kindle a tiny sprout friend.", usable: true },
   untangle: { icon: "🪢", name: "Untangle (spell)", desc: "The Oldest Oak's spell. Knots are just roots that forgot the way. Use anywhere for sparkles.", usable: true },
@@ -6941,6 +7144,11 @@ $("panelClose").onclick = closePanel;
 $("panel").addEventListener("click", e => { if (e.target === $("panel")) closePanel(); });
 function useItem(key) {
   if (key === "seedling") { plantSeedling(); showBag(); return; }
+  if (key === "fireflyLantern") {
+    sparkleBurst(player.position.x, 2.6, player.position.z, 0xcdd8ff, 100, 2.4);
+    AudioMagic.sparkle(); toast("🏮 Firefly Lantern! Fireflies swirl up and light the way, following kindness.");
+    return;
+  }
   if (key === "sunbeam") {
     sparkleBurst(player.position.x, 3, player.position.z, 0xffd98a, 90, 2.2);
     AudioMagic.sparkle(); toast("☀️ Sunbeam! Gentle sun pools around you. Somewhere, something frozen sighs and softens.");
@@ -7003,7 +7211,7 @@ function useItem(key) {
 }
 function showBag() {
   const items = Object.entries(ITEM_INFO).filter(([k]) =>
-    k === "seedling" ? S.act4.seedling : k === "dewdropSpell" ? S.act4.dewdropSpell : k === "untangle" ? S.act4.untangle : k === "sunbeam" ? S.act4.sunbeam : k === "kindling" ? S.act4.kindling : S.inventory[k] > 0);
+    k === "seedling" ? S.act4.seedling : k === "dewdropSpell" ? S.act4.dewdropSpell : k === "untangle" ? S.act4.untangle : k === "sunbeam" ? S.act4.sunbeam : k === "kindling" ? S.act4.kindling : k === "fireflyLantern" ? S.act4.fireflyLantern : S.inventory[k] > 0);
   openPanel("🎒 " + name() + "'s Bag",
     items.length ? `<div class="bag-grid">${items.map(([k, info]) => `
       <div class="bag-item"><div class="ic">${info.icon}</div><div class="nm">${info.name}</div>
@@ -8599,6 +8807,16 @@ function animate() {
               }
               northRefs.frozenGarden.sunLight.intensity = 30 + Math.sin(t * 1.1) * 5;
             }
+            if (northRefs.starlitShore) {
+              for (const sm of northRefs.starlitShore.shardMeshes) {
+                if (!sm.shard.visible) continue;
+                sm.shard.rotation.y = t * 1.6 + sm.i;
+                sm.shard.position.y = 0.85 + Math.sin(t * 2 + sm.i * 1.3) * 0.16;
+                sm.halo.position.y = sm.shard.position.y;
+              }
+              northRefs.starlitShore.starM.opacity =
+                (S.act4.starsReturned ? 0.9 : 0.5) + Math.sin(t * 2.3) * 0.1;
+            }
             if (northRefs.forestLantern && S.mended.includes("lantern"))
               northRefs.forestLantern.halo.material.opacity = 0.28 + Math.sin(t * 2.2) * 0.07;
           }
@@ -8736,7 +8954,8 @@ function objectiveTextMain() {
       if (S.act4.m18 < 2) return "🌳 M18: Mend the Oldest Oak's roots in the Hidden Forest.";
       if (S.act4.m19 < 2) return "🐉 M19: Crystal Cave far west — tell Ember a story, Mend the heart-crystal.";
       if (S.act4.m20 < 2) return "❄️ M20: Frozen Garden far northwest — Gardener Frost, then Mend the sundial.";
-      return "💛 Act IV: Sunflower, hearth, waterfall, Oldest Oak, Ember and the Frozen Garden all awake. Shore and canopy still sleep.";
+      if (S.act4.m21 < 2) return `⭐ M21: Starlit Shore southeast — star-shards ${S.act4.shards.length}/5 for the Moon Lady.`;
+      return "💛 Act IV: Sunflower, hearth, waterfall, Oak, Ember, garden and stars all awake. The canopy still sleeps.";
     }
   }
 }
@@ -8775,9 +8994,9 @@ function showJournal() {
   const heartMax = act4 ? 10 : 7;
   const heart = Math.min(heartMax, heartBase + (act4
     ? (S.act3.m13 >= 2 ? 1 : 0) + 1 + (S.act3.m15 >= 2 ? 1 : 0)
-      + (S.act4.m16 >= 2 ? 1 : 0) + (S.act4.m17 >= 2 ? 1 : 0) + (S.act4.m18 >= 2 ? 1 : 0) + (S.act4.m19 >= 2 ? 1 : 0) + (S.act4.m20 >= 2 ? 1 : 0) : 0));
+      + (S.act4.m16 >= 2 ? 1 : 0) + (S.act4.m17 >= 2 ? 1 : 0) + (S.act4.m18 >= 2 ? 1 : 0) + (S.act4.m19 >= 2 ? 1 : 0) + (S.act4.m20 >= 2 ? 1 : 0) + (S.act4.m21 >= 2 ? 1 : 0) : 0));
   const heartNote = act4
-    ? `Act IV — heart-places in any order. Aurelia 💛 · First Mends 💛 · Mother Sunflower ${S.act3.m15 >= 2 ? "💛" : "🤍"} · Hollow Hearth ${S.act4.m16 >= 2 ? "💛" : "🤍"} · Waterfall ${S.act4.m17 >= 2 ? "💛" : "🤍"} · Oldest Oak ${S.act4.m18 >= 2 ? "💛" : "🤍"} · Ember ${S.act4.m19 >= 2 ? "💛" : "🤍"} · Frozen Garden ${S.act4.m20 >= 2 ? "💛" : "🤍"} · more regions still sleep.`
+    ? `Act IV — heart-places in any order. Aurelia 💛 · First Mends 💛 · Mother Sunflower ${S.act3.m15 >= 2 ? "💛" : "🤍"} · Hollow Hearth ${S.act4.m16 >= 2 ? "💛" : "🤍"} · Waterfall ${S.act4.m17 >= 2 ? "💛" : "🤍"} · Oldest Oak ${S.act4.m18 >= 2 ? "💛" : "🤍"} · Ember ${S.act4.m19 >= 2 ? "💛" : "🤍"} · Frozen Garden ${S.act4.m20 >= 2 ? "💛" : "🤍"} · Stars ${S.act4.m21 >= 2 ? "💛" : "🤍"} · the canopy still sleeps.`
     : "the near kingdom is waking. Far regions still sleep.";
   openPanel("📖 " + name() + "'s Journal",
     `<h3>Quests</h3>${quests.join("")}<h3>Story Pages</h3>${pages}
@@ -8895,5 +9114,5 @@ window.__lastBell = {
   nextDialogue: () => $("bubbleNext").click(),
   choose: i => document.querySelectorAll("#bubbleChoices button")[i]?.click(),
   dialogueText: () => dialogue ? $("bubbleName").textContent + ": " + $("bubbleText").textContent : null,
-  saveNow, wick, wickAnchor, wickFollowStep, resolveCameraBoom, interiorPadAt, promptLabel, isTouchDevice, placeWickAtShoulder, northRefs, act3Stage, m8SuppliesReady, version: "lb00036", chests: CHEST_DEFS, openChest, creatures: CREATURE_TALK, signs: SIGNS, waterAt, get water() { return window.__water; }, aurelia, groveGroup, refreshGroveGate, applyMendVisuals, plantSeedling, wakeMotherSunflower, motherSunflowerDialogue, groveUnlocked, inGrove, wickWaitsAtGap, GROVE, mendTargets, mendPlace, grantBracelet, objectiveText, terrainHeightAt, slopeSpeedFactor, softBound, whisperCount, canRevealName, hiddenCreatures, toggleGlasses, interactables, get openingPhase() { return openingPhase; }, tapBook: tapGlowingBook, enterWorld, showNameBox, openingWatchdogAction, uiOpen, dialogueKeyAction, get namePromptCount() { return namePromptCount; }, get enteringWorld() { return enteringWorld; },
+  saveNow, wick, wickAnchor, wickFollowStep, resolveCameraBoom, interiorPadAt, promptLabel, isTouchDevice, placeWickAtShoulder, northRefs, act3Stage, m8SuppliesReady, version: "lb00037", chests: CHEST_DEFS, openChest, creatures: CREATURE_TALK, signs: SIGNS, waterAt, get water() { return window.__water; }, aurelia, groveGroup, refreshGroveGate, applyMendVisuals, plantSeedling, wakeMotherSunflower, motherSunflowerDialogue, groveUnlocked, inGrove, wickWaitsAtGap, GROVE, mendTargets, mendPlace, grantBracelet, objectiveText, terrainHeightAt, slopeSpeedFactor, softBound, whisperCount, canRevealName, hiddenCreatures, toggleGlasses, interactables, get openingPhase() { return openingPhase; }, tapBook: tapGlowingBook, enterWorld, showNameBox, openingWatchdogAction, uiOpen, dialogueKeyAction, get namePromptCount() { return namePromptCount; }, get enteringWorld() { return enteringWorld; },
 };

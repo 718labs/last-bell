@@ -1,0 +1,20 @@
+// lb00037 harness: M21 Starlit Shore.
+import { readFileSync } from "node:fs";
+const main = readFileSync(new URL("../src/main.js", import.meta.url), "utf8");
+let pass = 0, fail = 0;
+const ck = (n, c) => { if (c) pass++; else { fail++; console.log("FAIL", n); } };
+ck("version", main.includes('version: "lb00037"'));
+ck("always twilight, no day/night", main.includes("Always-twilight shore"));
+ck("map region", main.includes('"Starlit Shore"'));
+ck("state", main.includes("m21: 0, shards: [], starsReturned: false, fireflyLantern: false"));
+ck("houses 20", main.includes("length >= 20"));
+ck("shell cottages", main.includes("shellCottage(266, 28") && main.includes("shellCottage(322, 28"));
+ck("enterable marina coral", main.includes('owner: "Marina"') && main.includes('owner: "Coral"'));
+ck("moon lady return", main.includes("Return What Fell") && main.includes("S.act4.fireflyLantern = true"));
+ck("5 shards", main.includes("star-shard-") && main.includes("shards.length >= 5"));
+ck("signs", main.includes("shell-path") && main.includes("starlit-shore"));
+ck("lantern usable", main.includes('key === "fireflyLantern"'));
+ck("restore", main.includes("applyAct4Visuals4();"));
+ck("objective", main.includes("M21: Starlit Shore southeast"));
+console.log(`lb00037-harness: ${pass}/${pass + fail} passed`);
+process.exit(fail ? 1 : 0);
