@@ -1,4 +1,4 @@
-// The Last Bell of the Listening Kingdom — the long way to Aurelia (lb00009).
+// The Last Bell of the Listening Kingdom — the long way to Aurelia (lb00010).
 // Terra Engine: vendored Three.js + dual-slot SaveSystem (@terra/engine-state).
 // Clean game code; plain materials only (Desktop Safari lesson from Hell Creek).
 import * as THREE from "three";
@@ -49,12 +49,10 @@ function resolveMoveHeading(ix, iz, camYaw, latch) {
    flat (built pieces), beyond them rolling hills, a stream cut, a lake
    bowl, the Hollow dip and a rise. Dependency-free for the harness. */
 const WORLD_BOUNDS = { minX: -175, maxX: 245, minZ: -212, maxZ: 68 };
-// lb00009 boundary audit: the old forest gate was an invisible line at
-// z=-94, 39 units before the forest floor even starts — Akito hit a wall in
-// open clearing. Now the forest floor is walkable; the only story gate is
-// the visible bramble ring around Aurelia's grove (earned later), and the
-// far bounds sit at the true edge of the land with Wick turning her back.
-const GROVE_GATE = { x: -6, z: -180, r: 17 };
+// lb00010 ruling (Akito): NO restricted areas — walk wherever. No quest or
+// region gates, no invisible bounds. Only solid-object collision and the
+// true edge of the land. Aurelia's grove is hidden by distance, forest and
+// clues, never by a wall; her encounter stays unbuilt (not-yet dialogue).
 const VIEW = { fogNear: 95, fogFar: 430, cameraFar: 1400, terrainSize: 980 };
 const LAKE = { x: 192, z: -128, rx: 42, rz: 26, surfaceY: -0.55 };
 const HOLLOW = { x: 158, z: -72 };
@@ -112,13 +110,6 @@ function softBound(x, z) {
   if (x > WORLD_BOUNDS.maxX) { x = WORLD_BOUNDS.maxX; hit = "edge"; }
   if (z > WORLD_BOUNDS.maxZ) { z = WORLD_BOUNDS.maxZ; hit = "edge"; }
   if (z < WORLD_BOUNDS.minZ) { z = WORLD_BOUNDS.minZ; hit = "edge"; }
-  const gd = Math.hypot(x - GROVE_GATE.x, z - GROVE_GATE.z);
-  if (gd < GROVE_GATE.r) {
-    const a = gd > 0.001 ? Math.atan2(z - GROVE_GATE.z, x - GROVE_GATE.x) : Math.PI / 2;
-    x = GROVE_GATE.x + Math.cos(a) * GROVE_GATE.r;
-    z = GROVE_GATE.z + Math.sin(a) * GROVE_GATE.r;
-    hit = "forest";
-  }
   return { x, z, hit };
 }
 const WHISPER_KEYS = ["oak", "biscuit", "morel", "daisies", "heron"];
@@ -243,6 +234,29 @@ function cameraGroundStep(current, targetGround, dt) {
   return current + d;
 }
 const cameraLookY = smoothedGround => smoothedGround + 2.1; // never her bob
+// Collision: radial push-out = slide-around, never stick, never fling.
+// Correction is capped per frame so even deep overlap resolves continuously.
+function resolveColliders(x, z, colliders, playerR = 0.42, maxCorrection = 0.14) {
+  for (let pass = 0; pass < 2; pass++)
+    for (const c of colliders) {
+      const dx = x - c.x, dz = z - c.z, min = c.r + playerR;
+      const d2 = dx * dx + dz * dz;
+      if (d2 >= min * min) continue;
+      const d = Math.sqrt(d2);
+      const push = Math.min(min - d, maxCorrection);
+      if (d > 0.001) { x += dx / d * push; z += dz / d * push; }
+      else x += push; // dead centre: nudge out, still continuous
+    }
+  return { x, z };
+}
+// Wick anchor: beside-and-ahead of her shoulder, always in frame.
+function wickAnchor(px, pz, facing) {
+  return {
+    x: px + Math.sin(facing) * 0.9 + Math.cos(facing) * 1.55,
+    z: pz + Math.cos(facing) * 0.9 - Math.sin(facing) * 1.55,
+  };
+}
+/* ---- end lb00010 pure logic ---- */
 /* ---- end lb00009 pure logic ---- */
 /* ---- end lb00006 pure logic ---- */
 /* lb00007: opening watchdog — wall-clock, independent of rAF/audio/events.
@@ -313,8 +327,7 @@ if (S.fountainRepaired && !S.aureliaStep) S.aureliaStep = 1; // lb00003 save mig
     S.journey.questKnown = true;
     Object.keys(S.journey.heard).forEach(k => S.journey.heard[k] = true);
   }
-  if (Array.isArray(S.pos) && (Math.hypot(S.pos[0] - GROVE_GATE.x, S.pos[1] - GROVE_GATE.z) < GROVE_GATE.r
-      || S.pos[0] < WORLD_BOUNDS.minX || S.pos[0] > WORLD_BOUNDS.maxX
+  if (Array.isArray(S.pos) && (S.pos[0] < WORLD_BOUNDS.minX || S.pos[0] > WORLD_BOUNDS.maxX
       || S.pos[1] < WORLD_BOUNDS.minZ || S.pos[1] > WORLD_BOUNDS.maxZ)) {
     S.pos = [0, 14]; S.journey.migratedNote = true;
   }
@@ -332,7 +345,13 @@ if (S.journey.questKnown && S.act2.m7 < 2) { // already heard the name: never re
 if (!Array.isArray(S.act2.houses)) S.act2.houses = [];
 if (S.fountainRepaired) S.act2.wickJoined = true; // Wick retro-fit (bible 12.7)
 let saveTimer = 0;
-function saveNow() { S.pos = [player.position.x, player.position.z]; S.facing = player.rotation.y; S.camYaw = camYaw; saveSystem.save(S); }
+function saveNow() {
+  const inInt = Math.hypot(player.position.x - INT.x, player.position.z - INT.z) < 12;
+  S.pos = inInt ? [-8.6, 10.6] // reload at Elder Marigold's door, never in the void
+    : [clamp(player.position.x, WORLD_BOUNDS.minX, WORLD_BOUNDS.maxX),
+       clamp(player.position.z, WORLD_BOUNDS.minZ, WORLD_BOUNDS.maxZ)];
+  S.facing = player.rotation.y; S.camYaw = camYaw; saveSystem.save(S);
+}
 function markDirty() { saveTimer = Math.min(saveTimer || 1.2, 1.2); }
 
 /* ---------------- Audio (procedural Web Audio) ---------------- */
@@ -447,7 +466,7 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9fd9f2);
 scene.fog = new THREE.Fog(0xbfe6f5, VIEW.fogNear, VIEW.fogFar);
-const camera = new THREE.PerspectiveCamera(55, 1, 0.1, VIEW.cameraFar);
+const camera = new THREE.PerspectiveCamera(55, 1, 0.5, VIEW.cameraFar); // lb00010 depth precision (no mountain flicker)
 
 const hemi = new THREE.HemisphereLight(0xcfefff, 0x8fbf7a, 0.95); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff2cf, 1.9);
@@ -614,8 +633,23 @@ function makeTree(x, z, scale = 1, hueShift = 0, big = false, simple = false, op
   scene.add(g); addCollider(x, z, 0.85 * scale);
   return g;
 }
+// lb00010 house rules: open land, door+windows+garden, solid walls,
+// entry only through the door mechanism. Registry audited in harness.
+const HOUSE_DEFS = [];
+function houseGarden(g, radius) {
+  for (let i = 0; i < 14; i++) {
+    const a = (i / 14) * Math.PI * 2 + rand(-0.12, 0.12);
+    if (Math.abs(Math.sin(a)) < 0.34 && Math.cos(a) > 0) continue; // keep door path clear
+    const fx = Math.sin(a) * radius, fz = Math.cos(a) * radius;
+    g.add(mesh(new THREE.CylinderGeometry(0.03, 0.04, 0.5, 6), mat(0x4d9c58), fx, 0.25, fz, false));
+    const head = mesh(new THREE.SphereGeometry(0.17, 10, 8),
+      mat([0xff8fa3, 0xffd166, 0xc77dff, 0xffffff, 0xffa26b][i % 5]), fx, 0.58, fz, false);
+    head.scale.y = 0.6; g.add(head);
+  }
+}
 // Fairy houses: lathe walls, curved roof, round door + glowing windows
 function makeHouse(x, z, rotY, wallColor, roofColor) {
+  HOUSE_DEFS.push({ kind: "fairy", x, z, rotY, r: 2.15, doorX: x + Math.sin(rotY) * 2.7, doorZ: z + Math.cos(rotY) * 2.7 });
   const g = new THREE.Group(); g.position.set(x, terrainHeightAt(x, z), z); g.rotation.y = rotY;
   const wallPts = [];
   for (let i = 0; i <= 8; i++) { const t = i / 8; wallPts.push(new THREE.Vector2(1.85 - Math.sin(t * Math.PI) * 0.18 - t * 0.25, t * 2.5)); }
@@ -647,6 +681,7 @@ function makeHouse(x, z, rotY, wallColor, roofColor) {
     const st = mesh(new THREE.CylinderGeometry(0.42, 0.48, 0.09, 12), mat(0xd8cfc0), rand(-0.15, 0.15), 0.045, 2.3 + i * 0.75, false, true);
     g.add(st);
   }
+  houseGarden(g, 2.35);
   scene.add(g); addCollider(x, z, 2.15);
   return g;
 }
@@ -1574,8 +1609,8 @@ const mabel = makeFairy();
 }
 
 /* ---- Fairy-house interior: Granny Wren's cozy room (enter via the door) ---- */
-const INT = { x: 90, z: 20 };
-let interiorRoom = null; // hidden from the expanse; shown only inside (lb00008)
+const INT = { x: 340, z: -340 }; // lb00010: interior pad far outside the world (was in the stream at 90,20 — popped in, contents visible, walls walk-through)
+let interiorRoom = null; // always rendered at its far pad; fog + distance occlude it, contents never visible before walls
 const granny = makeFairy();
 {
   const room = new THREE.Group(); room.position.set(INT.x, 0, INT.z); scene.add(room); interiorRoom = room;
@@ -1673,6 +1708,10 @@ const granny = makeFairy();
   const tail = mesh(new THREE.TorusGeometry(0.42, 0.09, 8, 18, Math.PI * 1.2), mat(0xe08a4a), -0.35, 0.22, -0.2, false);
   tail.rotation.x = Math.PI / 2; cat.add(tail);
   room.userData.catBody = catBody;
+  // lb00010: every interior wall solid (entry/exit only via the door prompt)
+  for (let wx = -7; wx <= 7; wx += 1.4) { addCollider(INT.x + wx, INT.z - 5.9, 0.78); addCollider(INT.x + wx, INT.z + 6.2, 0.78); }
+  for (let wz = -5.6; wz <= 5.6; wz += 1.4) { addCollider(INT.x - 7.5, INT.z + wz, 0.78); addCollider(INT.x + 7.5, INT.z + wz, 0.78); }
+  addCollider(INT.x + 4.6, INT.z - 5.2, 1.5); // fireplace
   granny.g.position.set(INT.x - 2.6, 1.9, INT.z - 2.2); granny.g.rotation.y = 0.8; scene.add(granny.g);
   makeTreasureChest(INT.x + 5.9, INT.z + 4.3, -2.2, "grannyRoom");
 }
@@ -2131,28 +2170,11 @@ const mendTargets = [];
 function applyMendVisuals() { mendTargets.forEach(t => t.apply(S.mended.includes(t.id))); }
 applyMendVisuals();
 buildOffset = null; // everything after this is built in world coordinates
-/* lb00009: visible bramble gate around Aurelia's grove — the story gate is
-   something she can SEE (thorny thicket + sign), never an invisible wall.
-   The forest floor, clearing and paths south of the meadows are walkable. */
+/* lb00010: no bramble gate — the far forest is walkable. A plain sign only. */
 {
-  const brambleM = mat(0x2f5d3a), thornM = mat(0x6a4a3a);
-  for (let i = 0; i < 46; i++) {
-    const a = (i / 46) * Math.PI * 2;
-    const bx = GROVE_GATE.x + Math.cos(a) * (GROVE_GATE.r + 0.4);
-    const bz = GROVE_GATE.z + Math.sin(a) * (GROVE_GATE.r + 0.4);
-    for (let k = 0; k < 3; k++) {
-      const blob = mesh(new THREE.SphereGeometry(0.85 + (k % 2) * 0.35, 10, 8), brambleM,
-        bx + Math.cos(a + k) * 0.5, 0.55 + k * 0.62, bz + Math.sin(a + k) * 0.5);
-      blob.scale.y = 0.78; scene.add(blob);
-    }
-    const thorn = mesh(new THREE.ConeGeometry(0.09, 0.85, 6), thornM,
-      bx + Math.cos(a) * 0.7, 1.15, bz + Math.sin(a) * 0.7, false);
-    thorn.rotation.z = Math.cos(a) * 0.9; thorn.rotation.x = -Math.sin(a) * 0.9;
-    scene.add(thorn);
-  }
   const sign = new THREE.Group(); sign.position.set(-9.5, 0, -160.5); sign.rotation.y = 0.35; scene.add(sign);
   sign.add(mesh(new THREE.CylinderGeometry(0.09, 0.13, 2.6, 9), mat(0x6b4a36), 0, 1.3, 0));
-  const board = makeSignBoard("grove-brambles", "🌲 The far forest — brambles, not yet", { boardH: 0.85, maxBoardW: 4.6 });
+  const board = makeSignBoard("far-forest", "🌲 The far forest", { boardH: 0.85, maxBoardW: 4.6 });
   board.position.set(0.35, 2.3, 0); sign.add(board);
   addCollider(-9.5, -160.5, 0.4);
 }
@@ -2179,7 +2201,7 @@ const ROUTE = [[26, -62], [48, -58], [70, -62], [streamCenterX(-64), -64],
   const nearRoute = (x, z, d) => ROUTE.some(([rx, rz]) => Math.hypot(x - rx, z - rz) < d)
     || Math.hypot(x - 165, z + 88) < d; // lake spur
   const inCore = (x, z) => (Math.hypot(x, z) < 52) || (Math.abs(x) < 40 && z < -28 && z > -98)
-    || (Math.abs(x + 8) < 42 && z <= -98) || Math.hypot(x - 90, z - 20) < 18 || z > 84;
+    || (Math.abs(x + 8) < 42 && z <= -98) || z > 84;
   const inWater = (x, z) => Math.hypot((x - LAKE.x) / LAKE.rx, (z - LAKE.z) / LAKE.rz) < 1.12
     || (z > -142 && z < 28 && Math.abs(x - streamCenterX(z)) < 7.5);
 
@@ -2218,13 +2240,21 @@ const ROUTE = [[26, -62], [48, -58], [70, -62], [streamCenterX(-64), -64],
     const a = (i / 30) * Math.PI * 2 + srand(-0.06, 0.06);
     const r = srand(330, 500), x = 35 + Math.cos(a) * r, z = -55 + Math.sin(a) * r;
     const hgt = srand(52, 112), rad = srand(58, 105);
-    const m = mesh(new THREE.ConeGeometry(rad, hgt, 7),
-      mat([0x6f9a8c, 0x7fa8a0, 0x5f8f7d, 0x86a8b8][i % 4], { roughness: 1, flatShading: true }),
+    // lb00010: ONE mesh per mountain, snow as vertex color — no overlapping
+    // cap cone, so no z-fighting flicker at rest or moving.
+    const geo = new THREE.ConeGeometry(rad, hgt, 7, 6);
+    const posA = geo.attributes.position, cols = [];
+    const rockC = new THREE.Color([0x6f9a8c, 0x7fa8a0, 0x5f8f7d, 0x86a8b8][i % 4]);
+    const snowC = new THREE.Color(0xf4fbff), tmpC = new THREE.Color();
+    for (let v = 0; v < posA.count; v++) {
+      const t = (posA.getY(v) + hgt / 2) / hgt; // 0 base .. 1 peak
+      tmpC.copy(rockC).lerp(snowC, Math.max(0, Math.min(1, (t - 0.66) / 0.1)));
+      cols.push(tmpC.r, tmpC.g, tmpC.b);
+    }
+    geo.setAttribute("color", new THREE.Float32BufferAttribute(cols, 3));
+    const m = mesh(geo, mat(0xffffff, { roughness: 1, flatShading: true, vertexColors: true }),
       x, hgt / 2 - 6, z, false);
     m.rotation.y = srand(0, 3); scene.add(m);
-    const cap = mesh(new THREE.ConeGeometry(rad * 0.34, hgt * 0.34, 7),
-      mat(0xf4fbff, { roughness: 0.9, flatShading: true }), x, hgt - 6 - hgt * 0.17, z, false);
-    cap.rotation.y = m.rotation.y; scene.add(cap);
   }
 
   /* --- forest belts + scattered trees (instanced; clearly forest, not folk) --- */
@@ -2250,6 +2280,7 @@ const ROUTE = [[26, -62], [48, -58], [70, -62], [streamCenterX(-64), -64],
     const can2 = new THREE.InstancedMesh(new THREE.SphereGeometry(1.35, 12, 9), mat(0xffffff), spots.length);
     const greens = [0x3f9c57, 0x57b86b, 0x2f7d4f, 0x6db36e, 0x478f5e];
     spots.forEach(([x, z, s], i) => {
+      addCollider(x, z, 0.55 * s); // lb00010: every tree solid, slide-around
       const y = terrainHeightAt(x, z);
       dummy.rotation.set(0, srand(0, 3), 0); dummy.scale.setScalar(s);
       dummy.position.set(x, y + 1.7 * s, z); dummy.updateMatrix(); trunks.setMatrixAt(i, dummy.matrix);
@@ -2279,6 +2310,7 @@ const ROUTE = [[26, -62], [48, -58], [70, -62], [streamCenterX(-64), -64],
       dummy.scale.set(s, s * srand(0.55, 0.9), s); dummy.updateMatrix();
       rocks.setMatrixAt(ri, dummy.matrix);
       rocks.setColorAt(ri, col.setHex([0xa8a29a, 0x98928a, 0xb8b2a6, 0x8f9a94][ri % 4]));
+      if (s > 0.55) addCollider(x, z, s * 0.8); // lb00010: rocks solid too
       ri++;
     }
     rocks.castShadow = true; scene.add(rocks);
@@ -2430,6 +2462,7 @@ const ROUTE = [[26, -62], [48, -58], [70, -62], [streamCenterX(-64), -64],
 
   /* --- Mushroom Hollow: cap houses, bakery, glowcaps, path lanterns --- */
   const mushroomHouse = (x, z, s, capColor, rotY) => {
+    HOUSE_DEFS.push({ kind: "mushroom", x, z, rotY, r: 2.0 * s, doorX: x + Math.sin(rotY) * 2.6 * s, doorZ: z + Math.cos(rotY) * 2.6 * s });
     const g = new THREE.Group(); g.position.set(x, terrainHeightAt(x, z), z);
     g.rotation.y = rotY; g.scale.setScalar(s); scene.add(g);
     const stemPts = [];
@@ -2453,6 +2486,7 @@ const ROUTE = [[26, -62], [48, -58], [70, -62], [streamCenterX(-64), -64],
       win.add(mesh(new THREE.CircleGeometry(0.38, 20),
         mat(0xffdf8e, { emissive: 0xffb84d, emissiveIntensity: 0.8 }), 0, 0, 0.01, false));
     });
+    houseGarden(g, 2.1);
     addCollider(x, z, 2.0 * s);
     return g;
   };
@@ -2467,7 +2501,7 @@ const ROUTE = [[26, -62], [48, -58], [70, -62], [streamCenterX(-64), -64],
     chim.rotation.z = -0.14; scene.add(chim); addCollider(bx + 1.7, bz - 0.6, 0.5);
     [[-2.6, 1.8], [-3.3, 0.9]].forEach(([dx, dz]) => {
       const sack = mesh(new THREE.SphereGeometry(0.62, 14, 10), mat(0xf3ead9), bx + dx, terrainHeightAt(bx + dx, bz + dz) + 0.45, bz + dz);
-      sack.scale.set(1, 0.85, 1); scene.add(sack);
+      sack.scale.set(1, 0.85, 1); scene.add(sack); addCollider(bx + dx, bz + dz, 0.6);
     });
   }
   // glowcap ring: small glowing mushrooms the Hollow children tend
@@ -2479,6 +2513,7 @@ const ROUTE = [[26, -62], [48, -58], [70, -62], [streamCenterX(-64), -64],
     const cap = mesh(new THREE.SphereGeometry(0.46, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2),
       mat(0x9be7ff, { emissive: 0x4ab8e8, emissiveIntensity: 0.95 }), 0, 0.48, 0, false);
     cap.scale.y = 0.75; g.add(cap);
+    addCollider(x, z, 0.42 * s);
   }
   makeLantern(152, -68, true); makeLantern(164, -74, true);
   makeLantern(174, -58, false); makeLantern(182, -54, false); // rise path, Pella's unlit ones
@@ -3155,16 +3190,8 @@ function endDialogue() {
   const cb = dialogue?.onEnd; dialogue = null; $("bubble").hidden = true; $("bubbleChoices").innerHTML = "";
   refreshHud(); markDirty(); cb && cb();
 }
-const _v = new THREE.Vector3();
-function positionBubble() {
-  if (!dialogue) return;
-  _v.copy(dialogue.anchor).project(camera);
-  const el = $("bubble");
-  const hw = Math.min(el.offsetWidth / 2 + 12, innerWidth / 2);
-  const x = clamp((_v.x * 0.5 + 0.5) * innerWidth, hw, innerWidth - hw);
-  const y = clamp((-_v.y * 0.5 + 0.5) * innerHeight - 18, el.offsetHeight + 16, innerHeight - 24);
-  el.style.left = x + "px"; el.style.top = y + "px";
-}
+// lb00010: talk bubble is screen-fixed (CSS bottom-centre), pixel-stable.
+// World-anchor projection made it wavy with speaker/camera bob — removed.
 
 /* ---- lb00006: every visible creature talkable, every chest openable ----
    Audit (Akito playtest): Bramble/Pip/Hoot had no dialogue, 3 of 4 chests
@@ -3423,7 +3450,14 @@ const SIGN_READS = [
 ];
 
 /* ---------------- Interactables ---------------- */
-const interactables = [
+const knockFor = (h, i) => ({
+  id: "house-knock-" + i, label: () => "🚪 Knock on the door",
+  pos: () => new THREE.Vector3(h.doorX, terrainHeightAt(h.x, h.z) + 1.2, h.doorZ), r: 3.0,
+  act: () => toast(h.kind === "mushroom"
+    ? "🍄 A warm voice inside: “Come in when the visiting starts again, friend. Bram's bakery is just there.”"
+    : "🌸 A small voice inside: “Not today, dear. But thank you for knocking — nobody knocks anymore.”", 4600),
+});
+const interactables = [...HOUSE_DEFS.map(knockFor),
   { id: "fairy", label: () => "💬 Talk to Luma the Fairy", pos: () => fairy.g.position, r: 3.4,
     act: () => { const first = !S.talked.fairy; S.talked.fairy = true;
       startDialogue(fairyDialogue(), fairy.g.position.clone().add(new THREE.Vector3(0, 1.1, 0))); } },
@@ -3502,10 +3536,33 @@ const interactables = [
 /* ---- Act II (lb00005, bible M3/M4 + Wick 12.7) ---- */
 const marigold = makeFairy(); marigold.g.position.set(-3.2, 2.0, 14.5); marigold.g.scale.setScalar(1.3); scene.add(marigold.g);
 const tobin = mabel; // partial-build stall fairy is Tobin the market fairy (bible 4.1)
-const wick = makeFairy(); wick.g.scale.setScalar(0.82); wick.g.position.set(2, 2.6, 12); scene.add(wick.g);
+const wick = makeFairy(); wick.g.scale.setScalar(1.3); wick.g.position.set(2, 2.6, 12); scene.add(wick.g);
+{ // lb00010: Wick must be unmissable — lantern, halo, name label, light
+  const lamp = new THREE.Group(); lamp.position.set(0.55, -0.25, 0.25); wick.g.add(lamp);
+  lamp.add(mesh(new THREE.ConeGeometry(0.2, 0.18, 10), mat(0x4a7a8c), 0, 0.22, 0, false));
+  const bulb = mesh(new THREE.SphereGeometry(0.17, 14, 10),
+    mat(0xffe6a3, { emissive: 0xffc65c, emissiveIntensity: 2.4 }), 0, 0, 0, false);
+  bulb.scale.y = 1.25; lamp.add(bulb);
+  lamp.add(mesh(new THREE.CylinderGeometry(0.15, 0.11, 0.07, 10), mat(0x4a7a8c), 0, -0.2, 0, false));
+  const halo = mesh(new THREE.SphereGeometry(0.95, 18, 12),
+    new THREE.MeshBasicMaterial({ color: 0xffd98a, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false }),
+    0, 0.1, 0, false);
+  halo.renderOrder = 20; wick.g.add(halo);
+  const wickLight = new THREE.PointLight(0xffc98a, 9, 9, 1.7); wickLight.position.set(0, 0.3, 0); wick.g.add(wickLight);
+  const cv = document.createElement("canvas"); cv.width = 256; cv.height = 96;
+  const cx2 = cv.getContext("2d");
+  cx2.font = "bold 52px system-ui, sans-serif"; cx2.textAlign = "center";
+  cx2.lineWidth = 10; cx2.strokeStyle = "rgba(60,35,90,0.85)";
+  cx2.strokeText("Wick", 128, 62); cx2.fillStyle = "#fff3c9"; cx2.fillText("Wick", 128, 62);
+  const label = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: new THREE.CanvasTexture(cv), transparent: true, depthTest: false }));
+  label.scale.set(1.9, 0.71, 1); label.position.y = 1.25; label.renderOrder = 30;
+  wick.g.add(label);
+}
 const wren = makeFairy(); wren.g.scale.setScalar(0.68); wren.g.position.set(-16, 1.8, 12); scene.add(wren.g);
 const willa = makeFairy(); willa.g.scale.setScalar(0.68); willa.g.position.set(17, 1.8, -14); scene.add(willa.g);
 makeHouse(-19, 16, 1.9, 0xfff6e0, 0x7a6fc9); // fifth house for M3
+interactables.push(knockFor(HOUSE_DEFS[HOUSE_DEFS.length - 1], HOUSE_DEFS.length - 1));
 const houseLanterns = [...darkLanterns,
   ...[[-12.8, 10.5], [13.2, 11.5]].map(([x, z], i) => { const g = makeLantern(x, z, false); return { g, x, z, i: i + 3, glow: g.userData.glow }; })];
 const HOUSE_REASONS = [
@@ -4809,15 +4866,14 @@ function animate() {
       camYaw = easeYawBehind(camYaw, wx, wz, dt);
     markDirty();
   } else { moveBlend = Math.max(0, moveBlend - dt * 6); moveLatch.active = false; }
-  // collision: push out of circles, stay in world (not during the bookstore scene)
-  for (const c of openingActive ? [] : colliders) {
-    const dx = player.position.x - c.x, dz = player.position.z - c.z, d = Math.hypot(dx, dz), min = c.r + 0.42;
-    if (d > 0.001 && d < min) { player.position.x = c.x + dx / d * min; player.position.z = c.z + dz / d * min; }
+  // collision: slide-around push-out, correction capped (no fling/teleport)
+  if (!openingActive) {
+    const solved = resolveColliders(player.position.x, player.position.z, colliders);
+    player.position.x = solved.x; player.position.z = solved.z;
   }
   if (!openingActive && S.started) {
-    // lb00008 soft bounds: far, story-shaped, Wick turns her back gently.
-    // Interior/bookstore pads sit inside the bounds; the grove stays south
-    // of the forest gate, unreachable this slice.
+    // lb00010: true world edge only — continuous clamp, never a teleport.
+    // If she is somehow outside (old save), this gently returns her inside.
     const inInterior = Math.hypot(player.position.x - INT.x, player.position.z - INT.z) < 12;
     if (!inInterior) {
       const b = softBound(player.position.x, player.position.z);
@@ -4825,9 +4881,7 @@ function animate() {
         player.position.x = b.x; player.position.z = b.z;
         if (elapsed > boundToastAt) {
           boundToastAt = elapsed + 9;
-          toast(b.hit === "forest"
-            ? "🧚 Wick: “Brambles. The grove beyond doesn't know you yet — that road opens when every mile is earned, not today. The forest itself is yours to wander.”"
-            : "🧚 Wick: “That's the edge of the near kingdom, for now. The land keeps going in the story — we'll earn the rest together.”", 5200);
+          toast("🧚 Wick: “That's the edge of the land, for now. The kingdom keeps going in the story — we'll earn the rest together.”", 5200);
         }
       }
     }
@@ -5075,12 +5129,13 @@ function animate() {
   /* Wick: companion follow (joins end of M2), glow-pings talkable denizens */
   wick.g.visible = S.act2.wickJoined && !openingActive;
   if (wick.g.visible) {
-    const wx = player.position.x - Math.sin(player.rotation.y) * 1.6 + Math.cos(player.rotation.y) * 1.1;
-    const wz = player.position.z - Math.cos(player.rotation.y) * 1.6 - Math.sin(player.rotation.y) * 1.1;
-    const wk = 1 - Math.pow(0.01, dt);
-    wick.g.position.x += (wx - wick.g.position.x) * wk;
-    wick.g.position.z += (wz - wick.g.position.z) * wk;
-    wick.g.position.y = player.position.y + 2.5 + Math.sin(t * 2.4) * 0.16;
+    const anchor = wickAnchor(player.position.x, player.position.z, player.rotation.y);
+    const wk = 1 - Math.pow(0.002, dt);
+    wick.g.position.x += (anchor.x - wick.g.position.x) * wk;
+    wick.g.position.z += (anchor.z - wick.g.position.z) * wk;
+    wick.g.position.y = player.position.y + 2.15 + Math.sin(t * 2.4) * 0.14; // shoulder height
+    if (Math.random() < dt * 7) // light trail
+      sparkleBurst(wick.g.position.x, wick.g.position.y - 0.4, wick.g.position.z, 0xffd98a, 2, 0.22);
     wick.g.rotation.y = angleLerp(wick.g.rotation.y, player.rotation.y, wk);
     const wf = Math.sin(t * 30) * 0.8;
     wick.wings[0].rotation.y = wf; wick.wings[1].rotation.y = -wf;
@@ -5152,10 +5207,8 @@ function animate() {
       ], wick.g.position.clone().add(new THREE.Vector3(0, 1, 0)));
     }
   }
-  if (interiorRoom) interiorRoom.visible = Math.hypot(player.position.x - INT.x, player.position.z - INT.z) < 16;
   promptTimer -= dt;
   if (promptTimer <= 0) { promptTimer = 0.15; updatePrompt(); }
-  positionBubble();
   if (saveTimer > 0) { saveTimer -= dt; if (saveTimer <= 0 && S.started && !openingActive) saveNow(); }
   autosaveTimer += dt;
   if (autosaveTimer > 6) { autosaveTimer = 0; if (S.started && !openingActive) saveNow(); }
@@ -5234,6 +5287,7 @@ function showHelp() {
 }
 
 refreshHud(); refreshSoundBtn();
+scene.traverse(o => { if (o.isInstancedMesh) o.frustumCulled = false; }); // lb00010 no pop-in
 animate();
 boot("ready");
 // Verification / debug handle (headless checks, playtest)
@@ -5246,5 +5300,5 @@ window.__lastBell = {
   nextDialogue: () => $("bubbleNext").click(),
   choose: i => document.querySelectorAll("#bubbleChoices button")[i]?.click(),
   dialogueText: () => dialogue ? $("bubbleName").textContent + ": " + $("bubbleText").textContent : null,
-  saveNow, version: "lb00009", chests: CHEST_DEFS, openChest, creatures: CREATURE_TALK, signs: SIGNS, waterAt, get water() { return window.__water; }, aurelia, mendTargets, mendPlace, grantBracelet, objectiveText, terrainHeightAt, slopeSpeedFactor, softBound, whisperCount, canRevealName, hiddenCreatures, toggleGlasses, interactables, get openingPhase() { return openingPhase; }, tapBook: tapGlowingBook, enterWorld, showNameBox, openingWatchdogAction, uiOpen, dialogueKeyAction, get namePromptCount() { return namePromptCount; }, get enteringWorld() { return enteringWorld; },
+  saveNow, version: "lb00010", chests: CHEST_DEFS, openChest, creatures: CREATURE_TALK, signs: SIGNS, waterAt, get water() { return window.__water; }, aurelia, mendTargets, mendPlace, grantBracelet, objectiveText, terrainHeightAt, slopeSpeedFactor, softBound, whisperCount, canRevealName, hiddenCreatures, toggleGlasses, interactables, get openingPhase() { return openingPhase; }, tapBook: tapGlowingBook, enterWorld, showNameBox, openingWatchdogAction, uiOpen, dialogueKeyAction, get namePromptCount() { return namePromptCount; }, get enteringWorld() { return enteringWorld; },
 };

@@ -20,7 +20,7 @@ const ctx = {};
 vm.createContext(ctx);
 vm.runInContext(code + `;globalThis.__x={uiBlocksWorld,dialogueKeyAction,applyBuy,
   nextNamePromptCount,DISSOLVE,dissolveStage,cameraGroundStep,cameraLookY,
-  terrainHeightAt,openingWatchdogAction,softBound,GROVE_GATE,WORLD_BOUNDS};`, ctx);
+  terrainHeightAt,openingWatchdogAction,softBound,WORLD_BOUNDS};`, ctx);
 const X = ctx.__x;
 let n = 0;
 const ok = (cond, msg) => { n++; if (!cond) throw new Error("FAIL: " + msg); console.log("ok", n, "-", msg); };
@@ -158,18 +158,16 @@ function stats(a) {
   };
   walk([[0, 14], [0, -30], [0, -62]], "village -> meadows");
   walk([[0, -62], [26, -62], [70, -62], [97, -64], [134, -70], [158, -72]], "meadows -> stream -> Hollow");
-  walk([[0, -62], [-8, -85], [-11, -110], [-11, -140], [-11, -160]], "meadows -> clearing -> forest floor -> bramble sign");
+  walk([[0, -62], [-8, -85], [-11, -110], [-11, -140], [-11, -160]], "meadows -> clearing -> forest floor -> far forest");
   walk([[-60, 30], [-140, 42]], "village -> bell tower west");
   walk([[158, -72], [190, -52]], "Hollow -> Hollow Rise");
-  const gate = X.softBound(-6, -168);
-  ok(gate.hit === "forest" && Math.hypot(gate.x - X.GROVE_GATE.x, gate.z - X.GROVE_GATE.z) >= X.GROVE_GATE.r - 1e-9,
-    "grove approach: visible bramble gate turns her back");
+  ok(X.softBound(-6, -168).hit === null && X.softBound(-6, -180).hit === null,
+    "grove open: no restricted areas (lb00010 ruling supersedes bramble gate)");
   ok(X.softBound(0, -100).hit === null && X.softBound(-40, -130).hit === null,
     "old invisible wall (z=-94) gone: clearing/forest floor walkable");
   ok(X.softBound(999, 0).hit === "edge" && X.softBound(0, -999).hit === "edge",
     "far soft bounds only at true land edge");
-  ok(src.includes("visible bramble gate") && src.includes("grove-brambles"),
-    "gate is visible brambles + sign, Wick explains in-story");
+  ok(!src.includes("grove-brambles"), "no bramble gate anywhere (lb00010)");
   const radii = [...src.matchAll(/addCollider\([^)]*?,\s*([0-9.]+)\)/g)].map(m => +m[1]);
   ok(radii.length > 30 && Math.max(...radii) <= 3.4,
     `collider audit: ${radii.length} solid-object colliders, max r=${Math.max(...radii)} (houses/tower/rocks only)`);

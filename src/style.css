@@ -60,7 +60,7 @@ button{font:inherit;cursor:pointer}
 @media (hover:hover) and (pointer:fine){#joystick{opacity:.45}#joystick:hover{opacity:1}}
 
 /* ---------- Talk bubble ---------- */
-#bubble{position:fixed;z-index:30;pointer-events:auto;touch-action:manipulation;width:min(470px,92vw);max-height:calc(100dvh - 40px);overflow-y:auto;transform:translate(-50%,-100%);
+#bubble{position:fixed;z-index:30;pointer-events:auto;touch-action:manipulation;width:min(470px,92vw);max-height:calc(100dvh - 40px);overflow-y:auto;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);
  background:#fffdf4;border:3px solid #f2c14e;border-radius:22px;padding:16px 20px 14px;box-shadow:0 12px 32px #0005}
 #bubble::after{content:"";position:absolute;left:50%;bottom:-14px;transform:translateX(-50%);
  border:8px solid transparent;border-top:10px solid #f2c14e;border-bottom:0}
