@@ -1,4 +1,4 @@
-// The Last Bell of the Listening Kingdom — the long way to Aurelia (lb00026).
+// The Last Bell of the Listening Kingdom — the long way to Aurelia (lb00027).
 // Terra Engine: vendored Three.js + dual-slot SaveSystem (@terra/engine-state).
 // Clean game code; plain materials only (Desktop Safari lesson from Hell Creek).
 import * as THREE from "three";
@@ -326,31 +326,31 @@ const doorPromptLabel = state => state === "open" ? "🚪 E Close door"
    Index = HOUSE_DEFS order: 0-3 village fairy, 4-8 mushroom Hollow, 9 fifth. */
 const ENTERABLE_HOUSES = {
   0: { owner: "Elder Marigold", room: "Elder Marigold's cozy room", pad: [340, -340], exit: [-9.4, 6.5], host: "Elder Marigold", chest: "grannyRoom" },
-  1: { owner: "Juniper", look: { dress: 0x74c0e8, hair: 0x6b4a36, scale: 1.12 }, // young woman room: "Juniper's house", pad: [400, -340], exit: [10, 7.4], host: "Juniper", chest: "juniperRoom", theme: "lanterns",
+  1: { owner: "Juniper", look: { dress: 0x74c0e8, hair: 0x6b4a36, scale: 1.12 }, room: "Juniper's house", pad: [400, -340], exit: [10, 7.4], host: "Juniper", chest: "juniperRoom", theme: "lanterns",
        wall: 0xe8f4ff, accent: 0x7a6fc9, line: "A visitor! An actual visitor, through my actual door. Sit, sit — the kettle has been practicing for this." },
-  2: { owner: "Sorrel", look: { dress: 0x4a9c8c, hair: 0xd8d8d8, beard: true, glasses: true, scale: 1.18 }, // old man room: "Sorrel's house", pad: [460, -340], exit: [-12.3, -7.7], host: "Old Sorrel", chest: "sorrelRoom", theme: "garden",
+  2: { owner: "Sorrel", look: { dress: 0x4a9c8c, hair: 0xd8d8d8, beard: true, glasses: true, scale: 1.18 }, room: "Sorrel's house", pad: [460, -340], exit: [-12.3, -7.7], host: "Old Sorrel", chest: "sorrelRoom", theme: "garden",
        wall: 0xffe8f0, accent: 0x4a9c8c, line: "You knocked AND came in. Nobody does both anymore. Mind the garden books — I keep the outside inside, in case." },
   4: { owner: "Bram's Bakery", look: { dress: 0xe2725b, hair: 0x5d4630, beard: true, scale: 1.1 }, room: "Inside Bram's Bakery", pad: [340, -400], exit: [150.7, -76.8], host: "Moss, Bram's apprentice", chest: "bakeryRoom", theme: "bakery",
        wall: 0xfff3e0, accent: 0xe2725b, line: "Warm, isn't it? Bram's outside, but the oven remembers visitors. Take a look around — flour on everything is normal." },
-  5: { owner: "Pella", look: { dress: 0xc77dff, hair: 0x33241a, scale: 0.9 }, // girl room: "Pella's house", pad: [400, -400], exit: [164.1, -78.6], host: "Pella's sister Wisp", chest: "pellaRoom", theme: "paths",
+  5: { owner: "Pella", look: { dress: 0xc77dff, hair: 0x33241a, scale: 0.9 }, room: "Pella's house", pad: [400, -400], exit: [164.1, -78.6], host: "Pella's sister Wisp", chest: "pellaRoom", theme: "paths",
        wall: 0xf3e8ff, accent: 0xc77dff, line: "Pella's out walking her paths. I'm Wisp. Come in, come in — she leaves the lantern lit for exactly this." },
-  3: { owner: "Tansy", look: { dress: 0xd9a441, hair: 0x33241a, cap: 0xe2725b, scale: 1.14 }, // young man room: "Tansy's house", pad: [520, -340], exit: [12.5, -9.4], host: "Tansy the Quilt-Maker", chest: "tansyRoom", theme: "sewing",
+  3: { owner: "Tansy", look: { dress: 0xd9a441, hair: 0x33241a, cap: 0xe2725b, scale: 1.14 }, room: "Tansy's house", pad: [520, -340], exit: [12.5, -9.4], host: "Tansy the Quilt-Maker", chest: "tansyRoom", theme: "sewing",
        wall: 0xf3ffe8, accent: 0xd9a441, line: "Come in, come in — mind the quilts. Every square is a visit somebody paid me. Yours gets sewn in tonight, if you stay for tea." },
-  6: { owner: "Old Morel", look: { dress: 0x8a9a5b, hair: 0xffffff, beard: true, glasses: true, scale: 1.05 }, // old man room: "Old Morel's house", pad: [460, -400], exit: [166.5, -64.2], host: "Old Morel's nephew Cap", chest: "morelRoom", theme: "feast",
+  6: { owner: "Old Morel", look: { dress: 0x8a9a5b, hair: 0xffffff, beard: true, glasses: true, scale: 1.05 }, room: "Old Morel's house", pad: [460, -400], exit: [166.5, -64.2], host: "Old Morel's nephew Cap", chest: "morelRoom", theme: "feast",
        wall: 0xe8ffe8, accent: 0x4a9c8c, line: "Uncle Morel is out remembering feasts at people. Soup's on. Visiting is an ingredient, he says." },
-  7: { owner: "Gilly", look: { dress: 0xffd166, hair: 0xe2725b, scale: 1.1 }, // young woman room: "Gilly's mushroom house", pad: [520, -400], exit: [149, -58.7], host: "Gilly the Glowcap Gardener", chest: "gillyRoom", theme: "garden",
+  7: { owner: "Gilly", look: { dress: 0xffd166, hair: 0xe2725b, scale: 1.1 }, room: "Gilly's mushroom house", pad: [520, -400], exit: [149, -58.7], host: "Gilly the Glowcap Gardener", chest: "gillyRoom", theme: "garden",
        wall: 0xfff8e0, accent: 0xd9a441, line: "A visitor! The glowcaps told me — they lean toward good news. I tend every light in the Hollow. Sit, the soup is mostly mushrooms and entirely welcome." },
-  8: { owner: "Fenwick", look: { dress: 0xff8fa3, hair: 0x6b4a36, cap: 0x4a7a8c, scale: 1.12 }, // young man room: "Fenwick's mushroom house", pad: [580, -400], exit: [160.6, -85], host: "Fenwick the Toadstool Postman", chest: "fenwickRoom", theme: "post",
+  8: { owner: "Fenwick", look: { dress: 0xff8fa3, hair: 0x6b4a36, cap: 0x4a7a8c, scale: 1.12 }, room: "Fenwick's mushroom house", pad: [580, -400], exit: [160.6, -85], host: "Fenwick the Toadstool Postman", chest: "fenwickRoom", theme: "post",
        wall: 0xffe8f0, accent: 0xff8fa3, line: "Post! Oh — a person, even better. I carried letters between every region, once. Now I sort them and wait. Yours is the first knock in ages, and it counts as mail." },
-  9: { owner: "Mother Bramble", look: { dress: 0x5a4a8c, hair: 0xb8b8c8, glasses: true, scale: 1.2 }, // old woman room: "Mother Bramble's crooked house", pad: [580, -340], exit: [-92.5, -146.5], host: "Mother Bramble the Witch", chest: "witchRoom", theme: "potions",
+  9: { owner: "Mother Bramble", look: { dress: 0x5a4a8c, hair: 0xb8b8c8, glasses: true, scale: 1.2 }, room: "Mother Bramble's crooked house", pad: [580, -340], exit: [-92.5, -146.5], host: "Mother Bramble the Witch", chest: "witchRoom", theme: "potions",
        wall: 0xe8e0f4, accent: 0x7a6fc9, line: "Mind the crooked step, reader. The house leans because it is listening. Sit. Potions, or questions? Both cost the same: a little of your story." },
   11: { owner: "Sable the Tracker", look: { dress: 0x8a6248, hair: 0x33241a, cap: 0x4a9c8c, scale: 1.16 }, room: "Sable's root-burrow", pad: [700, -340], exit: [24, -652], host: "Sable the Tracker", chest: "sableRoom", theme: "paths",
        wall: 0xf3ead9, accent: 0x8a6248, line: "Soft feet, kind eyes. You followed the silver prints — or they followed you. Sit. Trackers read the ground the way you read that book." },
-  12: { owner: "Grandmother Vetch", look: { dress: 0x63a86b, hair: 0xffffff, glasses: true, scale: 1.08 }, // old woman room: "Grandmother Vetch's root-burrow", pad: [760, -340], exit: [44, -654], host: "Grandmother Vetch", chest: "vetchRoom", theme: "garden",
+  12: { owner: "Grandmother Vetch", look: { dress: 0x63a86b, hair: 0xffffff, glasses: true, scale: 1.08 }, room: "Grandmother Vetch's root-burrow", pad: [760, -340], exit: [44, -654], host: "Grandmother Vetch", chest: "vetchRoom", theme: "garden",
        wall: 0xe8f4e0, accent: 0x4a9c8c, line: "A visitor, all the way past the silver stream. The Hollow stopped expecting knocks, dear. Yours just proved the trail still works both ways." },
-  13: { owner: "Nettle", look: { dress: 0xffd166, hair: 0xe2725b, scale: 0.85 }, // girl room: "Nettle's root-burrow", pad: [820, -340], exit: [34, -676], host: "Nettle the Young Tracker", chest: "nettleRoom", theme: "lanterns",
+  13: { owner: "Nettle", look: { dress: 0xffd166, hair: 0xe2725b, scale: 0.85 }, room: "Nettle's root-burrow", pad: [820, -340], exit: [34, -676], host: "Nettle the Young Tracker", chest: "nettleRoom", theme: "lanterns",
        wall: 0xfff3d6, accent: 0xd9a441, line: "You came through the arch! Nobody comes through the arch. Did the prints vanish on you? They do that. Glasses make them behave — Sable taught me." },
-  10: { owner: "Briar", look: { dress: 0x95d5b2, hair: 0x8a5a3c, cap: 0x7a6fc9, scale: 0.82 }, // boy room: "Briar's house", pad: [640, -340], exit: [-18.6, 14.2], host: "Briar the Song-Keeper Boy", chest: "briarRoom", theme: "music",
+  10: { owner: "Briar", look: { dress: 0x95d5b2, hair: 0x8a5a3c, cap: 0x7a6fc9, scale: 0.82 }, room: "Briar's house", pad: [640, -340], exit: [-18.6, 14.2], host: "Briar the Song-Keeper Boy", chest: "briarRoom", theme: "music",
        wall: 0xfff6e0, accent: 0x7a6fc9, line: "You came in! Nobody comes in. I keep the village songs in jars so they don't fade — listen, this one is almost still humming." },
 };
 const LOCKED_HOUSES = {}; // lb00019: every house welcome; refusal is rare + story-reasoned (tower/windmill only)
@@ -6412,7 +6412,7 @@ function applySeason(announce) {
     setTimeout(() => toast("🍂 Side quest done: Four Seasons! +40 💎 gems. You've lived a whole kingdom year.", 6000), 1200);
   }
   if (announce) toast(currentSeason.icon + " " + currentSeason.name + " has come to the Listening Kingdom. " + seasonLine(), 5600);
-  refreshHUD(); markDirty();
+  refreshHud(); markDirty();
 }
 { // snowfall (winter only), follows the player
   const N = 900, pos = new Float32Array(N * 3);
@@ -7105,5 +7105,5 @@ window.__lastBell = {
   nextDialogue: () => $("bubbleNext").click(),
   choose: i => document.querySelectorAll("#bubbleChoices button")[i]?.click(),
   dialogueText: () => dialogue ? $("bubbleName").textContent + ": " + $("bubbleText").textContent : null,
-  saveNow, wick, wickAnchor, wickFollowStep, placeWickAtShoulder, northRefs, act3Stage, m8SuppliesReady, version: "lb00026", chests: CHEST_DEFS, openChest, creatures: CREATURE_TALK, signs: SIGNS, waterAt, get water() { return window.__water; }, aurelia, mendTargets, mendPlace, grantBracelet, objectiveText, terrainHeightAt, slopeSpeedFactor, softBound, whisperCount, canRevealName, hiddenCreatures, toggleGlasses, interactables, get openingPhase() { return openingPhase; }, tapBook: tapGlowingBook, enterWorld, showNameBox, openingWatchdogAction, uiOpen, dialogueKeyAction, get namePromptCount() { return namePromptCount; }, get enteringWorld() { return enteringWorld; },
+  saveNow, wick, wickAnchor, wickFollowStep, placeWickAtShoulder, northRefs, act3Stage, m8SuppliesReady, version: "lb00027", chests: CHEST_DEFS, openChest, creatures: CREATURE_TALK, signs: SIGNS, waterAt, get water() { return window.__water; }, aurelia, mendTargets, mendPlace, grantBracelet, objectiveText, terrainHeightAt, slopeSpeedFactor, softBound, whisperCount, canRevealName, hiddenCreatures, toggleGlasses, interactables, get openingPhase() { return openingPhase; }, tapBook: tapGlowingBook, enterWorld, showNameBox, openingWatchdogAction, uiOpen, dialogueKeyAction, get namePromptCount() { return namePromptCount; }, get enteringWorld() { return enteringWorld; },
 };

@@ -229,3 +229,15 @@ Verify: `node tests/lb00018-harness.mjs`.
 - New story always goes in an empty slot — never overwrites. If all
   three are full, replacing one needs an explicit confirm.
 - Harness: tests/lb00026-harness.mjs (11 assertions).
+
+## lb00027 — HOTFIX: blue screen on reload (boot crash since lb00023)
+- Root cause: lb00023 host-look edits wrote `// young woman room: "X", pad: [...]`
+  inline comments in ENTERABLE_HOUSES, commenting out pad/exit/host/chest/theme
+  for 11 of 14 houses. Boot crashed in makeInteriorRoom (info.pad undefined):
+  sky-blue canvas, nothing loads, every reload. Reproduced by booting the real
+  module in Node with DOM/WebGL stubs (fresh + legacy-save + slot scenarios all
+  crashed pre-fix, all reach boot "ready" + choice screen post-fix).
+- Fix: room/pad/exit/host/chest/theme restored for all 14 houses; also fixed a
+  latent refreshHUD -> refreshHud typo in applySeason found by the boot test.
+- Lesson: regex harnesses cannot see a boot crash. Boot-test every version.
+- Harness: tests/lb00027-harness.mjs (asserts every house entry complete).
