@@ -1,4 +1,4 @@
-// The Last Bell of the Listening Kingdom — the long way to Aurelia (lb00006).
+// The Last Bell of the Listening Kingdom — the long way to Aurelia (lb00007).
 // Terra Engine: vendored Three.js + dual-slot SaveSystem (@terra/engine-state).
 // Clean game code; plain materials only (Desktop Safari lesson from Hell Creek).
 import * as THREE from "three";
@@ -96,6 +96,16 @@ function applyChestReward(inventory, reward) {
   return parts.join(" · ");
 }
 /* ---- end lb00006 pure logic ---- */
+/* lb00007: opening watchdog — wall-clock, independent of rAF/audio/events.
+   Returns the forced next step when a phase overstays, else null. The name
+   phase is never auto-skipped (she names herself); it only re-prompts. */
+function openingWatchdogAction(phase, elapsedMs) {
+  const limits = { enter: 20000, browseWalk: 15000, browse: 9000, glow: 45000,
+    pickup: 6000, open: 6000, name: 15000 };
+  if (!(phase in limits) || elapsedMs < limits[phase]) return null;
+  return { enter: "browse", browseWalk: "browse", browse: "glow", glow: "pickup",
+    pickup: "open", open: "name", name: "reprompt" }[phase];
+}
 
 /* ---------------- State & save ---------------- */
 const saveSystem = new SaveSystem({ key: "last-bell-save" });
@@ -166,6 +176,7 @@ function markDirty() { saveTimer = Math.min(saveTimer || 1.2, 1.2); }
 const AudioMagic = {
   ctx: null, master: null, on: false, timers: [],
   enable() {
+    try {
     if (!this.ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return false;
@@ -174,9 +185,11 @@ const AudioMagic = {
       this.master.connect(this.ctx.destination);
       this.startPad(); this.scheduleChimes(); this.scheduleBirds();
     }
-    this.ctx.resume(); this.on = true;
+    const r = this.ctx.resume(); if (r && r.catch) r.catch(() => {});
+    this.on = true;
     this.master.gain.linearRampToValueAtTime(0.5, this.ctx.currentTime + 0.8);
     return true;
+    } catch { this.on = false; return false; } // audio must never block the story (lb00007)
   },
   disable() { this.on = false; if (this.master) this.master.gain.linearRampToValueAtTime(0.0, this.ctx.currentTime + 0.4); },
   tone(freq, t0, dur, vol, type = "sine", slideTo = null) {
@@ -3382,12 +3395,7 @@ function updateOpening(dt, t) {
       glowBook.position.z = lerp(glowBook.position.z, player.position.z - SHOP_Z + fz * 0.58, dt * 3);
       glowBook.rotation.y = angleLerp(glowBook.rotation.y, player.rotation.y, dt * 3);
     }
-    if (openingPhase === "open" && phaseT > 3.0) {
-      openingPhase = "name"; phaseT = 0;
-      setCaption(null);
-      $("nameBox").hidden = false;
-      if (hadSave && S.name) $("nameInput").value = S.name;
-    }
+    if (openingPhase === "open" && phaseT > 3.0) showNameBox();
   }
 
   // walk cycle (same rig as the village) + arm overrides for the scene beats
@@ -3408,11 +3416,20 @@ function updateOpening(dt, t) {
   camera.position.lerp(desired, 1 - Math.pow(0.012, dt));
   camera.lookAt(camTarget.x, camTarget.y, camTarget.z);
 }
+function showNameBox() {
+  if (openingPhase === "name" && !$("nameBox").hidden) return;
+  openingPhase = "name"; phaseT = 0;
+  setCaption(null);
+  $("sceneTap").hidden = true;
+  $("nameBox").hidden = false;
+  if (hadSave && S.name && !$("nameInput").value) $("nameInput").value = S.name;
+  try { $("nameInput").focus({ preventScroll: true }); } catch { try { $("nameInput").focus(); } catch {} }
+}
 function tapGlowingBook() {
   if (!openingActive || openingPhase !== "glow") return;
-  AudioMagic.enable(); refreshSoundBtn(); AudioMagic.sparkle();
   $("sceneTap").hidden = true;
   openingPhase = "pickup"; phaseT = 0;
+  try { AudioMagic.enable(); refreshSoundBtn(); AudioMagic.sparkle(); } catch {}
   setCaption("She pulled it gently from the shelf. It was warm, like it had been sitting in sunlight.");
 }
 $("sceneTap").onclick = tapGlowingBook;
@@ -3439,10 +3456,28 @@ function resize() {
 }
 addEventListener("resize", resize); resize();
 
+let enteringWorld = false, enterStartedAt = 0;
+function finishEnterUI(fresh) {
+  $("openingUI").hidden = true; $("hud").hidden = false;
+  $("fadeWhite").classList.remove("on");
+  if (!finishEnterUI.toasted) {
+    finishEnterUI.toasted = true;
+    toast(fresh
+      ? `✨ Welcome to Lantern Village, ${name()}!<br>Walk with WASD or the joystick. Luma the fairy is waiting by her lantern.`
+      : `✨ Welcome back, ${name()}!<br>${objectiveText()}`, 5200);
+  }
+}
 function enterWorld(fresh) {
+  if (enteringWorld) return; // double-tap / Enter+click: one transition only
   if (fresh) {
     const nm = $("nameInput").value.trim().slice(0, 14);
-    if (!nm) { $("nameInput").focus(); $("nameInput").placeholder = "Write your name here 💛"; return; }
+    if (!nm) {
+      $("nameBox").classList.remove("need-name"); void $("nameBox").offsetWidth;
+      $("nameBox").classList.add("need-name");
+      $("nameInput").placeholder = "Write your name here 💛";
+      try { $("nameInput").focus({ preventScroll: true }); } catch {}
+      return;
+    }
     S = freshState(); S.name = nm; S.started = true;
     player.position.set(0, 0, 14); player.rotation.y = Math.PI; camYaw = 0; camPitch = 0.42;
     resetChestVisuals(); refreshPetals(); refreshPickups(); applyCousinVisuals();
@@ -3455,28 +3490,69 @@ function enterWorld(fresh) {
     player.position.set(S.pos[0], 0, S.pos[1]); player.rotation.y = S.facing || Math.PI;
     camYaw = S.camYaw || 0; camPitch = 0.42;
   }
+  enteringWorld = true; enterStartedAt = performance.now();
   openingActive = false; openingPhase = "done";
-  applyOutfit();                       // ordinary -> kingdom clothes (or mystic, if transformed)
-  applyMendVisuals();
-  shop.visible = false;
-  saveNow(); refreshHud(); document.body.classList.add("in-world");
+  try {
+    applyOutfit();                     // ordinary -> kingdom clothes (or mystic, if transformed)
+    applyMendVisuals();
+    shop.visible = false;
+    saveNow(); refreshHud(); document.body.classList.add("in-world");
+  } catch (err) { console.warn("enterWorld visuals", err); }
   $("fadeWhite").classList.add("on");   // gold light takes her
-  AudioMagic.bell();
-  setTimeout(() => {
-    $("openingUI").hidden = true; $("hud").hidden = false;
-    setTimeout(() => $("fadeWhite").classList.remove("on"), 350);
-    toast(fresh
-      ? `✨ Welcome to Lantern Village, ${name()}!<br>Walk with WASD or the joystick. Luma the fairy is waiting by her lantern.`
-      : `✨ Welcome back, ${name()}!<br>${objectiveText()}`, 5200);
-  }, 650);
+  try { AudioMagic.bell(); } catch {}
+  // UI swap is timer-based, never gated on rAF, audio, or transitionend —
+  // and the watchdog below forces it if even this timer is throttled.
+  setTimeout(() => finishEnterUI(fresh), 650);
+  setTimeout(() => finishEnterUI(fresh), 2200);
 }
-$("beginBtn").onclick = () => { AudioMagic.enable(); refreshSoundBtn(); enterWorld(true); };
-$("continueBtn").onclick = () => { AudioMagic.enable(); refreshSoundBtn(); enterWorld(false); };
+const safeAudio = () => { try { AudioMagic.enable(); refreshSoundBtn(); } catch {} };
+$("beginBtn").onclick = () => { enterWorld(true); safeAudio(); };
+$("continueBtn").onclick = () => { enterWorld(false); safeAudio(); };
 $("newStoryBtn").onclick = () => {
-  AudioMagic.enable(); refreshSoundBtn();
-  $("choiceBox").hidden = true; startOpeningScene();
+  $("choiceBox").hidden = true; startOpeningScene(); safeAudio();
 };
-$("nameInput").addEventListener("keydown", e => { if (e.key === "Enter") enterWorld(true); e.stopPropagation(); });
+$("nameInput").addEventListener("keydown", e => {
+  if (e.key === "Enter") { e.preventDefault(); enterWorld(true); safeAudio(); }
+  e.stopPropagation();
+});
+// Enter anywhere in the name phase also begins (focus may be on the button/body)
+addEventListener("keydown", e => {
+  if (e.key === "Enter" && openingActive && openingPhase === "name" && document.activeElement !== $("nameInput")) {
+    e.preventDefault(); enterWorld(true); safeAudio();
+  }
+});
+/* Watchdog (lb00007): wall-clock interval, independent of rAF visibility,
+   audio unlock, and tap events. Forces any overstayed opening phase onward
+   and completes the fade->village swap if its timers were throttled. */
+{
+  let seenPhase = openingPhase, phaseSince = performance.now(), repromptedAt = 0;
+  setInterval(() => {
+    const now = performance.now();
+    if (enteringWorld) {
+      if (now - enterStartedAt > 2500 && !$("openingUI").hidden) finishEnterUI(!!S.name);
+      return;
+    }
+    if (!openingActive) return;
+    if (openingPhase !== seenPhase) { seenPhase = openingPhase; phaseSince = now; return; }
+    const action = openingWatchdogAction(openingPhase, now - phaseSince);
+    if (!action) return;
+    phaseSince = now;
+    if (action === "reprompt") {
+      if (now - repromptedAt > 14000) {
+        repromptedAt = now;
+        $("nameBox").classList.remove("need-name"); void $("nameBox").offsetWidth;
+        $("nameBox").classList.add("need-name");
+        if (document.activeElement !== $("nameInput"))
+          try { $("nameInput").focus({ preventScroll: true }); } catch {}
+      }
+    } else if (action === "name") showNameBox();
+    else if (action === "pickup") tapGlowingBook();
+    else if (action === "glow") {
+      openingPhase = "glow"; phaseT = 0;
+      const tap = $("sceneTap"); tap.textContent = "✨ Tap the glowing book"; tap.hidden = false;
+    } else { openingPhase = action; phaseT = 0; }
+  }, 500);
+}
 if (hadSave) {
   resetBookstoreScene();
   openingPhase = "choice"; phaseT = 0;
@@ -3883,5 +3959,5 @@ window.__lastBell = {
   nextDialogue: () => $("bubbleNext").click(),
   choose: i => document.querySelectorAll("#bubbleChoices button")[i]?.click(),
   dialogueText: () => dialogue ? $("bubbleName").textContent + ": " + $("bubbleText").textContent : null,
-  saveNow, version: "lb00006", chests: CHEST_DEFS, openChest, creatures: CREATURE_TALK, signs: SIGNS, waterAt, get water() { return window.__water; }, aurelia, mendTargets, mendPlace, grantBracelet, objectiveText, get openingPhase() { return openingPhase; }, tapBook: tapGlowingBook,
+  saveNow, version: "lb00007", chests: CHEST_DEFS, openChest, creatures: CREATURE_TALK, signs: SIGNS, waterAt, get water() { return window.__water; }, aurelia, mendTargets, mendPlace, grantBracelet, objectiveText, get openingPhase() { return openingPhase; }, tapBook: tapGlowingBook, enterWorld, showNameBox, openingWatchdogAction,
 };

@@ -11,11 +11,11 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="src/style.css?v=20261230-lb00006">
+<link rel="stylesheet" href="src/style.css?v=20261230-lb00007">
 <script type="importmap">
 {"imports":{
-  "three":"./vendor/three.module.min.js?v=20261230-lb00006",
-  "@terra/engine-state":"./vendor/terra/engine-state/index.js?v=20261230-lb00006"
+  "three":"./vendor/three.module.min.js?v=20261230-lb00007",
+  "@terra/engine-state":"./vendor/terra/engine-state/index.js?v=20261230-lb00007"
 }}
 </script>
 </head>
@@ -38,7 +38,7 @@
   </div>
   <div id="nameBox" hidden>
     <label for="nameInput">What is your name, brave reader?</label>
-    <input id="nameInput" maxlength="14" autocomplete="off" placeholder="Your name">
+    <input id="nameInput" maxlength="14" autocomplete="off" autocapitalize="words" enterkeyhint="go" placeholder="Your name">
     <div class="name-row">
       <button id="beginBtn" type="button">Step into the story ✨</button>
     </div>
@@ -93,6 +93,6 @@
     addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
   }
 </script>
-<script type="module" src="src/main.js?v=20261230-lb00006"></script>
+<script type="module" src="src/main.js?v=20261230-lb00007"></script>
 </body>
 </html>

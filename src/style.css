@@ -27,7 +27,7 @@ button{font:inherit;cursor:pointer}
 #nameBox label{display:block;font-size:clamp(17px,3.4vmin,22px);margin-bottom:10px}
 #nameInput{font:inherit;font-size:22px;text-align:center;padding:10px 16px;border-radius:999px;border:3px solid #f2c14e;background:#fffdf4;color:#3d2c4e;width:min(300px,80vw);outline:none}
 .name-row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:12px}
-#beginBtn,#continueBtn,#newStoryBtn{border:0;border-radius:999px;padding:13px 26px;font-size:19px;font-weight:700;color:#4a2c00;
+#beginBtn,#continueBtn,#newStoryBtn{border:0;border-radius:999px;padding:16px 34px;min-height:64px;font-size:21px;font-weight:700;color:#4a2c00;
  background:linear-gradient(#ffe9a8,#f2c14e);box-shadow:0 6px 18px #0007}
 #continueBtn{background:linear-gradient(#d8f3dc,#95d5b2)}
 #beginBtn:active,#continueBtn:active,#newStoryBtn:active{transform:scale(.96)}
@@ -104,3 +104,8 @@ button{font:inherit;cursor:pointer}
  .panel-card{padding:18px 20px}
 }
 @media (hover:hover) and (pointer:fine){#joystick{opacity:.28}}
+
+#beginBtn{min-width:min(340px,86vw)}
+#nameBox.need-name{animation:namePulse .9s ease-in-out 3}
+#nameBox.need-name #nameInput{border-color:#ff8fa3;box-shadow:0 0 0 5px #ff8fa355}
+@keyframes namePulse{0%,100%{transform:translateX(-50%) scale(1)}50%{transform:translateX(-50%) scale(1.035)}}
