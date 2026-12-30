@@ -101,3 +101,26 @@ Bookstore opening + name-your-character + Lantern Village edge + forest piece: w
 - Kingdom/game naming beyond the book title; slug `last-bell` assumed.
 - Alyssa's device for playtest performance target; voice acting vs. text bubbles (text assumed).
 - How much of the bookstore is playable vs. opening scene.
+
+## lb00048 — terrain map / audit / edge / paths (Dec 30, 2026)
+
+- Terrain map is **Terra Engine core**: render height/biome/water/forest/
+  paths/regions from world data to canvas; visited reveals detail and
+  names; unvisited is fogged terrain, never placeholder circles; houses +
+  owners + lit lanterns + player marker/facing; zoom/pan (drag, wheel,
+  pinch, buttons). Hell Creek map is the reference standard.
+- Ground must cover beyond playable bounds (skirt/apron) and never be
+  distance-culled; trees align to terrain; world edge is natural
+  (mountains/sea/forest) with a Wick line, never an invisible wall.
+- Every building: door + windows on all sides + garden + owner, or it is
+  removed. No decorative doorless buildings. Interior pads render only
+  from inside.
+- Forest routes: minimum clearance from route segments, wide winding
+  clue path through Hidden Forest with markers, minimum tree spacing,
+  collider sliding (no trapping). Walkability pathfinding test required:
+  spawn → Fern → grove.
+- Signs: plain player language with directions/what to do. Pickups:
+  collectible + name label + prompt priority + bag count + use, or removed;
+  nothing looks collectible but does nothing. Every creature talkable with
+  name in prompt. Objective: always-visible next step + compass arrow/
+  distance + map marker + journal next step + Wick hint on demand/idle.

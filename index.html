@@ -11,11 +11,11 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="src/style.css?v=20261230-lb00047">
+<link rel="stylesheet" href="src/style.css?v=20261230-lb00048">
 <script type="importmap">
 {"imports":{
-  "three":"./vendor/three.module.min.js?v=20261230-lb00047",
-  "@terra/engine-state":"./vendor/terra/engine-state/index.js?v=20261230-lb00047"
+  "three":"./vendor/three.module.min.js?v=20261230-lb00048",
+  "@terra/engine-state":"./vendor/terra/engine-state/index.js?v=20261230-lb00048"
 }}
 </script>
 </head>
@@ -52,6 +52,7 @@
 <div id="hud" hidden>
   <div id="statusPill"><span id="hudName"></span><span class="dot">·</span><span>💎 <b id="hudGems">0</b></span><span>🪙 <b id="hudGold">0</b></span><span class="dot">·</span><span id="hudSeason">🌸 Spring · Day 1</span><span id="hudBracelet" hidden title="Aurelia's bracelet — Mend faded places with E"> · 🔔 Mend</span></div>
   <div id="objective" hidden></div>
+  <div id="compass" hidden title="Direction to your next objective"></div>
   <div id="perfChip" hidden style="position:absolute;top:52px;left:10px;background:rgba(20,30,40,.72);color:#dff3ff;padding:4px 10px;border-radius:999px;font-size:13px;z-index:30"></div>
   <div id="hudButtons">
     <button id="mapBtn" type="button" title="Map (M)">🗺️<span>Map</span></button>
@@ -90,7 +91,7 @@
 
 <div id="bootStatus" role="status">Opening the book…</div>
 <script>
-  // lb00047: on-screen diagnostics. A sync throw or a hung first frame used
+  // lb00048: on-screen diagnostics. A sync throw or a hung first frame used
   // to leave only "Drawing Lantern Village…" on a blue screen, forever.
   (function(){
     var el=document.getElementById('bootStatus'), t0=Date.now(), stage='Opening the book', ready=false;
@@ -131,6 +132,6 @@
     }
   })();
 </script>
-<script type="module" src="src/main.js?v=20261230-lb00047"></script>
+<script type="module" src="src/main.js?v=20261230-lb00048"></script>
 </body>
 </html>

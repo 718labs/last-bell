@@ -385,3 +385,50 @@ clamp, silently caught), `saveSoon` (sit-for-tea).
 now runs eslint `no-undef` over all shipped JS AND executes the full world
 build headlessly (real Three.js, stubbed renderer/DOM, Desktop Safari UA),
 asserting boot reaches "ready", region signs register, boot lights ≤12.
+
+## lb00048 — terrain map, building audit, natural edge, blue-ground fix, forest paths
+
+Akito playtest, Dec 30: the map was "a bunch of white circles with question
+marks"; distant buildings had no doors/windows; ground turned light blue at
+the world edges with trees floating; Hidden Forest trees too tight, stuck.
+
+- **Map redo (Terra Engine core candidate):** the map now renders the actual
+  land from world data — heightfield hillshade, biome tints, water, flower
+  fields, forest canopy dots where trees stand, sandy paths, season tint.
+  Visited country in full colour with region names, house glyphs + owners,
+  lit lanterns; unvisited country is fogged terrain (shape only, no
+  circles, no "?"). Player marker shows facing; drag pan, wheel/pinch/
+  double-click/button zoom, Find me / Whole kingdom. Desktop + iPad.
+- **Blue ground:** two causes. (1) The big heightfield ended at z=-775 while
+  Hidden Forest/Silverhoof/grove run to z=-1080 — sky showed through, trees
+  floated. Added a north terrain apron to the rim. (2) Distance culling hid
+  the terrain mesh itself when its centre was >320 away. Ground meshes are
+  now tagged and never culled. Edge land also rises into foothills.
+- **Natural edge:** rim pines + mountains east/west/north, sea + sand south;
+  Wick's edge line names what she sees. No invisible wall.
+- **Building audit:** every building registers door/windows/garden/owner
+  (22 houses, windmill, bell tower, market stall, big house); back and side
+  windows added everywhere. Interior room pads — the distant doorless boxes
+  — now render only while she is inside them.
+- **Forest paths:** route clearance is segment-based (was waypoint points,
+  so trees landed on paths between them). Hidden Forest gets a wide winding
+  clue path (pale discs + glowing clue stones, sign to sign), minimum tree
+  spacing, route-wide arch/doorway gaps, and stronger collider sliding so
+  she slides around trunks instead of trapping. Walkability BFS test
+  spawn → Fern → grove.
+- **Signs plain language:** every sign says where/what to do ("Clearing of
+  Bells — talk to the wind chimes", "Keep north — fireflies drift toward
+  Fern"). No poetic directions a first-time player cannot act on.
+- **Pickups:** apples/dewdrops/clovers/bubbles/pages/moonpetals/star-shards
+  all collectible with floating name labels, wider prompt radius (3.6) and
+  prompt priority so signs/creatures cannot steal the prompt. Bag counts
+  for all; quest items usable from bag (shows where they go, not spent).
+  The smiley water-drop/ice-cream-cone thing was the dewdrop pickup —
+  blue drop + cone tip, previously unlabelled.
+- **Objective clarity:** always-visible "🎯 Next:" objective, ⭐ compass
+  arrow + steps to the objective target, gold star + label on the map,
+  journal "Next step" card, Wick idle hint after ~90s without progress
+  (Ask Wick/Q already existed).
+- **World dimensions:** playable bounds x −345…345 (690 wide), z −1080…82
+  (1,162 long); map renders x −362…362, z −1096…104. Spawn-to-grove walk
+  ≈1,050 units story-north.

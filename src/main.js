@@ -1,4 +1,4 @@
-// The Last Bell of the Listening Kingdom — Safari boot fix (lb00047).
+// The Last Bell of the Listening Kingdom — terrain map + natural edge (lb00048).
 // Terra Engine: vendored Three.js + dual-slot SaveSystem (@terra/engine-state).
 // Clean game code; plain materials only (Desktop Safari lesson from Hell Creek).
 import * as THREE from "three";
@@ -154,6 +154,13 @@ function terrainHeightAt(x, z) {
   h = lerp(0.4, h, smoothstep(24, 42, Math.hypot(x - GROVE.x, z - GROVE.z)));
   h = lerp(0.4, h, smoothstep(13, 30, Math.hypot(x - GROVE.gapX, z - GROVE.gapZ)));
   if (z < -958 && z > -1032) h = lerp(0.4, h, smoothstep(6, 15, Math.abs(x - GROVE.x)));
+  // lb00048 natural world edge: the land itself rises into forested
+  // foothills at the rim (east/west/north) and gentle dunes to the south
+  // sea — no invisible wall, she walks up a slope that gets steep and
+  // tree-thick, and Wick names it. Feet use this same function.
+  h += 11 * smoothstep(330, 356, Math.abs(x));
+  h += 11 * smoothstep(-1058, -1086, z);
+  h += 3.5 * smoothstep(76, 94, z);
   return h;
 }
 function slopeSpeedFactor(x, z, wx, wz) {
@@ -454,6 +461,144 @@ const MAP_REGIONS = [
   { id: "canopy", name: "Canopy Village", x: 300, z: -262, r: 56 },
 ];
 const regionAt = (x, z) => MAP_REGIONS.find(r => Math.hypot(x - r.x, z - r.z) < r.r) || null;
+/* ---- lb00048 terrain map (Terra Engine core candidate) ----
+   Akito: the old map was "a bunch of circles, white circles with question
+   marks". A Terra world map renders the ACTUAL land: heightfield hillshade
+   + biome tint + water + forest density + paths, sampled from the same
+   world data the 3D scene is built from. Visited regions reveal full
+   colour/detail; unvisited land stays fogged terrain — shape readable,
+   names and houses hidden, no spoiler labels (grove included). */
+const MAP_BOUNDS = { minX: -362, maxX: 362, minZ: -1096, maxZ: 104 };
+const MAP_PATHS = [
+  [[0, 20], [1.5, 12], [0, 5], [-2, -3], [2, -11], [6, -19], [4, -28], [0, -36]], // village
+  [[0, -34], [6, -48], [-4, -62], [8, -76], [2, -88]], // meadow old road
+  [[6, -54], [15, -56], [23, -58]], [[-2, -64], [-13, -65], [-21, -66]],
+  [[4, -82], [-9, -84], [-22, -84]], [[8, -76], [15, -74], [19, -71]], // spurs
+  [[26, -62], [48, -58], [70, -62], [88, -64], [112, -68], [134, -70], [150, -72], [168, -66], [190, -52]], // east to Hollow/rise
+  [[158, -80], [166, -92], [174, -102]], // lake spur
+  [[0, 34], [-34, 40], [-74, 38], [-112, 42], [-136, 42]], // west to Bell Tower
+  [[0, -140], [-8, -186], [7, -226], [-14, -262], [2, -286], [16, -298], [4, -332],
+   [-2, -360], [16, -390], [34, -412], [8, -438], [-2, -472], [-6, -500]], // long road north
+  [[-6, -505], [-6, -545], [-4, -572], [2, -592], [14, -616], [26, -640], [34, -664],
+   [44, -688], [64, -716]], // silver trail
+  [[59, -722], [60, -758], [58, -790], [54, -835], [52, -880], [48, -920],
+   [46, -950], [42, -980], [40, -1000], [40, -1025]], // hidden-forest winding clue path
+];
+const HIDDEN_PATH = MAP_PATHS[MAP_PATHS.length - 1];
+/* lb00048 route clearance (Terra core): trees/rocks keep a minimum
+   distance from every route SEGMENT (not just waypoints — point checks
+   let trees land on the path between sparse waypoints and trap her). */
+function distToRoutes(x, z) {
+  let best = 1e9;
+  for (const path of MAP_PATHS) for (let i = 0; i < path.length - 1; i++) {
+    const [ax, az] = path[i], [bx, bz] = path[i + 1];
+    const dx = bx - ax, dz = bz - az, len2 = dx * dx + dz * dz || 1;
+    const t = clamp(((x - ax) * dx + (z - az) * dz) / len2, 0, 1);
+    const d = Math.hypot(x - (ax + dx * t), z - (az + dz * t));
+    if (d < best) best = d;
+  }
+  return best;
+}
+const clearOfRoutes = (x, z, d = 8) => distToRoutes(x, z) >= d;
+const MAP_FIELDS = [
+  { name: "Lavender Field", x: -64, z: 52, w: 30, d: 20, color: [138, 111, 214] },
+  { name: "Sunflower Field", x: 52, z: 62, w: 22, d: 16, color: [242, 193, 78] },
+  { name: "Poppy Field", x: -52, z: -44, w: 20, d: 15, color: [226, 74, 91] },
+  { name: "Bluebell Field", x: 56, z: -58, w: 20, d: 15, color: [91, 143, 226] },
+  { name: "Daisy Field", x: -34, z: 82, w: 20, d: 15, color: [245, 245, 235] },
+];
+const _rectFall = (x, z, x1, x2, z1, z2, soft) => {
+  const dx = Math.max(x1 - x, 0, x - x2), dz = Math.max(z1 - z, 0, z - z2);
+  return 1 - smoothstep(0, soft, Math.hypot(dx, dz));
+};
+const _discFall = (x, z, cx, cz, r, soft) => 1 - smoothstep(r - soft, r + soft, Math.hypot(x - cx, z - cz));
+function forestDensityAt(x, z) {
+  let d = 0;
+  // expanse forest belts (same rects the instanced trees were planted in)
+  for (const [x1, x2, z1, z2] of [[-165, -60, -95, 62], [-165, 215, 34, 64], [222, 262, -150, 40],
+      [-130, 175, -205, -112], [60, 215, 8, 60], [-165, -55, -95, 30]])
+    d = Math.max(d, 0.75 * _rectFall(x, z, x1, x2, z1, z2, 26));
+  d = Math.max(d, 0.9 * _rectFall(x, z, -120, 130, -330, -238, 78)); // first patch
+  d = Math.max(d, 0.95 * _rectFall(x, z, -130, 140, -468, -378, 78)); // second patch
+  d = Math.max(d, 1.0 * _rectFall(x, z, -170, 170, -1010, -512, 78)); // hidden forest
+  d = Math.max(d, 0.85 * _discFall(x, z, -96, -150, 46, 20)); // Witchwood
+  d = Math.max(d, 0.95 * _discFall(x, z, 300, -262, 58, 22)); // canopy old-growth
+  d = Math.max(d, 0.55 * _discFall(x, z, 158, -72, 40, 18)); // Mushroom Hollow shade
+  d = Math.max(d, 0.8 * _rectFall(x, z, -46, 30, -248, -96, 22)); // thick forest south of meadows
+  // clearings/paths/water/village stay open
+  const open = Math.max(_discFall(x, z, 0, 0, 52, 16),
+    _rectFall(x, z, -34, 34, -96, -30, 14),
+    _discFall(x, z, NORTH.bells.x, NORTH.bells.z, 24, 12),
+    _discFall(x, z, NORTH.hollow.x, NORTH.hollow.z, 30, 14),
+    _discFall(x, z, GROVE.x, GROVE.z, 30, 12),
+    _discFall(x, z, LAKE.x, LAKE.z, 48, 14));
+  return clamp(d * (1 - open * 0.92), 0, 1);
+}
+function mapRevealAt(x, z, areas) {
+  let r = 0;
+  for (const rg of MAP_REGIONS) {
+    if (!(areas && areas[rg.id]) && rg.id !== "village") continue;
+    const d = Math.hypot(x - rg.x, z - rg.z);
+    r = Math.max(r, 1 - smoothstep(rg.r * 0.85, rg.r * 1.9, d));
+  }
+  return r;
+}
+const _mix3 = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
+function mapTerrainColor(x, z, areas, seasonId) {
+  const h = terrainHeightAt(x, z);
+  const gx = terrainHeightAt(x + 3, z) - h, gz = terrainHeightAt(x, z + 3) - h;
+  // height palette mirrors the 3D terrain vertex colours
+  let c = _mix3([105, 189, 99], [143, 212, 122], clamp((h + 1) / 5, 0, 1));
+  c = _mix3(c, [185, 217, 138], clamp((h - 4) / 7, 0, 1));
+  const slope = Math.abs(gx) + Math.abs(gz);
+  if (slope > 1.1) c = _mix3(c, [154, 149, 140], clamp((slope - 1.1) / 2.2, 0, 0.8)); // rock
+  if (h > 9) c = _mix3(c, [168, 172, 160], clamp((h - 9) / 8, 0, 0.7)); // rim foothills
+  // biome tints (region identity, still fogged until visited)
+  c = _mix3(c, [63, 143, 87], 0.5 * _discFall(x, z, HOLLOW.x, HOLLOW.z, 36, 16));
+  c = _mix3(c, [52, 110, 72], 0.55 * _discFall(x, z, -96, -150, 48, 20)); // Witchwood
+  c = _mix3(c, [168, 150, 205], 0.5 * _discFall(x, z, -292, -205, 56, 22)); // Crystal Cave
+  c = _mix3(c, [214, 238, 248], 0.72 * _discFall(x, z, -285, -430, 60, 24)); // Frozen Garden
+  c = _mix3(c, [120, 104, 168], 0.55 * _discFall(x, z, 292, 42, 58, 24)); // Starlit Shore twilight
+  c = _mix3(c, [38, 102, 66], 0.55 * _discFall(x, z, 300, -262, 60, 24)); // Canopy
+  c = _mix3(c, [44, 112, 70], 0.5 * _rectFall(x, z, -170, 170, -1010, -512, 78)); // Hidden Forest
+  c = _mix3(c, [150, 226, 150], 0.45 * _rectFall(x, z, -34, 34, -96, -30, 16)); // Meadows
+  for (const f of MAP_FIELDS)
+    if (Math.abs(x - f.x) < f.w / 2 && Math.abs(z - f.z) < f.d / 2 && seasonId !== "winter")
+      c = _mix3(c, f.color, 0.62);
+  // forest canopy darkens the land where trees actually stand
+  c = _mix3(c, [34, 96, 58], forestDensityAt(x, z) * 0.62);
+  // sandy shores + stream banks
+  const w = waterAt(x, z, true);
+  if (w.id) c = _mix3(c, seasonId === "winter" && /pond|lake/.test(w.id) ? [220, 240, 250] : [110, 190, 225], 0.9);
+  else if (h < 0.25 && (Math.hypot((x - LAKE.x) / LAKE.rx, (z - LAKE.z) / LAKE.rz) < 1.25
+      || Math.hypot((x - NORTH.lake.x) / NORTH.lake.rx, (z - NORTH.lake.z) / NORTH.lake.rz) < 1.25
+      || Math.hypot((x - NORTH.silverLake.x) / NORTH.silverLake.rx, (z - NORTH.silverLake.z) / NORTH.silverLake.rz) < 1.25))
+    c = _mix3(c, [233, 216, 168], 0.65);
+  if (z > 92) c = _mix3(c, [96, 178, 220], smoothstep(92, 104, z)); // south sea
+  else if (z > 84) c = _mix3(c, [238, 220, 178], smoothstep(84, 92, z) * 0.8); // sand
+  // seasons on the map match seasons in the world
+  if (seasonId === "winter") c = _mix3(c, [232, 242, 248], w.id ? 0.25 : 0.55);
+  else if (seasonId === "autumn") c = _mix3(c, [222, 170, 96], forestDensityAt(x, z) * 0.45);
+  // hillshade: light from the story-northwest, relief readable at a glance
+  const shade = clamp(1 - (gx * 0.55 + gz * 0.8) * 0.16, 0.72, 1.22);
+  c = c.map(v => clamp(v * shade, 0, 255));
+  // fog of unvisited land: mist over real terrain, never blank circles
+  const noise = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453;
+  const nv = (noise - Math.floor(noise) - 0.5) * 13; // ground texture
+  c = [c[0] + nv, c[1] + nv, c[2] + nv * 0.6];
+  const reveal = mapRevealAt(x, z, areas);
+  const mist = [206, 216, 205];
+  const fogged = _mix3(mist, c.map(v => clamp(v * 0.92 + 18, 0, 255)), 0.34);
+  return _mix3(fogged, c, reveal);
+}
+/* lb00048 world edge: what the rim is made of, for Wick's line + harness */
+function edgeKindAt(x, z) {
+  if (z > WORLD_BOUNDS.maxZ - 6) return "sea";
+  if (z < WORLD_BOUNDS.minZ + 8) return "forest-mountains";
+  if (Math.abs(x) > WORLD_BOUNDS.maxX - 8) return "forest-mountains";
+  return null;
+}
+
 /* lb00020 multiple quests active at once: main + side run in parallel,
    side quests never block main. Pure state read for the harness.
    state: active | done | locked. Journal lists ALL of them. */
@@ -869,8 +1014,8 @@ function doorWallBlocks(house, x, z, doorOpen) {
   }
   return true;
 }
-function resolveColliders(x, z, colliders, playerR = 0.42, maxCorrection = 0.14) {
-  for (let pass = 0; pass < 2; pass++)
+function resolveColliders(x, z, colliders, playerR = 0.42, maxCorrection = 0.32) { // lb00048: slide, never trap
+  for (let pass = 0; pass < 3; pass++)
     for (const c of colliders) {
       if (c.gate && !c.gate(x, z)) continue; // doorway corridor when open
       const dx = x - c.x, dz = z - c.z, min = c.r + playerR;
@@ -1383,7 +1528,7 @@ const WORLD_R = 42;
   }
   geo.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
   const ground = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }));
-  ground.receiveShadow = true; scene.add(ground);
+  ground.receiveShadow = true; ground.userData.ground = true; scene.add(ground);
 }
 // Winding path: overlapping flattened discs along a curve
 {
@@ -1428,6 +1573,9 @@ for (let i = 0; i < 18; i++) {
 // Trees: bent tapered trunk + branches reaching into joined canopy blobs
 const canopySway = [];
 function makeTree(x, z, scale = 1, hueShift = 0, big = false, simple = false, opts = {}) {
+  if (!opts.keep && !clearOfRoutes(x, z, 6.5)) { // lb00048: never on a route
+    const empty = new THREE.Group(); empty.position.set(x, terrainHeightAt(x, z), z); return empty;
+  }
   const g = new THREE.Group(); g.position.set(x, terrainHeightAt(x, z), z); g.scale.setScalar(scale);
   const bark = mat(opts.faded ? 0x8b8d90 : 0x8a6248), barkDark = mat(opts.faded ? 0x74777c : 0x75513c);
   const trunkGeo = new THREE.CylinderGeometry(0.34, 0.62, 3.4, 10, 6);
@@ -1473,6 +1621,14 @@ function makeTree(x, z, scale = 1, hueShift = 0, big = false, simple = false, op
 // lb00010 house rules: open land, door+windows+garden, solid walls,
 // entry only through the door mechanism. Registry audited in harness.
 const HOUSE_DEFS = [];
+/* lb00048 building audit (Akito): NO decorative doorless/windowless
+   buildings, distant or near. Every building registers here with door,
+   window count (all sides — backs included), garden and owner; the
+   harness asserts the whole registry. Interior pads are not buildings:
+   they render only while she is inside them. */
+const BUILDING_AUDIT = [];
+const registerBuilding = (name, kind, x, z, door, windows, garden, owner) =>
+  BUILDING_AUDIT.push({ name, kind, x, z, door, windows, garden, owner });
 const DOORS = []; // {pivot, open, swing, house} — every house door, hinged
 function houseGarden(g, radius) {
   for (let i = 0; i < 14; i++) {
@@ -1549,7 +1705,9 @@ function makeHouse(x, z, rotY, wallColor, roofColor) {
   winAt(-1.85, 2.35, 2.44, 0); winAt(1.85, 2.35, 2.44, 0);
   winAt(-2.84, 2.35, 0, -Math.PI / 2); winAt(2.84, 2.35, 0, Math.PI / 2);
   winAt(0, 4.75, 2.5, 0);
+  winAt(-1.5, 2.35, -2.44, Math.PI); winAt(1.5, 2.35, -2.44, Math.PI); // lb00048 back windows
   houseGarden(g, 3.6);
+  def.audit = { door: true, windows: 7, garden: true };
   def.g = g;
   scene.add(g);
   addCollider(x, z, 3.0, (px, pz) => doorWallBlocks(def, px, pz, def.door.open));
@@ -1812,6 +1970,7 @@ const petalMeshes = petalSpots.map(([x, z], i) => {
     p.scale.set(1.3, 0.3, 0.75); p.rotation.y = -a; g.add(p);
   }
   g.add(mesh(new THREE.SphereGeometry(0.18, 12, 10), mat(0xffd166, { emissive: 0xffb84d, emissiveIntensity: 0.9 }), 0, 1.05, 0, false));
+  g.add(makeNameLabel("🌙 Moonpetal"));
   g.visible = false; scene.add(g);
   return { g, x, z, i, taken: S.petalsCollected.includes(i) };
 });
@@ -2074,11 +2233,27 @@ function makeTreasureChest(x, z, rotY, id) {
   journeyChests.push(entry);
   return entry;
 }
+/* lb00048: floating name label — a smiley water-drop with no name read as
+   decoration. Every pickup/creature says what it is before you reach it. */
+function makeNameLabel(text, y = 2.05, scale = 2.7) {
+  const cv = document.createElement("canvas"); cv.width = 384; cv.height = 96;
+  const c = cv.getContext("2d");
+  c.font = "bold 44px system-ui, sans-serif"; c.textAlign = "center";
+  c.lineWidth = 9; c.strokeStyle = "rgba(60,35,90,0.85)";
+  c.strokeText(text, 192, 60); c.fillStyle = "#fff3c9"; c.fillText(text, 192, 60);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: new THREE.CanvasTexture(cv), transparent: true, depthTest: false }));
+  sp.scale.set(scale, scale / 4, 1); sp.position.y = y; sp.renderOrder = 30;
+  return sp;
+}
+const PICKUP_LABELS = { dewdrop: "💧 Dewdrop", clover: "🍀 Lucky Clover",
+  bubble: "🫧 Song Bubble", apple: "🍎 Apple", page: "📄 Lost Page" };
 function makePickup(kind, x, z, i, build) {
   const g = new THREE.Group(); g.position.set(x, terrainHeightAt(x, z), z); scene.add(g);
   const glow = mesh(new THREE.SphereGeometry(0.55, 16, 12),
     new THREE.MeshBasicMaterial({ color: 0xfff3b0, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false }), 0, 1.0, 0, false);
   g.add(glow); build(g);
+  if (PICKUP_LABELS[kind]) g.add(makeNameLabel(PICKUP_LABELS[kind]));
   return { g, x, z, i, kind };
 }
 const dewdropPickups = [[-12, -15.5], [-20.5, -24.5], [-12.5, -27]].map(([x, z], i) =>
@@ -2139,7 +2314,7 @@ const bees = [];
   }
   geo.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
   const ground = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }));
-  ground.scale.x = 0.78; ground.position.set(0, -0.045, -62); ground.receiveShadow = true; scene.add(ground);
+  ground.scale.x = 0.78; ground.position.set(0, -0.045, -62); ground.receiveShadow = true; ground.userData.ground = true; scene.add(ground);
 
   // old road south + faint spurs to dead ends (chest / lore / rainbow foot)
   const dummy = new THREE.Object3D(), col = new THREE.Color();
@@ -2259,7 +2434,7 @@ const bees = [];
     wm.add(mesh(new THREE.SphereGeometry(0.26, 12, 10), mat(0xf2c14e), 0, 8.45, 0));
     const door = mesh(new THREE.CylinderGeometry(0.55, 0.55, 1.7, 16), mat(0x9c6644), 0, 0.85, 2.02);
     door.scale.z = 0.32; wm.add(door);
-    [[-1.15, 3.4, 1.55, -0.65], [1.15, 3.4, 1.55, 0.65], [0, 5.2, 1.62, 0]].forEach(([wx, wy, wz, ry]) => {
+    [[-1.15, 3.4, 1.55, -0.65], [1.15, 3.4, 1.55, 0.65], [0, 5.2, 1.62, 0], [0, 3.6, -1.85, Math.PI]].forEach(([wx, wy, wz, ry]) => {
       const win = new THREE.Group(); win.position.set(wx, wy, wz); win.rotation.y = ry; wm.add(win);
       win.add(mesh(new THREE.TorusGeometry(0.4, 0.09, 10, 22), mat(0xffffff)));
       win.add(mesh(new THREE.CircleGeometry(0.4, 22),
@@ -2275,6 +2450,7 @@ const bees = [];
     }
     windmillBlades.add(mesh(new THREE.SphereGeometry(0.34, 16, 12), mat(0xf2c14e, { metalness: 0.5, roughness: 0.35 }), 0, 0, 0.12));
     houseGarden(wm, 3.1); // every building: windows + door + garden (lb00019)
+    registerBuilding("The Windmill", "windmill", 21, -71, true, 4, true, "Miller Wren");
     addCollider(21, -71, 2.5);
   }
 
@@ -2310,7 +2486,7 @@ const bees = [];
     }
     const sign = new THREE.Group(); sign.position.set(7.5, 0, -88.5); sign.rotation.y = 0.35; scene.add(sign);
     sign.add(mesh(new THREE.CylinderGeometry(0.09, 0.13, 2.6, 9), mat(0x6b4a36), 0, 1.3, 0));
-    const board = makeSignBoard("old-road", "🌲 The Old Road — the forest is listening", { boardH: 1.05, maxBoardW: 4.9 });
+    const board = makeSignBoard("old-road", "🌲 Old Road north → forest patches, streams, Silverhoof Hollow", { boardH: 1.05, maxBoardW: 4.9 });
     board.position.set(0, 2.3, 0.22) // lb00011 post behind board; sign.add(board);
     addCollider(7.5, -88.5, 0.4);
   }
@@ -2519,13 +2695,21 @@ const mabel = makeFairy();
     stall.add(mesh(new THREE.SphereGeometry(0.17, 12, 10), mat(0xe24a5b), 0.6 + (i % 3) * 0.36, 1.3 + Math.floor(i / 3) * 0.28, 0.42, false));
   const board = makeSignBoard("tobin-market", "🧺 Tobin's Market", { boardH: 0.62, maxBoardW: 2.9 });
   board.position.set(0, 2.45, 0.78); stall.add(board);
+  [-1.9, 1.9].forEach(px => { // planter garden flanking the open front
+    stall.add(mesh(new THREE.CylinderGeometry(0.34, 0.42, 0.55, 12), mat(0xc75146), px, 0.28, 0.75));
+    stall.add(mesh(new THREE.SphereGeometry(0.42, 12, 10), mat(0x57b86b), px, 0.82, 0.75, false));
+    stall.add(mesh(new THREE.SphereGeometry(0.16, 10, 8), mat(0xff8fa3), px + 0.2, 1.12, 0.85, false));
+  });
+  registerBuilding("Tobin's Market stall", "stall-open-front", 12.2, 1.5, true, 0, true, "Tobin");
   addCollider(12.2, 1.5, 1.9);
   mabel.g.position.set(11.2, 2.0, 0.2); mabel.g.rotation.y = 2.2; scene.add(mabel.g);
 }
 
 /* ---- Fairy-house interior: Granny Wren's cozy room (enter via the door) ---- */
 const INT = { x: 340, z: -340 }; // lb00010: interior pad far outside the world (was in the stream at 90,20 — popped in, contents visible, walls walk-through)
-let interiorRoom = null; // always rendered at its far pad; fog + distance occlude it, contents never visible before walls
+let interiorRoom = null; // lb00048: renders ONLY while she is inside (no distant doorless boxes)
+const INTERIOR_ROOMS = []; // {room, pad:[x,z], extras:[objects]}
+window.__interiorRooms = INTERIOR_ROOMS;
 const granny = makeFairy({ dress: 0xe2725b, hair: 0xe8e8f0, glasses: true, teacup: true, scale: 1.22 }); // old woman, teacup in hand
 {
   const room = new THREE.Group(); room.position.set(INT.x, 0, INT.z); scene.add(room); interiorRoom = room;
@@ -2647,7 +2831,9 @@ const granny = makeFairy({ dress: 0xe2725b, hair: 0xe8e8f0, glasses: true, teacu
   for (let wz = -5.6; wz <= 5.6; wz += 1.4) { addCollider(INT.x - 7.5, INT.z + wz, 0.78); addCollider(INT.x + 7.5, INT.z + wz, 0.78); }
   addCollider(INT.x + 4.6, INT.z - 5.2, 1.5); // fireplace
   granny.g.position.set(INT.x - 2.6, 1.9, INT.z - 2.2); granny.g.rotation.y = 0.8; scene.add(granny.g);
-  makeTreasureChest(INT.x + 5.9, INT.z + 4.3, -2.2, "grannyRoom");
+  interiorRoom.userData.managedInterior = true;
+  INTERIOR_ROOMS.push({ room: interiorRoom, pad: [INT.x, INT.z], extras: [granny.g] });
+  INTERIOR_ROOMS[0].extras.push(makeTreasureChest(INT.x + 5.9, INT.z + 4.3, -2.2, "grannyRoom").g);
 }
 
 /* lb00014 (Akito, critical): Aurelia + grove REMOVED from the world entirely
@@ -2724,7 +2910,90 @@ const ROUTE = [[26, -62], [48, -58], [70, -62], [streamCenterX(-64), -64],
     geo.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
     geo.computeVertexNormals();
     const ground = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }));
-    ground.position.set(35, 0, -150); ground.receiveShadow = true; scene.add(ground);
+    ground.position.set(35, 0, -150); ground.receiveShadow = true; ground.userData.ground = true; scene.add(ground);
+  }
+
+
+  /* lb00048 north terrain apron: the big heightfield ends at z=-775, but
+     the Hidden Forest, Silverhoof and the grove run to z=-1080 — walking
+     north the ground simply stopped and sky-blue showed through, trees
+     floating on blue (Akito, spring). This apron carries the same
+     heightfield + vertex colours to the rim and beyond the bounds. */
+  {
+    const geo = new THREE.PlaneGeometry(820, 470, 150, 86);
+    geo.rotateX(-Math.PI / 2);
+    const pos = geo.attributes.position, colors = [];
+    const cLow = new THREE.Color(0x4d9c58), cMid = new THREE.Color(0x69bd63),
+      cHigh = new THREE.Color(0x9fd47a), cRock = new THREE.Color(0x9a958c),
+      cSand = new THREE.Color(0xe9d8a8), tmp = new THREE.Color();
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), z = pos.getZ(i) - 955;
+      const h = terrainHeightAt(x, z);
+      pos.setY(i, h - 0.09);
+      const slope = Math.abs(terrainHeightAt(x + 2.2, z) - h) + Math.abs(terrainHeightAt(x, z + 2.2) - h);
+      tmp.copy(cLow).lerp(cMid, clamp((h + 1) / 5, 0, 1)).lerp(cHigh, clamp((h - 4) / 7, 0, 1));
+      const n = 0.5 + 0.5 * Math.sin(x * 0.16 + z * 0.13) * Math.cos(z * 0.11 - x * 0.09);
+      tmp.offsetHSL(0, 0, (n - 0.5) * 0.045);
+      if (slope > 0.85) tmp.lerp(cRock, clamp((slope - 0.85) / 1.4, 0, 0.8));
+      const sl = Math.hypot((x - NORTH.silverLake.x) / NORTH.silverLake.rx, (z - NORTH.silverLake.z) / NORTH.silverLake.rz);
+      if (sl < 1.22 && h < 0.4) tmp.lerp(cSand, 0.75);
+      colors.push(tmp.r, tmp.g, tmp.b);
+    }
+    geo.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+    geo.computeVertexNormals();
+    const ground = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }));
+    ground.position.set(0, 0, -955); ground.receiveShadow = true; ground.userData.ground = true;
+    scene.add(ground);
+  }
+  /* lb00048 natural edge: forested foothills + mountains ring the land,
+     sea to the south. Instanced (3 draw calls), trees rooted on the
+     heightfield, colliders where the rim trees stand — she meets forest
+     and slope, never an invisible wall. */
+  {
+    let eseed = 424242;
+    const erand = (a, b) => { eseed = (eseed * 1664525 + 1013904223) >>> 0; return a + (eseed / 4294967296) * (b - a); };
+    const pineSpots = [], mtnSpots = [];
+    for (let z = -1078; z <= 78; z += 7.5) { // east + west rim forest
+      pineSpots.push([WORLD_BOUNDS.maxX + erand(3, 15), z + erand(-3, 3), erand(1.7, 2.8)]);
+      pineSpots.push([WORLD_BOUNDS.minX - erand(3, 15), z + erand(-3, 3), erand(1.7, 2.8)]);
+    }
+    for (let x = -342; x <= 342; x += 7.5) // north rim forest
+      pineSpots.push([x + erand(-3, 3), WORLD_BOUNDS.minZ - erand(3, 15), erand(1.8, 3.0)]);
+    for (let z = -1060; z <= 60; z += 42) { // mountains behind the forest
+      mtnSpots.push([WORLD_BOUNDS.maxX + erand(46, 86), z + erand(-14, 14), erand(30, 52), erand(34, 58)]);
+      mtnSpots.push([WORLD_BOUNDS.minX - erand(46, 86), z + erand(-14, 14), erand(30, 52), erand(34, 58)]);
+    }
+    for (let x = -330; x <= 330; x += 42)
+      mtnSpots.push([x + erand(-14, 14), WORLD_BOUNDS.minZ - erand(46, 86), erand(32, 54), erand(36, 60)]);
+    const dummy = new THREE.Object3D(), col = new THREE.Color();
+    const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.32, 0.58, 3.6, 8), mat(0x6e5138), pineSpots.length);
+    const canopies = new THREE.InstancedMesh(new THREE.ConeGeometry(2.1, 6.4, 9), mat(0xffffff), pineSpots.length);
+    const pineGreens = [0x2f7d4f, 0x256b43, 0x35794e, 0x3f8f57];
+    pineSpots.forEach(([x, z, sc], i) => {
+      const y = terrainHeightAt(x, z);
+      dummy.rotation.set(0, erand(0, 3), 0); dummy.scale.setScalar(sc);
+      dummy.position.set(x, y + 1.8 * sc, z); dummy.updateMatrix(); trunks.setMatrixAt(i, dummy.matrix);
+      dummy.position.set(x, y + (3.6 + 3.0) * sc, z); dummy.updateMatrix(); canopies.setMatrixAt(i, dummy.matrix);
+      canopies.setColorAt(i, col.setHex(pineGreens[i % 4]));
+      if (Math.abs(Math.abs(x) - WORLD_BOUNDS.maxX) < 9 || Math.abs(z - WORLD_BOUNDS.minZ) < 9)
+        addCollider(x, z, 1.5 * sc); // rim trees are solid where they stand
+    });
+    trunks.userData.noCull = canopies.userData.noCull = true;
+    scene.add(trunks, canopies);
+    const mtns = new THREE.InstancedMesh(new THREE.ConeGeometry(1, 1, 7), mat(0xffffff, { flatShading: true, roughness: 1 }), mtnSpots.length);
+    mtnSpots.forEach(([x, z, r, hgt], i) => {
+      dummy.rotation.set(0, erand(0, 3), 0); dummy.scale.set(r, hgt, r);
+      dummy.position.set(x, terrainHeightAt(x, z) + hgt / 2 - 4, z); dummy.updateMatrix();
+      mtns.setMatrixAt(i, dummy.matrix);
+      mtns.setColorAt(i, col.setHex([0x6f9a8c, 0x7fa8a0, 0x5f8f7d, 0x86a8b8][i % 4]));
+    });
+    mtns.userData.noCull = true; scene.add(mtns);
+    // south sea + sand shore beyond the dunes
+    const sea = mesh(new THREE.PlaneGeometry(980, 240), mat(0x5fb6dd, { roughness: 0.35 }), 0, 0.32, 218, false);
+    sea.rotation.x = -Math.PI / 2; sea.userData.ground = true; scene.add(sea);
+    const sand = mesh(new THREE.PlaneGeometry(980, 26), mat(0xeeddB2, { roughness: 1 }), 0, 0.3, 96, false, true);
+    sand.rotation.x = -Math.PI / 2; sand.userData.ground = true; scene.add(sand);
+    window.__edgeVisuals = { pines: pineSpots.length, mountains: mtnSpots.length };
   }
 
   /* --- distant mountains ring + far landmarks, fog-softened --- */
@@ -2757,12 +3026,12 @@ const ROUTE = [[26, -62], [48, -58], [70, -62], [streamCenterX(-64), -64],
     for (const [x1, x2, z1, z2] of belts)
       for (let i = 0; i < 95; i++) {
         const x = srand(x1, x2), z = srand(z1, z2);
-        if (!inCore(x, z) && !inWater(x, z) && !nearRoute(x, z, 8)
+        if (!inCore(x, z) && !inWater(x, z) && clearOfRoutes(x, z, 8.5)
           && Math.hypot(x - HOLLOW.x, z - HOLLOW.z) > 30) spots.push([x, z, srand(1.5, 2.6)]);
       }
     for (let i = 0; i < 240; i++) { // open-country scatter, sparse
       const x = srand(-172, 242), z = srand(-152, 65);
-      if (!inCore(x, z) && !inWater(x, z) && !nearRoute(x, z, 7)
+      if (!inCore(x, z) && !inWater(x, z) && clearOfRoutes(x, z, 8)
         && Math.hypot(x - HOLLOW.x, z - HOLLOW.z) > 27
         && Math.hypot(x + 140, z - 42) > 13) spots.push([x, z, srand(1.1, 1.9)]);
     }
@@ -2795,7 +3064,7 @@ const ROUTE = [[26, -62], [48, -58], [70, -62], [streamCenterX(-64), -64],
     let ri = 0;
     while (ri < 190) {
       const x = srand(-172, 242), z = srand(-152, 65);
-      if (inCore(x, z) || nearRoute(x, z, 4.5)) continue;
+      if (inCore(x, z) || !clearOfRoutes(x, z, 5.5)) continue;
       const s = srand(0.35, 1.7);
       dummy.position.set(x, terrainHeightAt(x, z) + s * 0.32, z);
       dummy.rotation.set(srand(0, 3), srand(0, 3), srand(0, 3));
@@ -2944,12 +3213,13 @@ const ROUTE = [[26, -62], [48, -58], [70, -62], [streamCenterX(-64), -64],
       mat(0xf2c14e, { metalness: 0.6, roughness: 0.3, emissive: 0x8a5f10, emissiveIntensity: 0.25 }), 0, 14.6, 0));
     const door = mesh(new THREE.CylinderGeometry(0.8, 0.8, 2.4, 14), mat(0x6b4a36), 0, 1.2, 2.85);
     door.scale.z = 0.35; tower.add(door);
-    [[-1.6, 6, 2.2], [1.7, 9, 1.9], [0, 3.4, 2.95]].forEach(([wx, wy, wz]) => {
+    [[-1.6, 6, 2.2], [1.7, 9, 1.9], [0, 3.4, 2.95], [0, 7.5, -2.5], [-2.6, 4.5, 0], [2.6, 5.5, 0]].forEach(([wx, wy, wz]) => { // lb00048 all sides
       const win = mesh(new THREE.CircleGeometry(0.55, 16),
         mat(0xffdf8e, { emissive: 0xffb84d, emissiveIntensity: 1.15 }), wx, wy, wz, false);
       win.rotation.y = Math.atan2(wx, wz); tower.add(win);
     });
     houseGarden(tower, 4.1);
+    registerBuilding("Silent Bell Tower", "tower", tx, tz, true, 6, true, "Keeper Bellamy");
     addCollider(tx, tz, 3.4);
   }
 
@@ -2979,7 +3249,7 @@ const ROUTE = [[26, -62], [48, -58], [70, -62], [streamCenterX(-64), -64],
     doorway.scale.z = 0.3; g.add(doorway);
     const doorEntry = { pivot: doorPivot, open: false, swing: 0, house: def };
     def.door = doorEntry; DOORS.push(doorEntry);
-    [[-1.05, 1.55, 1.22, -0.65], [1.05, 1.55, 1.22, 0.65]].forEach(([wx, wy, wz, ry]) => {
+    [[-1.05, 1.55, 1.22, -0.65], [1.05, 1.55, 1.22, 0.65], [0, 1.7, -1.45, Math.PI]].forEach(([wx, wy, wz, ry]) => { // lb00048 +back
       const win = new THREE.Group(); win.position.set(wx, wy, wz); win.rotation.y = ry; g.add(win);
       win.add(mesh(new THREE.TorusGeometry(0.38, 0.08, 10, 20), mat(0x9c6644)));
       const glassM = mat(0xffdf8e, { emissive: 0xffb84d, emissiveIntensity: 0.8 });
@@ -2987,6 +3257,7 @@ const ROUTE = [[26, -62], [48, -58], [70, -62], [streamCenterX(-64), -64],
       win.add(mesh(new THREE.CircleGeometry(0.38, 20), glassM, 0, 0, 0.01, false));
     });
     houseGarden(g, 2.1);
+    def.audit = { door: true, windows: 3, garden: true };
     def.g = g;
     addCollider(x, z, 2.0 * s, (px, pz) => doorWallBlocks(def, px, pz, def.door.open));
     return g;
@@ -3040,7 +3311,7 @@ const ROUTE = [[26, -62], [48, -58], [70, -62], [streamCenterX(-64), -64],
     doorway.scale.z = 0.3; g.add(doorway);
     const doorEntry = { pivot: door, open: false, swing: 0, house: def };
     def.door = doorEntry; DOORS.push(doorEntry);
-    [[-1.25, 1.9, 1.5, -0.75], [1.3, 2.25, 1.42, 0.8], [0.2, 3.1, 1.62, 0.12]].forEach(([px, py, pz, ry]) => {
+    [[-1.25, 1.9, 1.5, -0.75], [1.3, 2.25, 1.42, 0.8], [0.2, 3.1, 1.62, 0.12], [0, 2.0, -1.95, Math.PI]].forEach(([px, py, pz, ry]) => {
       const win = new THREE.Group(); win.position.set(px, py, pz); win.rotation.y = ry; g.add(win);
       win.add(mesh(new THREE.TorusGeometry(0.44, 0.09, 10, 20), mat(0x5a3a6c)));
       const glassM = mat(0xb8ffd9, { emissive: 0x4ad8a8, emissiveIntensity: 1.5 });
@@ -3053,6 +3324,7 @@ const ROUTE = [[26, -62], [48, -58], [70, -62], [streamCenterX(-64), -64],
         mat([0xc77dff, 0x4ad8a8, 0xff8fa3][k], { emissive: [0x8c4ad8, 0x2a9c74, 0xd85a74][k], emissiveIntensity: 0.9 }),
         dx, 0.32, 2.25, false)));
     houseGarden(g, 2.9);
+    def.audit = { door: true, windows: 4, garden: true };
     for (let k = 0; k < 6; k++) {
       const a = -2.4 + k * 0.42;
       const post = mesh(new THREE.BoxGeometry(0.12, 0.95, 0.12), mat(0x7d5a40),
@@ -3068,6 +3340,11 @@ const ROUTE = [[26, -62], [48, -58], [70, -62], [streamCenterX(-64), -64],
   window.__interiors = INTERIORS;
   const decorateHouseDoor = i => {
     const h = HOUSE_DEFS[i]; if (!h || !h.g) return;
+    if (!h.auditRegistered) { h.auditRegistered = true;
+      registerBuilding((ENTERABLE_HOUSES[i] || {}).owner || h.kind, h.kind, h.x, h.z,
+        !!(h.audit && h.audit.door), (h.audit || {}).windows || 0,
+        !!(h.audit && h.audit.garden), (ENTERABLE_HOUSES[i] || {}).owner || null);
+    }
     const welcome = !!ENTERABLE_HOUSES[i];
     h.windowMats.forEach(m => { m.emissiveIntensity = welcome ? 1.7 : 0.18; });
     if (!welcome) return;
@@ -3112,6 +3389,7 @@ const ROUTE = [[26, -62], [48, -58], [70, -62], [streamCenterX(-64), -64],
   const makeInteriorRoom = i => {
     const info = ENTERABLE_HOUSES[i], [cx, cz] = info.pad;
     const room = new THREE.Group(); room.position.set(cx, 0, cz); scene.add(room);
+    room.userData.managedInterior = true;
     const wood = mat(0x9c6644), woodDark = mat(0x7d4f33), wallM = mat(info.wall || 0xffe8f0);
     for (let k = 0; k < 9; k++)
       room.add(mesh(new THREE.BoxGeometry(15, 0.12, 1.28), mat(k % 2 ? 0xb8845a : 0xa8764e), 0, -0.06, -5.2 + k * 1.3, false, true));
@@ -3190,7 +3468,8 @@ const ROUTE = [[26, -62], [48, -58], [70, -62], [streamCenterX(-64), -64],
     addCollider(cx + 4.6, cz - 5.2, 1.5);
     const host = makeFairy(info.look || {});
     host.g.position.set(cx - 2.6, 1.9, cz - 2.2); host.g.rotation.y = 0.8; scene.add(host.g);
-    makeTreasureChest(cx + 5.9, cz + 4.3, -2.2, info.chest);
+    const chestEntry = makeTreasureChest(cx + 5.9, cz + 4.3, -2.2, info.chest);
+    INTERIOR_ROOMS.push({ room, pad: [cx, cz], extras: [host.g, chestEntry.g] });
     // theme props: the room reflects its owner + region (lb00019)
     const theme = info.theme || "";
     if (theme === "potions" || theme === "bakery" || theme === "feast") {
@@ -3255,11 +3534,11 @@ const ROUTE = [[26, -62], [48, -58], [70, -62], [streamCenterX(-64), -64],
     "🪧 The Hollow Path Sign", "East across the wide land, over the stream, into the shaded dip. Bram bakes there. Mind the glowcaps.");
   expanseSign("mushroom-hollow", 141, -69, 1.2, "🍄 Mushroom Hollow — Bram's Bakery",
     "🪧 The Hollow Sign", "Feast folk live here. Recipes are history, paths are promises, and the bakery hearth has been cold since the visiting stopped.");
-  expanseSign("hollow-rise", 184, -57, 0.7, "✨ The Hollow Rise — look far south",
+  expanseSign("hollow-rise", 184, -57, 0.7, "✨ Hollow Rise — high ground; gold glint far south",
     "🪧 The Rise Sign", "From the top you can see the whole south: forest patches to the horizon. Pella swears something gold glints out there.");
-  expanseSign("mirror-lake", 171, -99, 2.6, "🪞 Mirror Lake — still water, patient heron",
+  expanseSign("mirror-lake", 171, -99, 2.6, "🪞 Mirror Lake — Heron fishes here; safe to swim",
     "🪧 The Lake Sign", "The lake shows the sky its own face. Wade the shallows, swim the deep — the water never harms a listener.");
-  expanseSign("bell-tower", -134.5, 39, -0.8, "🔔 The Silent Bell Tower",
+  expanseSign("bell-tower", -134.5, 39, -0.8, "🔔 Silent Bell Tower — Keeper Bellamy lives here",
     "🪧 The Tower Sign", "The great bell hangs silent above the west hill. Nobody rings it. Nobody comes to listen. Yet.");
 
   /* --- the gold glint, far south in the forest (M6): seen, never reached --- */
@@ -3335,7 +3614,7 @@ const NORTH_ROUTE = [[0, -140], [-8, -186], [7, -226], [-14, -262], [2, -286],
     const patch = (x1, x2, z1, z2, count, s1, s2) => {
       for (let i = 0; i < count; i++) {
         const x = srand(x1, x2), z = srand(z1, z2);
-        if (!nearRoute(x, z, 9) && !inNorthWater(x, z) && !inClearing(x, z)) spots.push([x, z, srand(s1, s2)]);
+        if (clearOfRoutes(x, z, 9) && !inNorthWater(x, z) && !inClearing(x, z)) spots.push([x, z, srand(s1, s2)]);
       }
     };
     patch(-120, 130, -238, -330, 330, 1.7, 2.9);   // first forest patch
@@ -3346,7 +3625,7 @@ const NORTH_ROUTE = [[0, -140], [-8, -186], [7, -226], [-14, -262], [2, -286],
     for (let x = -150; x <= 140; x += 3.4)
       for (let z = -516; z >= -544; z -= 4.2) {
         const jx = x + srand(-1.2, 1.2), jz = z + srand(-1.2, 1.2);
-        if (Math.abs(jx - NORTH.arch.x) < 5 && jz > -524) continue; // arch gap, mist beyond
+        if (clearOfRoutes(jx, jz, 7.5)) continue; // lb00048: arch gap is route-wide
         spots.push([jx, jz, srand(2.2, 3.4)]);
       }
     const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.3, 0.55, 3.4, 8), mat(0x6e5138), spots.length);
@@ -3610,16 +3889,16 @@ const NORTH_ROUTE = [[0, -140], [-8, -186], [7, -226], [-14, -262], [2, -286],
     addCollider(x, z, 0.4);
     expanseSigns.push({ id: "sign-" + id, x, z, y: terrainHeightAt(x, z), title, text, extra });
   };
-  northSign("long-road", 4.5, -196, 2.9, "🌲 The Long Road — forest patches ahead",
+  northSign("long-road", 4.5, -196, 2.9, "🌲 Long Road north → follow the rune-stones",
     "🪧 The Long Road Sign", "Miles and miles of wide land. Rune-stones mark the old road; each hums when the previous was heard. Walk gently, listen often.");
-  northSign("first-patch", -6, -248, 2.7, "🌿 The First Forest Patch — walk softly",
+  northSign("first-patch", -6, -248, 2.7, "🌿 First Forest Patch — Fern the deer lives here",
     "🪧 The First Patch Sign", "Dimmer, quieter, fireflies returning where a listener walks. Someone shy lives in the clearing beyond.");
-  northSign("north-stream", 3.5, -348, 3.0, "💧 The North Stream — stepping stones",
+  northSign("north-stream", 3.5, -348, 3.0, "💧 North Stream — cross on the stepping stones",
     "🪧 The Stream Sign", "Wade the shallows or hop the stones. The water never harms a listener.");
-  northSign("bells", 14, -426, 2.6, "🔔 The Clearing of Bells — listen",
-    "🪧 The Bells Sign", "Wind-chimes hang silent here. Made things that were loved can be talked to, if you whisper kindly.");
-  northSign("hidden-arch", 1.5, -492, 2.95, "🌫️ The Hidden Forest — the road is listening",
-    "🪧 The Arch Sign", "The forest hides what it loves and shows it to listeners. The way in is a thing you learn, not a door you force.");
+  northSign("bells", 14, -426, 2.6, "🔔 Clearing of Bells — talk to the wind chimes",
+    "🪧 The Bells Sign", "Wind chimes hang in the trees here and have gone silent. Walk up to them and talk to them — things that were loved can answer.");
+  northSign("hidden-arch", 1.5, -492, 2.95, "🌫️ Hidden Forest north — follow the pale path",
+    "🪧 The Arch Sign", "Keep going north on the pale path. Follow the silver hoofprints, then the clue signs. Fern the deer waits at the far end.");
 }
 
 
@@ -3657,12 +3936,12 @@ const HOOFPRINTS = [];
     const spots = [];
     for (let i = 0; i < 520; i++) {
       const x = srand(-255, 325), z = srand(-765, -512);
-      if (!nearTrail(x, z, 10) && !inSilverWater(x, z) && !inClear(x, z)) spots.push([x, z, srand(1.5, 3.0)]);
+      if (clearOfRoutes(x, z, 9.5) && !inSilverWater(x, z) && !inClear(x, z)) spots.push([x, z, srand(1.5, 3.0)]);
     }
     for (let x = -160; x <= 220; x += 3.6)
       for (let z = -734; z >= -766; z -= 4.4) {
         const jx = x + srand(-1.2, 1.2), jz = z + srand(-1.2, 1.2);
-        if (Math.abs(jx - NORTH.rune3.x) < 5.5 && jz > -748) continue; // doorway gap
+        if (clearOfRoutes(jx, jz, 7.5)) continue; // lb00048: doorway gap is route-wide
         spots.push([jx, jz, srand(2.3, 3.5)]);
       }
     const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.3, 0.55, 3.4, 8), mat(0x5d4630), spots.length);
@@ -3688,7 +3967,7 @@ const HOOFPRINTS = [];
     let ri = 0;
     while (ri < 150) {
       const x = srand(-255, 325), z = srand(-760, -515);
-      if (nearTrail(x, z, 5) || inClear(x, z, 10)) continue;
+      if (!clearOfRoutes(x, z, 6) || inClear(x, z, 10)) continue;
       const sc = srand(0.35, 2.0);
       dummy.position.set(x, terrainHeightAt(x, z) + sc * 0.32, z);
       dummy.rotation.set(srand(0, 3), srand(0, 3), srand(0, 3));
@@ -3827,30 +4106,56 @@ const HOOFPRINTS = [];
     addCollider(x, z, 0.4);
     expanseSigns.push({ id: "sign-" + id, x, z, y: terrainHeightAt(x, z), title, text, extra });
   };
-  silverSign("silver-stream", 3.5, -562, 3.0, "💧 The Silver Stream — stepping stones",
+  silverSign("silver-stream", 3.5, -562, 3.0, "💧 Silver Stream — cross on the stepping stones",
     "🪧 The Silver Stream Sign", "Silver prints cross here. Wade gentle or hop the stones; the water never harms a listener. Trackers say the far bank is where looking begins.");
   silverSign("silverhoof", 22, -646, 2.7, "🐾 Silverhoof Hollow — trackers live here",
     "🪧 The Silverhoof Sign", "Root-burrows, antler roofs, quiet folk who read the ground. Knock soft. Every door here is welcome.");
-  silverSign("third-stone", 54, -704, 2.8, "🪨 The Third Stone — listen for the chord",
-    "🪧 The Third Stone Sign", "Three stones, one chord. Beyond it, the hidden forest — found by clues, entered by listeners. Not a door to force.");
+  silverSign("third-stone", 54, -704, 2.8, "🪨 Third Rune-Stone — stand close and listen",
+    "🪧 The Third Stone Sign", "Stand close to the stone and listen. Then follow the pale path north through the Hidden Forest, sign to sign.");
   /* lb00031 M12 Hidden Forest interior: dense old forest beyond rune 3,
      clue navigation (silence ring, leaning flowers, drifting fireflies),
      wrong-turn chests, Fern at the gap. Grove/Aurelia NOT built. */
-  for (let i = 0; i < 220; i++) {
-    const x = srand(-240, 320), z = srand(-1060, -745);
-    if (Math.abs(x - 64) < 9 && z > -900) continue; // clue path clear
-    if (Math.hypot(x - 40, z + 980) < 16) continue; // Fern gap clearing
-    if (Math.hypot(x - GROVE.x, z - GROVE.z) < 36) continue; // grove clearing (lb00032)
-    if (Math.abs(x - 40) < 9 && z < -950) continue; // gap -> grove path
-    makeTree(x, z, srand(1.3, 2.2), 0, true, false, { deep: true });
+  { // lb00048: winding clue path kept wide + trees spaced, never trapping
+    const placed = [];
+    for (let i = 0; i < 420 && placed.length < 220; i++) {
+      const x = srand(-240, 320), z = srand(-1060, -745);
+      if (!clearOfRoutes(x, z, 10)) continue; // path corridor stays open
+      if (Math.hypot(x - 40, z + 980) < 16) continue; // Fern gap clearing
+      if (Math.hypot(x - GROVE.x, z - GROVE.z) < 36) continue; // grove clearing
+      if (placed.some(([px, pz]) => Math.hypot(x - px, z - pz) < 8)) continue; // min spacing
+      placed.push([x, z]);
+      makeTree(x, z, srand(1.3, 2.2), 0, true, false, { deep: true });
+    }
+    // the path itself: pale discs winding sign to sign, clue stones glowing
+    const curve = new THREE.CatmullRomCurve3(HIDDEN_PATH.map(([x, z]) => new THREE.Vector3(x, 0, z)));
+    const N = 420, discs = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 14), mat(0xe9d8a8, { roughness: 1 }), N);
+    for (let i = 0; i < N; i++) {
+      const pt = curve.getPoint(i / (N - 1));
+      const x = pt.x + srand(-0.6, 0.6), z = pt.z + srand(-0.6, 0.6);
+      dummy.position.set(x, terrainHeightAt(x, z) + 0.06 + i * 0.00008, z);
+      dummy.rotation.set(-Math.PI / 2, 0, srand(0, 3));
+      dummy.scale.set(srand(1.7, 2.4), srand(1.5, 2.1), 1); dummy.updateMatrix();
+      discs.setMatrixAt(i, dummy.matrix);
+    }
+    discs.receiveShadow = true; scene.add(discs);
+    for (let i = 1; i < 9; i++) { // clue markers alternating sides
+      const pt = curve.getPoint(i / 9), side = i % 2 ? 3.4 : -3.4;
+      const mx = pt.x + side, mz = pt.z;
+      const stone = mesh(new THREE.DodecahedronGeometry(0.55, 0), mat(0x9aa39b, { flatShading: true }),
+        mx, terrainHeightAt(mx, mz) + 0.4, mz);
+      scene.add(stone);
+      scene.add(mesh(new THREE.SphereGeometry(0.17, 10, 8),
+        mat(0xd8f4ff, { emissive: 0x6ab8e8, emissiveIntensity: 1.7 }),
+        mx, terrainHeightAt(mx, mz) + 1.05, mz, false));
+    }
   }
   makeTreasureChest(-70, -860, 0.7, "hiddenRuby");
   makeTreasureChest(150, -940, -0.9, "hiddenSapphire");
-  silverSign("silence-ring", 58, -790, 3.0, "🤫 Walk toward the silence",
+  silverSign("silence-ring", 63, -790, 3.0, "🤫 Keep north on this path — quieter means closer",
     "🪧 The Silence Sign", "Birds go silent in a ring here. Heron's piece: walk toward the silence, not away from it.");
-  silverSign("leaning-flowers", 52, -880, 3.0, "🌸 Flowers lean toward rain-and-roses",
+  silverSign("leaning-flowers", 57, -880, 3.0, "🌸 Keep north — the flowers lean toward the way",
     "🪧 The Leaning Flowers", "Poppy's cousins' piece: the flowers lean toward a scent of rain and roses. Follow the lean.");
-  silverSign("firefly-drift", 46, -950, 3.0, "✨ Fireflies drift one way",
+  silverSign("firefly-drift", 51, -950, 3.0, "✨ Keep north — fireflies drift toward Fern",
     "🪧 The Firefly Drift", "Luma's piece: lantern-light bends here, and fireflies drift one way. Drift with them, gently.");
 }
 
@@ -3909,11 +4214,11 @@ function makeDeerModel() { // Fern at the gap (quality baseline, joined parts)
   // quiet-gap sign (player language, no spoiler before M12)
   const sg = new THREE.Group(); sg.position.set(44.5, terrainHeightAt(44.5, -976), -976); sg.rotation.y = 3.0; scene.add(sg);
   sg.add(mesh(new THREE.CylinderGeometry(0.09, 0.13, 2.0, 9), mat(0x6b4a36), 0, 1.0, 0));
-  const board = makeSignBoard("quiet-gap", "🌿 The Quiet Gap — Fern waits here", { boardH: 1.0, maxBoardW: 5.2 });
+  const board = makeSignBoard("quiet-gap", "🌿 The Quiet Gap — Fern the deer waits here", { boardH: 1.0, maxBoardW: 5.2 });
   board.position.set(0, 2.45, 0.24); sg.add(board); addCollider(44.5, -976, 0.4);
   expanseSigns.push({ id: "sign-quiet-gap", x: 44.5, z: -976, y: terrainHeightAt(44.5, -976),
     title: "🪧 The Quiet Gap Sign",
-    text: "🌿 The Quiet Gap — Fern waits here",
+    text: "🌿 The Quiet Gap — Fern the deer waits here",
     extra: "Fern bows toward the gap and will not enter. Some doors are not doors — they are permissions, earned by listening." });
 }
 { // ring of solid great trees around the grove; entrance only at the gap
@@ -3921,7 +4226,7 @@ function makeDeerModel() { // Fern at the gap (quality baseline, joined parts)
     const a = (i / 26) * Math.PI * 2;
     const x = GROVE.x + Math.sin(a) * 31, z = GROVE.z + Math.cos(a) * 31;
     if (Math.abs(x - GROVE.x) < 7 && z > GROVE.z) continue; // the gap entrance
-    makeTree(x, z, rand(2.4, 3.3), 0, true, false, { deep: true });
+    makeTree(x, z, rand(2.4, 3.3), 0, true, false, { deep: true, keep: true }); // grove ring
   }
   // three leaning trunks block the gap until M12 is complete
   [[-3.4, 0.5], [0, -0.6], [3.4, 0.5]].forEach(([dx, dz], i) => {
@@ -4379,12 +4684,12 @@ function applyMendVisuals() { // lb00033 real visuals (overrides lb00014 stub)
   const sg = new THREE.Group(); sg.position.set(mx + 5.5, terrainHeightAt(mx + 5.5, mz + 4), mz + 4);
   sg.rotation.y = 2.6; scene.add(sg);
   sg.add(mesh(new THREE.CylinderGeometry(0.09, 0.13, 2.0, 9), mat(0x6b4a36), 0, 1.0, 0));
-  const board = makeSignBoard("mother-sunflower", "🌻 Mother Sunflower — she dreams of morning",
+  const board = makeSignBoard("mother-sunflower", "🌻 Mother Sunflower — talk to her; she needs light",
     { boardH: 1.0, maxBoardW: 5.6 });
   board.position.set(0, 2.45, 0.24); sg.add(board); addCollider(mx + 5.5, mz + 4, 0.4);
   expanseSigns.push({ id: "sign-mother-sunflower", x: mx + 5.5, z: mz + 4,
     y: terrainHeightAt(mx + 5.5, mz + 4), title: "🪧 The Mother Sunflower Sign",
-    text: "🌻 Mother Sunflower — she dreams of morning",
+    text: "🌻 Mother Sunflower — talk to her; she needs light",
     extra: "She used to turn with the bell like sunlight, so every flower knew which way was morning. Nobody has sung her awake in a long time. Daisies remember the tune, though." });
   northRefs.motherSunflower = { g, headG, petals, eyesOpen, eyesShut, glowLight, x: mx, z: mz,
     apply(on) {
@@ -4526,11 +4831,11 @@ function applyAct4Visuals() {
   const sg = new THREE.Group(); sg.position.set(228, terrainHeightAt(228, -130), -130);
   sg.rotation.y = 2.2; scene.add(sg);
   sg.add(mesh(new THREE.CylinderGeometry(0.09, 0.13, 2.0, 9), mat(0x6b4a36), 0, 1.0, 0));
-  const board = makeSignBoard("waterfall", "💧 The Waterfall — roots grew while nobody watched",
+  const board = makeSignBoard("waterfall", "💧 The Waterfall — talk to the roots blocking the way",
     { boardH: 1.0, maxBoardW: 5.8 });
   board.position.set(0, 2.45, 0.24); sg.add(board); addCollider(228, -130, 0.4);
   expanseSigns.push({ id: "sign-waterfall", x: 228, z: -130, y: terrainHeightAt(228, -130),
-    title: "🪧 The Waterfall Sign", text: "💧 The Waterfall — roots grew while nobody watched",
+    title: "🪧 The Waterfall Sign", text: "💧 The Waterfall — talk to the roots blocking the way",
     extra: "The waterfall did not break. Roots grew over it while nobody watched, and the River Spirit faded to a voice. Heron remembers. Frogs haul. Listening untangles." });
   northRefs.waterfall = { g, roots, fall, fallM, streaks, foam, mistLight, koi, spirit, spiritLight, x: wx, z: wz,
     apply(on) {
@@ -5450,7 +5755,8 @@ function refreshHud() {
   if (!window.__seasonInit) { window.__seasonInit = true; currentSeason = seasonAt(S.dayFloat); setTimeout(() => applySeason(false), 0); }
   const hs = $("hudSeason"); if (hs) hs.textContent = currentSeason.icon + " " + currentSeason.name + " · Day " + currentSeason.dayOfSeason;
   $("hudGold").textContent = S.inventory.gold;
-  const obj = $("objective"); obj.textContent = objectiveText(); obj.hidden = !S.started;
+  const obj = $("objective"); obj.textContent = "🎯 Next: " + objectiveText(); obj.hidden = !S.started;
+  updateCompass();
   const br = $("hudBracelet"); if (br) br.hidden = !S.bracelet;
   const cb = $("createBtn");
   if (cb) cb.hidden = !(S.act4 && (S.act4.seedling || S.act4.kindling));
@@ -6210,7 +6516,7 @@ const interactables = [...HOUSE_DEFS.map(knockFor),
   })),
   ...PICKUP_DEFS.flatMap(def => def.list.map(pick => ({
     id: "pickup-" + def.kind + pick.i, label: () => def.label,
-    pos: () => new THREE.Vector3(pick.x, 1.0, pick.z), r: 2.6,
+    pos: () => new THREE.Vector3(pick.x, 1.0, pick.z), r: 3.6, priority: 2.2,
     when: () => S.fountainRepaired && !S.journey[def.stateKey].includes(pick.i),
     act: () => collectPickup(def, pick),
   }))),
@@ -6341,7 +6647,7 @@ if (window.__decorateHouseDoor) window.__decorateHouseDoor(HOUSE_DEFS.length - 1
     doorway.scale.z = 0.28; g.add(doorway);
     const doorEntry = { pivot: door, open: false, swing: 0, house: def };
     def.door = doorEntry; DOORS.push(doorEntry);
-    [[-1.5, 1.75, 1.75, -0.72], [1.5, 1.75, 1.75, 0.72], [0, 3.15, 1.95, 0]].forEach(([px, py, pz, ry]) => {
+    [[-1.5, 1.75, 1.75, -0.72], [1.5, 1.75, 1.75, 0.72], [0, 3.15, 1.95, 0], [0, 1.75, -2.3, Math.PI]].forEach(([px, py, pz, ry]) => {
       const win = new THREE.Group(); win.position.set(px, py, pz); win.rotation.y = ry; g.add(win);
       win.add(mesh(new THREE.TorusGeometry(0.46, 0.1, 10, 22), mat(0x7d5a40)));
       const glassM = mat(0xffe6a3, { emissive: 0xffc65c, emissiveIntensity: 1.5 });
@@ -6349,6 +6655,7 @@ if (window.__decorateHouseDoor) window.__decorateHouseDoor(HOUSE_DEFS.length - 1
       win.add(mesh(new THREE.CircleGeometry(0.46, 22), glassM, 0, 0, 0.01, false));
     });
     houseGarden(g, 3.3);
+    def.audit = { door: true, windows: 4, garden: true };
     def.g = g;
     addCollider(x, z, 2.6, (px, pz) => doorWallBlocks(def, px, pz, def.door.open));
     return def;
@@ -7010,7 +7317,7 @@ interactables.push(
     act: () => { AudioMagic.knock(); startDialogue([{ who: "🌾 Miller Wren's note", text: "Knock, knock… a note flutters on the windmill door: “Gone to Tobin's market — flour's in the sacks, help yourself to the view. Back when the visiting is regular. — Wren.” The sails turn, patient as ever." }], new THREE.Vector3(19.9, 3, -69)); } },
   { id: "tower-door", label: () => "🔒 E Knock — the Silent Bell Tower",
     pos: () => new THREE.Vector3(-140, terrainHeightAt(-140, 42) + 1.4, 45.6), r: 4.4,
-    act: () => { AudioMagic.knock(); startDialogue([{ who: "🔔 The Silent Bell Tower", text: "Knock, knock… the great door does not move. Above you the bell hangs silent. This door opens when the kingdom is ready to listen together — not before, and not alone. The garden, though, is glad you came." }], new THREE.Vector3(-140, terrainHeightAt(-140, 42) + 3.2, 45.6)); } },
+    act: () => { AudioMagic.knock(); startDialogue([{ who: "🔔 Silent Bell Tower — Keeper Bellamy lives here", text: "Knock, knock… the great door does not move. Above you the bell hangs silent. This door opens when the kingdom is ready to listen together — not before, and not alone. The garden, though, is glad you came." }], new THREE.Vector3(-140, terrainHeightAt(-140, 42) + 3.2, 45.6)); } },
   { id: "goldie", label: () => "🐠 Talk to Goldie the Goldfish",
     pos: () => new THREE.Vector3(-11.5, 0.6, -20), r: 3.6,
     act: () => { noteFishTalk("goldie"); startDialogue([
@@ -8025,7 +8332,7 @@ interactables.push(
   ...[[278, 34], [304, 28], [310, 48], [274, 52], [294, 62]].map(([x, z], i) => ({
     id: "star-shard-" + i,
     label: () => S.act4.shards.includes(i) ? "⭐ A returned star's resting sand" : "⭐ Pick up the fallen star-shard",
-    pos: () => new THREE.Vector3(x, terrainHeightAt(x, z) + 1, z), r: 3.2,
+    pos: () => new THREE.Vector3(x, terrainHeightAt(x, z) + 1, z), r: 3.6, priority: 2.2,
     act: () => {
       if (S.act4.shards.includes(i)) { toast("⭐ Soft sand where a star waited. It hums a little, remembering."); return; }
       if (S.act3.m14 < 2) { toast("⭐ A fallen star-shard, warm and humming. It waits for a mystic's hands."); return; }
@@ -8313,7 +8620,7 @@ function updatePrompt() {
     for (const p of petalMeshes) {
       if (p.taken) continue;
       const d = Math.hypot(player.position.x - p.x, player.position.z - p.z);
-      if (d < 2.2) { best = { id: "petal" + p.i, label: () => "🌙 Pick up the moonpetal", act: () => collectPetal(p) }; break; }
+      if (d < 3.4) { best = { id: "petal" + p.i, label: () => "🌙 Pick up the moonpetal", act: () => collectPetal(p) }; break; }
     }
   }
   nearest = best;
@@ -8351,11 +8658,11 @@ const ITEM_INFO = {
   lanternOil: { icon: "🏮", name: "Lantern Oil", desc: "For path lanterns and dark places. Wick approves.", usable: false },
   carrot: { icon: "🥕", name: "Carrot", desc: "Biscuit currency. Also a snack.", usable: true },
   seeds: { icon: "🌱", name: "Seeds", desc: "Planting comes later in the story. Keep them safe.", usable: false },
-  dewdrop: { icon: "💧", name: "Dewdrop", desc: "For thirsty grey cousins. Watering is visiting.", usable: false },
-  clover: { icon: "🍀", name: "Lucky Clover", desc: "Biscuit swears luck is visiting the right patches often.", usable: false },
+  dewdrop: { icon: "💧", name: "Dewdrop", desc: "For Poppy's thirsty grey cousins by the village flowers. Bring it to one and talk.", usable: true },
+  clover: { icon: "🍀", name: "Lucky Clover", desc: "Biscuit the rabbit swears luck is visiting the right patches often. Three clovers earn gems.", usable: true },
   apple: { icon: "🍎", name: "Apple", desc: "Bramble the hedgehog, scholar of apples, would love this.", usable: true },
-  songBubble: { icon: "🫧", name: "Song Bubble", desc: "An echo, caught. Pip the frog king needs one.", usable: false },
-  lostPage: { icon: "📄", name: "Lost Page", desc: "Madame Hoot reads lost pages. Returning is the whole spell.", usable: false },
+  songBubble: { icon: "🫧", name: "Song Bubble", desc: "An echo, caught. Bring it to Pip the frog at the meadow pond.", usable: true },
+  lostPage: { icon: "📄", name: "Lost Page", desc: "Bring it to Madame Hoot the owl in Rainbow Meadows. Returning is the whole spell.", usable: true },
   magicGlasses: { icon: "👓", name: "Magic Glasses", desc: "Tier 1: hidden creatures visible — moon rabbits, fox spirits, tree spirits. Press G or tap Glasses to look twice.", usable: true },
   mapFragment: { icon: "🗺️", name: "Pella's Map Fragment", desc: "Hand-drawn: Hollow, rise, lake, and a gold star far south with '???' beside it.", usable: true },
   compass: { icon: "🧭", name: "Compass of Wonder", desc: "Points to the nearest undiscovered wonder. Never to chores. Elder Marigold's gift.", usable: true },
@@ -8450,9 +8757,15 @@ function useItem(key) {
     toast(`🧭 The Compass of Wonder trembles toward ${wonders[0]} — about ${Math.round(wonders[1])} steps of wonder.`);
     return;
   }
+  if (["dewdrop", "clover", "songBubble", "lostPage"].includes(key)) { // quest items: show, don't spend
+    sparkleBurst(player.position.x, 2.2, player.position.z, 0xfff3b0, 50, 1.8);
+    AudioMagic.sparkle(); toast(ITEM_INFO[key].icon + " " + ITEM_INFO[key].desc); return;
+  }
   S.inventory[key]--;
   if (key === "honeyCake") { sparkleBurst(player.position.x, 2.2, player.position.z, 0xff8fa3, 50, 1.6); AudioMagic.blip(true); toast("🍰 Yum! Honey and happiness. (" + S.inventory.honeyCake + " left)"); }
   if (key === "moonpetal") { sparkleBurst(player.position.x, 2.2, player.position.z, 0xfff3b0, 70, 2.2); AudioMagic.sparkle(); toast("🌙 Petals swirl like tiny moons. (" + S.inventory.moonpetal + " left)"); }
+  if (key === "apple") { sparkleBurst(player.position.x, 2.2, player.position.z, 0xff8fa3, 40, 1.4); AudioMagic.blip(true); toast("🍎 Crisp and sweet! (" + S.inventory.apple + " left — Bramble the hedgehog loves these)"); }
+  if (key === "carrot") { sparkleBurst(player.position.x, 2.2, player.position.z, 0xffb84d, 40, 1.4); AudioMagic.blip(true); toast("🥕 Crunch! (" + S.inventory.carrot + " left — Biscuit the rabbit loves these)"); }
   markDirty(); refreshHud(); showBag();
 }
 function showBag() {
@@ -8485,7 +8798,7 @@ function showJournalOld() {
     : `<p class="empty-note">Story Pages you discover by listening will be written here, in your own words.</p>`;
   const heart = kingdomHeart();
   openPanel("📖 " + name() + "'s Journal",
-    `<h3>Quests</h3>${questHtml}${aureliaHtml}<h3>Story Pages</h3>${pages}
+    `<div class="quest active"><b>🎯 Next step</b><p>${objectiveText()}</p><p class="empty-note">Follow the ⭐ compass arrow on screen, or the gold star on the Map. Stuck? Tap Ask Wick.</p></div><h3>Quests</h3>${questHtml}${aureliaHtml}<h3>Story Pages</h3>${pages}
      <h3>Kingdom Heart</h3>
      <div class="heart-meter"><div class="heart-fill" style="width:${Math.round(heart / KINGDOM_HEART_MAX * 100)}%"></div></div>
      <p class="empty-note">${"💛".repeat(heart)}${"🤍".repeat(KINGDOM_HEART_MAX - heart)} ${heart}/${KINGDOM_HEART_MAX} — ${
@@ -8508,55 +8821,239 @@ function showHelpOld() {
     <li>💾 Your story saves itself. Come back any time.</li>
     <li>💛 There is no way to lose. Listen, help, mend.</li></ul>`);
 }
+/* lb00048 terrain map: renders the actual land (hillshade + biome +
+   water + forest + paths) from world data. Drag to pan, wheel/pinch/
+   buttons to zoom. Visited = full colour + names + houses; unvisited =
+   fogged terrain, shape only. Terra Engine core candidate. */
+let mapTerrainCache = null;
+function renderMapTerrain() {
+  const areas = S.journey.areas || {};
+  const key = Object.keys(areas).filter(k => areas[k]).sort().join(",") + "|" + currentSeason.id;
+  if (mapTerrainCache && mapTerrainCache.key === key) return mapTerrainCache.canvas;
+  const W = 248, H = 412; // ~2.9 world units per pixel, smoothed on draw
+  const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+  const ctx = cv.getContext("2d");
+  const img = ctx.createImageData(W, H);
+  for (let py = 0; py < H; py++) {
+    const z = MAP_BOUNDS.minZ + (py / (H - 1)) * (MAP_BOUNDS.maxZ - MAP_BOUNDS.minZ);
+    for (let px = 0; px < W; px++) {
+      const x = MAP_BOUNDS.minX + (px / (W - 1)) * (MAP_BOUNDS.maxX - MAP_BOUNDS.minX);
+      const [r, g, b] = mapTerrainColor(x, z, areas, currentSeason.id);
+      const i = (py * W + px) * 4;
+      img.data[i] = r; img.data[i + 1] = g; img.data[i + 2] = b; img.data[i + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  mapTerrainCache = { key, canvas: cv };
+  return cv;
+}
+let idleHintAt = 0, lastObjectiveKey = "";
+function updateCompass() {
+  const el = $("compass"); if (!el) return;
+  if (!S.started || dialogue || enteringWorld) { el.hidden = true; return; }
+  const t = objectiveTarget();
+  const dx = t.x - player.position.x, dz = t.z - player.position.z;
+  const dist = Math.hypot(dx, dz);
+  // arrow relative to camera facing: up = straight ahead
+  const camYaw = Math.atan2(camera.position.x - player.position.x, camera.position.z - player.position.z);
+  const worldAng = Math.atan2(dx, dz);
+  let rel = worldAng - (camYaw + Math.PI);
+  while (rel > Math.PI) rel -= Math.PI * 2; while (rel < -Math.PI) rel += Math.PI * 2;
+  const arrows = ["⬆️", "↗️", "➡️", "↘️", "⬇️", "↙️", "⬅️", "↖️"];
+  const arrow = arrows[Math.round(((rel + Math.PI) / (Math.PI / 4))) % 8] || "⬆️";
+  el.textContent = dist < 7 ? `⭐ You are here: ${t.label}`
+    : `${arrow} ${t.label} · ${Math.round(dist)} steps`;
+  el.hidden = false;
+  // Wick idle hint: objective unchanged + no progress for ~90s
+  const key = objectiveText();
+  if (key !== lastObjectiveKey) { lastObjectiveKey = key; idleHintAt = performance.now() + 90000; }
+  else if (S.act2.wickJoined && performance.now() > idleHintAt && !dialogue && $("panel").hidden) {
+    idleHintAt = performance.now() + 120000;
+    toast(`🧚 Wick: "Next step — ${objectiveText()} Follow the ⭐ arrow, or tap Ask Wick."`, 6000);
+  }
+}
 function showMap() {
   openPanel("🗺️ The Listening Kingdom", `
-    <canvas id="mapCanvas" width="620" height="560" style="width:100%;border-radius:14px;border:3px solid #c9a689"></canvas>
-    <p class="empty-note">Parchment from Tobin, drawn as you walk. Fog hides where you have not visited yet. 🏡 houses, 🏮 lit lanterns, ▲ you.</p>`);
+    <div class="map-tools">
+      <button type="button" id="mapZoomOut" aria-label="Zoom out">−</button>
+      <button type="button" id="mapZoomIn" aria-label="Zoom in">+</button>
+      <button type="button" id="mapMe">▲ Find me</button>
+      <button type="button" id="mapAll">Whole kingdom</button>
+    </div>
+    <canvas id="mapCanvas" width="880" height="980" style="width:100%;height:min(68dvh,760px);border-radius:14px;border:3px solid #c9a689;touch-action:none;cursor:grab;background:#dfe8d8"></canvas>
+    <p class="empty-note">Drawn from the land itself as you walk it. Drag to pan · pinch or scroll to zoom.
+    Colour and names where you have visited; mist over the rest. ⭐ your next objective · 🏡 houses · 🏮 lit lanterns · ▲ you, facing the way she faces.</p>`);
   const cv = $("mapCanvas"); if (!cv) return;
   const ctx = cv.getContext("2d");
-  const X = x => (x + 280) / 640 * 620, Y = z => (z + 1100) / 1220 * 560; // lb00032: map reaches the grove
-  ctx.fillStyle = "#f3e2b8"; ctx.fillRect(0, 0, 620, 560);
-  ctx.fillStyle = "#b8d9a8"; ctx.fillRect(8, 8, 604, 544);
-  // water
-  ctx.fillStyle = "#8fd0e8";
-  [[LAKE.x, LAKE.z, 40], [NORTH.lake.x, NORTH.lake.z, 34], [-16, -85, 9], [-16, -20, 6]].forEach(([x, z, r]) => {
-    ctx.beginPath(); ctx.ellipse(X(x), Y(z), r, r * 0.62, 0, 0, 7); ctx.fill();
-  });
-  ctx.strokeStyle = "#8fd0e8"; ctx.lineWidth = 5; ctx.beginPath();
-  for (let z = 20; z >= -130; z -= 10) { const px = X(streamCenterX(z)), py = Y(z); z === 20 ? ctx.moveTo(px, py) : ctx.lineTo(px, py); }
-  ctx.stroke();
-  // regions: visited labeled, unvisited fogged
-  for (const r of MAP_REGIONS) {
-    const seen = !!S.journey.areas[r.id] || r.id === "village";
-    if (!seen) {
-      ctx.fillStyle = "rgba(240,238,230,0.92)";
-      ctx.beginPath(); ctx.ellipse(X(r.x), Y(r.z), r.r * 0.95, r.r * 0.8, 0, 0, 7); ctx.fill();
-      ctx.fillStyle = "#9a8a7a"; ctx.font = "bold 20px Georgia"; ctx.textAlign = "center";
-      ctx.fillText("?", X(r.x), Y(r.z) + 7);
-      continue;
+  const terrain = renderMapTerrain();
+  const areas = S.journey.areas || {};
+  const seen = r => !!areas[r.id] || r.id === "village";
+  // view: centre in world coords + pixels-per-world-unit
+  const fitScale = () => Math.min(cv.width / (MAP_BOUNDS.maxX - MAP_BOUNDS.minX),
+                                   cv.height / (MAP_BOUNDS.maxZ - MAP_BOUNDS.minZ));
+  const view = { cx: 0, cz: -500, scale: fitScale() };
+  const clampView = () => {
+    view.scale = clamp(view.scale, fitScale() * 0.92, 6);
+    const hw = cv.width / view.scale / 2, hh = cv.height / view.scale / 2;
+    view.cx = clamp(view.cx, MAP_BOUNDS.minX + Math.min(hw, 200), MAP_BOUNDS.maxX - Math.min(hw, 200));
+    view.cz = clamp(view.cz, MAP_BOUNDS.minZ + Math.min(hh, 320), MAP_BOUNDS.maxZ - Math.min(hh, 320));
+  };
+  const X = x => cv.width / 2 + (x - view.cx) * view.scale;
+  const Y = z => cv.height / 2 + (z - view.cz) * view.scale;
+  const hash = (i, j) => { const v = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return v - Math.floor(v); };
+  function draw() {
+    clampView();
+    ctx.imageSmoothingEnabled = true;
+    ctx.fillStyle = "#dfe8d8"; ctx.fillRect(0, 0, cv.width, cv.height);
+    ctx.drawImage(terrain, X(MAP_BOUNDS.minX), Y(MAP_BOUNDS.minZ),
+      (MAP_BOUNDS.maxX - MAP_BOUNDS.minX) * view.scale,
+      (MAP_BOUNDS.maxZ - MAP_BOUNDS.minZ) * view.scale);
+    // forest canopy dots where trees actually stand (density from world data)
+    const step = view.scale > 1.6 ? 7 : 11;
+    for (let gx = Math.floor(MAP_BOUNDS.minX / step); gx * step < MAP_BOUNDS.maxX; gx++)
+      for (let gz = Math.floor(MAP_BOUNDS.minZ / step); gz * step < MAP_BOUNDS.maxZ; gz++) {
+        const x = gx * step + hash(gx, gz) * step * 0.8, z = gz * step + hash(gz, gx) * step * 0.8;
+        const px = X(x), py = Y(z);
+        if (px < -8 || py < -8 || px > cv.width + 8 || py > cv.height + 8) continue;
+        const d = forestDensityAt(x, z);
+        if (d < 0.32 || hash(gx * 3, gz * 7) > d) continue;
+        const reveal = mapRevealAt(x, z, areas);
+        const r = Math.max(2.2, step * view.scale * 0.34);
+        ctx.fillStyle = reveal > 0.45 ? "rgba(30,92,52,0.75)" : "rgba(90,120,96,0.4)";
+        ctx.beginPath(); ctx.arc(px, py, r, 0, 7); ctx.fill();
+        ctx.fillStyle = reveal > 0.45 ? "rgba(70,150,84,0.8)" : "rgba(120,150,124,0.4)";
+        ctx.beginPath(); ctx.arc(px - r * 0.3, py - r * 0.35, r * 0.55, 0, 7); ctx.fill();
+      }
+    // water: lakes/ponds/streams crisp over the terrain
+    ctx.fillStyle = currentSeason.id === "winter" ? "rgba(220,240,250,0.95)" : "rgba(96,182,224,0.92)";
+    for (const b of WATER_BODIES) {
+      if (b.id === "fountain") continue;
+      ctx.beginPath();
+      ctx.ellipse(X(b.x), Y(b.z), Math.max(2, b.rx * view.scale), Math.max(2, b.rz * view.scale), 0, 0, 7);
+      ctx.fill();
     }
-    ctx.fillStyle = "#4a3226"; ctx.font = "bold 13px Georgia"; ctx.textAlign = "center";
-    ctx.fillText(r.name, X(r.x), Y(r.z));
+    ctx.strokeStyle = "rgba(96,182,224,0.9)"; ctx.lineCap = "round";
+    const stream = (pts, w) => { ctx.lineWidth = Math.max(2, w * view.scale); ctx.beginPath();
+      pts.forEach(([x, z], i) => i ? ctx.lineTo(X(x), Y(z)) : ctx.moveTo(X(x), Y(z))); ctx.stroke(); };
+    stream(Array.from({ length: 17 }, (_, i) => { const z = 24 - i * 10; return [streamCenterX(z), z]; }), 5);
+    stream(Array.from({ length: 25 }, (_, i) => { const x = -300 + i * 26; return [x, northStreamZ(x)]; }), 5);
+    stream(Array.from({ length: 25 }, (_, i) => { const x = -300 + i * 26; return [x, silverStreamZ(x)]; }), 5.5);
+    // paths: sandy routes, brighter where visited
+    for (const path of MAP_PATHS) {
+      ctx.strokeStyle = "rgba(120,90,50,0.55)"; ctx.lineWidth = Math.max(2.4, 3.4 * view.scale);
+      ctx.beginPath(); path.forEach(([x, z], i) => i ? ctx.lineTo(X(x), Y(z)) : ctx.moveTo(X(x), Y(z))); ctx.stroke();
+      ctx.strokeStyle = "#f0dcb0"; ctx.lineWidth = Math.max(1.4, 2.2 * view.scale);
+      ctx.beginPath(); path.forEach(([x, z], i) => i ? ctx.lineTo(X(x), Y(z)) : ctx.moveTo(X(x), Y(z))); ctx.stroke();
+    }
+    // flower fields named when their country is visited
+    ctx.textAlign = "center";
+    for (const f of MAP_FIELDS) {
+      if (mapRevealAt(f.x, f.z, areas) < 0.4) continue;
+      ctx.font = `bold ${Math.max(11, 5.2 * view.scale)}px Georgia`;
+      ctx.fillStyle = "#4a3226"; ctx.strokeStyle = "rgba(255,250,230,0.85)"; ctx.lineWidth = 3;
+      ctx.strokeText("🌸 " + f.name, X(f.x), Y(f.z)); ctx.fillText("🌸 " + f.name, X(f.x), Y(f.z));
+    }
+    // houses in visited country: little house glyph + owner when zoomed
+    HOUSE_DEFS.forEach((h, i) => {
+      const rg = regionAt(h.x, h.z);
+      if (rg && !seen(rg)) return;
+      const px = X(h.x), py = Y(h.z), s = clamp(3.4 * view.scale, 4, 13);
+      ctx.fillStyle = "#fff7e0"; ctx.strokeStyle = "#7a4a2a"; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.rect(px - s * 0.55, py - s * 0.1, s * 1.1, s * 0.85); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#c75146"; ctx.beginPath();
+      ctx.moveTo(px - s * 0.75, py - s * 0.1); ctx.lineTo(px, py - s * 0.85); ctx.lineTo(px + s * 0.75, py - s * 0.1);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#ffd166"; ctx.fillRect(px - s * 0.16, py + s * 0.25, s * 0.32, s * 0.5);
+      if (view.scale > 1.15 && ENTERABLE_HOUSES[i]) {
+        ctx.font = `${Math.max(10, 4.4 * view.scale)}px Georgia`; ctx.fillStyle = "#5a3a20";
+        ctx.strokeStyle = "rgba(255,250,230,0.9)"; ctx.lineWidth = 3;
+        const label = ENTERABLE_HOUSES[i].owner;
+        ctx.strokeText(label, px, py + s + 12); ctx.fillText(label, px, py + s + 12);
+      }
+    });
+    houseLanterns.forEach((l, i) => {
+      if (!S.act2.houses.includes(i)) return;
+      ctx.font = `${clamp(5 * view.scale, 9, 20)}px Georgia`;
+      ctx.fillText("🏮", X(l.x), Y(l.z));
+    });
+    // region names, visited only — mist keeps the rest secret
+    for (const r of MAP_REGIONS) {
+      if (!seen(r)) continue;
+      const px = X(r.x), py = Y(r.z);
+      if (px < -90 || py < -30 || px > cv.width + 90 || py > cv.height + 30) continue;
+      const fs = clamp(6.4 * view.scale, 13, 30);
+      ctx.font = `bold ${fs}px Georgia`; ctx.textAlign = "center";
+      ctx.strokeStyle = "rgba(255,250,230,0.92)"; ctx.lineWidth = 4;
+      ctx.strokeText(r.name, px, py - 8); ctx.fillStyle = "#43301e"; ctx.fillText(r.name, px, py - 8);
+    }
+    // gold star: where the current objective is
+    { const t = objectiveTarget(), sx = X(t.x), sy = Y(t.z);
+      ctx.font = "30px Georgia"; ctx.textAlign = "center";
+      ctx.strokeStyle = "rgba(255,250,230,0.95)"; ctx.lineWidth = 4;
+      ctx.strokeText("⭐", sx, sy + 10); ctx.fillText("⭐", sx, sy + 10);
+      ctx.font = "bold 14px Georgia"; ctx.fillStyle = "#7a4a00";
+      ctx.strokeText(t.label, sx, sy + 30); ctx.fillText(t.label, sx, sy + 30); }
+    // player marker + facing (story-north up)
+    const px = X(player.position.x), py = Y(player.position.z);
+    const fa = Math.atan2(Math.sin(player.rotation.y), -Math.cos(player.rotation.y));
+    ctx.save(); ctx.translate(px, py); ctx.rotate(fa);
+    ctx.fillStyle = "#c75146"; ctx.strokeStyle = "#fff7e0"; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(0, -15); ctx.lineTo(10, 11); ctx.lineTo(-10, 11); ctx.closePath();
+    ctx.fill(); ctx.stroke(); ctx.restore();
+    ctx.font = "bold 15px Georgia"; ctx.textAlign = "center"; ctx.fillStyle = "#43301e";
+    ctx.strokeStyle = "rgba(255,250,230,0.92)"; ctx.lineWidth = 4;
+    const label = name() || "You";
+    ctx.strokeText(label, px, py + 30); ctx.fillText(label, px, py + 30);
+    // compass + scale
+    ctx.font = "bold 19px Georgia"; ctx.textAlign = "left"; ctx.fillStyle = "#43301e";
+    ctx.fillText("N ↑", 16, 30);
+    ctx.font = "13px Georgia"; ctx.fillText("story-north", 16, 50);
+    const bar = 50 * view.scale;
+    ctx.strokeStyle = "#43301e"; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(16, cv.height - 18); ctx.lineTo(16 + bar, cv.height - 18); ctx.stroke();
+    ctx.fillText("a short walk", 16, cv.height - 26);
   }
-  // houses + lit lanterns in visited regions
-  ctx.font = "13px Georgia";
-  HOUSE_DEFS.forEach((h, i) => {
-    const rg = regionAt(h.x, h.z);
-    if (rg && !S.journey.areas[rg.id] && rg.id !== "village") return;
-    ctx.fillText("🏡", X(h.x), Y(h.z));
-    if (ENTERABLE_HOUSES[i]) { ctx.fillStyle = "#7a4a2a"; ctx.font = "10px Georgia";
-      ctx.fillText(ENTERABLE_HOUSES[i].owner, X(h.x), Y(h.z) + 12); ctx.font = "13px Georgia"; }
+  draw();
+  const zoomAt = (factor, px, py) => {
+    const wx = view.cx + (px - cv.width / 2) / view.scale;
+    const wz = view.cz + (py - cv.height / 2) / view.scale;
+    view.scale = clamp(view.scale * factor, fitScale() * 0.92, 6);
+    view.cx = wx - (px - cv.width / 2) / view.scale;
+    view.cz = wz - (py - cv.height / 2) / view.scale;
+    draw();
+  };
+  $("mapZoomIn").onclick = () => zoomAt(1.45, cv.width / 2, cv.height / 2);
+  $("mapZoomOut").onclick = () => zoomAt(1 / 1.45, cv.width / 2, cv.height / 2);
+  $("mapMe").onclick = () => { view.cx = player.position.x; view.cz = player.position.z;
+    view.scale = Math.max(view.scale, 1.7); draw(); };
+  $("mapAll").onclick = () => { view.cx = 0; view.cz = -500; view.scale = fitScale(); draw(); };
+  const pointers = new Map(); let pinchD = 0;
+  const toCanvas = e => { const r = cv.getBoundingClientRect();
+    return [(e.clientX - r.left) / r.width * cv.width, (e.clientY - r.top) / r.height * cv.height]; };
+  cv.addEventListener("pointerdown", e => { pointers.set(e.pointerId, toCanvas(e));
+    try { cv.setPointerCapture(e.pointerId); } catch {} e.preventDefault(); });
+  cv.addEventListener("pointermove", e => {
+    if (!pointers.has(e.pointerId)) return;
+    const prev = pointers.get(e.pointerId), now = toCanvas(e);
+    pointers.set(e.pointerId, now);
+    if (pointers.size === 1) {
+      view.cx -= (now[0] - prev[0]) / view.scale;
+      view.cz -= (now[1] - prev[1]) / view.scale;
+      draw();
+    } else if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()];
+      const d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+      if (pinchD > 0 && d > 0) zoomAt(d / pinchD, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
+      pinchD = d;
+    }
+    e.preventDefault();
   });
-  houseLanterns.forEach((l, i) => { if (S.act2.houses.includes(i)) ctx.fillText("🏮", X(l.x), Y(l.z)); });
-  // player marker + facing
-  const px = X(player.position.x), py = Y(player.position.z), fa = Math.atan2(Math.sin(player.rotation.y), -Math.cos(player.rotation.y));
-  ctx.save(); ctx.translate(px, py); ctx.rotate(fa);
-  ctx.fillStyle = "#c75146"; ctx.beginPath();
-  ctx.moveTo(0, -11); ctx.lineTo(7, 8); ctx.lineTo(-7, 8); ctx.closePath(); ctx.fill();
-  ctx.restore();
-  ctx.fillStyle = "#4a3226"; ctx.font = "bold 12px Georgia"; ctx.textAlign = "center";
-  ctx.fillText(name() || "You", px, py + 22);
-  ctx.font = "bold 15px Georgia"; ctx.fillText("N ↑ (story-north)", 70, 26);
+  const endPointer = e => { pointers.delete(e.pointerId); if (pointers.size < 2) pinchD = 0; };
+  cv.addEventListener("pointerup", endPointer);
+  cv.addEventListener("pointercancel", endPointer);
+  cv.addEventListener("wheel", e => { e.preventDefault();
+    const [px, py] = toCanvas(e); zoomAt(e.deltaY < 0 ? 1.18 : 1 / 1.18, px, py); }, { passive: false });
+  cv.addEventListener("dblclick", e => { const [px, py] = toCanvas(e); zoomAt(1.6, px, py); });
 }
 $("mapBtn").onclick = showMap;
 { const cb = $("createBtn"); if (cb) cb.onclick = () => openCreator(S.act4.kindling && !S.act4.seedling ? "creature" : "flower"); }
@@ -9561,6 +10058,9 @@ function perfStep(dt) {
     let culled = 0;
     for (const o of scene.children) {
       if (o === player || o.isLight || o.isPoints) continue;
+      // lb00048: terrain/ground spans the world — culling it by its centre
+      // turned the ground sky-blue when she walked far from (35,-150).
+      if (o.userData && (o.userData.ground || o.userData.noCull || o.userData.managedInterior)) continue;
       const px = o.position.x, pz = o.position.z;
       if (Math.abs(px) < 40 && Math.abs(pz) < 40) continue; // world-spanning / near origin
       if (o.isInstancedMesh) continue; // instanced nature spans regions
@@ -9569,6 +10069,12 @@ function perfStep(dt) {
       if (far) culled++;
     }
     perf.culled = culled;
+    // lb00048: interior pads exist only from inside — never distant boxes
+    for (const ir of INTERIOR_ROOMS) {
+      const inside = Math.hypot(player.position.x - ir.pad[0], player.position.z - ir.pad[1]) < 22;
+      ir.room.visible = inside;
+      for (const e of ir.extras) e.visible = inside;
+    }
     // shadow camera follows the player (snapped, no swimming)
     const sx = Math.round(player.position.x / 8) * 8, sz = Math.round(player.position.z / 8) * 8;
     sun.position.set(sx + 28, 42, sz + 18); sun.target.position.set(sx, 0, sz);
@@ -9672,7 +10178,9 @@ function animate() {
         player.position.x = b.x; player.position.z = b.z;
         if (elapsed > boundToastAt) {
           boundToastAt = elapsed + 9;
-          toast("🧚 Wick: “The road ends here for now, reader. The kingdom keeps going — we'll earn the rest together.”", 5200);
+          toast(edgeKindAt(player.position.x, player.position.z) === "sea"
+            ? "🧚 Wick: “The sea, reader. The kingdom ends in salt and singing here — boats are a later story.”"
+            : "🧚 Wick: “Forest and mountains, reader. The kingdom keeps going past them — we'll earn the rest together.”", 5200);
         }
       }
     }
@@ -10167,7 +10675,7 @@ function animate() {
     }
   }
   promptTimer -= dt;
-  if (promptTimer <= 0) { promptTimer = 0.15; updatePrompt(); }
+  if (promptTimer <= 0) { promptTimer = 0.15; updatePrompt(); updateCompass(); }
   if (saveTimer > 0) { saveTimer -= dt; if (saveTimer <= 0 && S.started && !openingActive) saveNow(); }
   autosaveTimer += dt;
   if (autosaveTimer > 6) { autosaveTimer = 0; if (S.started && !openingActive) saveNow(); }
@@ -10246,6 +10754,41 @@ function objectiveTextMain() {
   return "🔔 Every heart-place is awake. Keeper Bellamy waits at the Bell Tower, northwest of the village — he kept the bell, and he has been waiting to be visited.";
     }
   }
+}
+/* lb00048 objective clarity: first-time player always knows the next
+   action — pinned objective (always visible) + compass arrow + distance,
+   gold star on the map, journal next-step, Wick idle hint. */
+function objectiveTarget() {
+  const T = (x, z, label) => ({ x, z, label });
+  if (S.questStep === 0) return T(4.4, 10.2, "Luma the fairy");
+  if (S.questStep === 1) return !S.clues.flower ? T(-5.2, 6.8, "Poppy the flower") : T(-9.6, -2.6, "Old Oak");
+  if (S.questStep === 2) { const p = petalMeshes.find(p => !p.taken);
+    return p ? T(p.x, p.z, "a glowing moonpetal") : T(0, 0, "the fountain"); }
+  if (S.questStep === 3) return T(0, 0, "the dry fountain");
+  if (S.act2.m3 === 0) return T(-3.2, 14.5, "Elder Marigold");
+  if (S.act2.m3 === 1) { const h = HOUSE_DEFS.slice(0, 5).find((h, i) => !S.act2.houses.includes(i));
+    return h ? T(h.x, h.z, "a dark fairy house") : T(-3.2, 14.5, "Elder Marigold"); }
+  if (S.act2.m4 < 2) return T(12.2, 1.5, "Tobin's market stall");
+  const a = S.act3, a4 = S.act4;
+  if (a.m12 < 2 && a.m11 >= 1) return T(GROVE.gapX, GROVE.gapZ, "Fern at the Quiet Gap");
+  if (a.m13 < 2 && a.m12 >= 2) return T(GROVE.x, GROVE.z, "Aurelia's grove");
+  if (a.m14 < 2 && a.m13 >= 2) return T(GROVE.x, GROVE.z, "Aurelia");
+  if (a4.m19 < 2 && a.m15 >= 2 && a4.m16 >= 2 && a4.m17 >= 2 && a4.m18 >= 2) return T(-292, -205, "the Crystal Cave");
+  if (a4.m20 < 2 && a4.m19 >= 2) return T(-285, -430, "the Frozen Garden");
+  if (a4.m21 < 2 && a4.m20 >= 2) return T(292, 42, "the Starlit Shore");
+  if (a4.m22 < 2 && a4.m21 >= 2) return T(300, -262, "Canopy Village");
+  if (a4.m23 < 2 && a4.m22 >= 2) return T(0, 0, "the Great Lantern");
+  if (S.act5.m25 >= 1 || (a4.m24 >= 2 && !S.act5.postEnding)) return T(-140, 42, "the Bell Tower");
+  // early/mid story: nearest named region centre is a safe guide
+  const stage = act2Stage(S.act2);
+  if (stage && stage.startsWith("m5")) return T(12.5, -81.5, "Madame Hoot");
+  if (stage && (stage.startsWith("m6") || stage === "m7")) return T(HOLLOW.x, HOLLOW.z, "Mushroom Hollow");
+  if (a.m8 < 2) return T(-3.2, 14.5, "Elder Marigold");
+  if (a.m9 === 1) return a.rune1 ? T(NORTH.fernClearing.x, NORTH.fernClearing.z, "Fern the deer")
+    : T(NORTH.rune1.x, NORTH.rune1.z, "rune-stone 1");
+  if (a.m10 === 1) return T(NORTH.bells.x, NORTH.bells.z, "the Clearing of Bells");
+  if (a.m11 === 1) return T(NORTH.rune3.x, NORTH.rune3.z, "rune-stone 3");
+  return T(0, 0, "Lantern Village");
 }
 function objectiveText() {
   // lb00020: a pinned active quest drives the objective; side quests can
@@ -10704,6 +11247,14 @@ const BIG = { x: 40, z: -84, pad: BIG_HOUSE_PAD };
     for (let k = 0; k < 4; k++) g.add(mesh(new THREE.SphereGeometry(0.17, 10, 8),
       mat([0xff8fa3, 0xffd166, 0xc77dff, 0xffffff][k]), wx - 0.66 + k * 0.44, wy - 0.8, 4.78, false));
   });
+  [[-5.56, 2.6, 0, -Math.PI / 2], [-5.56, 6.2, 0, -Math.PI / 2], [5.56, 2.6, 0, Math.PI / 2],
+   [5.56, 6.2, 0, Math.PI / 2], [-3.6, 2.6, -4.56, Math.PI], [3.6, 2.6, -4.56, Math.PI],
+   [-3.6, 6.2, -4.56, Math.PI], [3.6, 6.2, -4.56, Math.PI]].forEach(([wx, wy, wz, ry]) => {
+    const win = new THREE.Group(); win.position.set(wx, wy, wz); win.rotation.y = ry; g.add(win);
+    win.add(mesh(new THREE.TorusGeometry(0.85, 0.13, 10, 24), mat(0xffffff), 0, 0, 0, false));
+    win.add(mesh(new THREE.CircleGeometry(0.85, 24), winM, 0, 0, -0.02, false));
+  }); // lb00048 side + back windows
+  registerBuilding("Hazel House (big house)", "big-house", BIG.x, BIG.z, true, 13, true, "Widow Hazel, then the reader");
   // garden: flower drifts + fence + path stones
   for (let i = 0; i < 46; i++) { const a = (i / 46) * Math.PI * 2, r = 7.6 + (i % 3) * 0.9;
     const fx = Math.cos(a) * r, fz = Math.sin(a) * r * 0.82;
@@ -10728,6 +11279,8 @@ hazel.g.rotation.y = 0.4; scene.add(hazel.g);
 denizenIdle.push({ g: hazel.g, baseY: hazel.g.position.y, phase: 2.6, hover: 1.7 });
 { // interior: living room + kitchen + bedroom loft, furnished, chest, books
   const [cx, cz] = BIG.pad, room = new THREE.Group(); room.position.set(cx, 0, cz); scene.add(room);
+  room.userData.managedInterior = true;
+  INTERIOR_ROOMS.push({ room, pad: [cx, cz], extras: [] });
   const wood = mat(0x9c6644), woodDark = mat(0x7d4f33), wallM = mat(0xfff3e0);
   for (let k = 0; k < 12; k++) room.add(mesh(new THREE.BoxGeometry(22, 0.12, 1.3),
     mat(k % 2 ? 0xb8845a : 0xa8764e), 0, -0.06, -7.4 + k * 1.32, false, true));
@@ -10983,5 +11536,5 @@ window.__lastBell = {
   nextDialogue: () => $("bubbleNext").click(),
   choose: i => document.querySelectorAll("#bubbleChoices button")[i]?.click(),
   dialogueText: () => dialogue ? $("bubbleName").textContent + ": " + $("bubbleText").textContent : null,
-  saveNow, saveSoon, aureliaClueDone, wick, wickAnchor, wickFollowStep, resolveCameraBoom, interiorPadAt, promptLabel, isTouchDevice, placeWickAtShoulder, northRefs, act3Stage, m8SuppliesReady, version: "lb00047", chests: CHEST_DEFS, openChest, creatures: CREATURE_TALK, signs: SIGNS, waterAt, get water() { return window.__water; }, aurelia, groveGroup, refreshGroveGate, applyMendVisuals, plantSeedling, openCreator, createFromDraft, creationFlowers, creationCreatures, gardenBest, creationSpot, restoreCreations, wakeMotherSunflower, motherSunflowerDialogue, groveUnlocked, inGrove, wickWaitsAtGap, GROVE, mendTargets, mendPlace, grantBracelet, objectiveText, terrainHeightAt, slopeSpeedFactor, softBound, whisperCount, canRevealName, hiddenCreatures, toggleGlasses, interactables, get openingPhase() { return openingPhase; }, tapBook: tapGlowingBook, enterWorld, showNameBox, openingWatchdogAction, uiOpen, dialogueKeyAction, get namePromptCount() { return namePromptCount; }, get enteringWorld() { return enteringWorld; },
+  saveNow, saveSoon, aureliaClueDone, wick, wickAnchor, wickFollowStep, resolveCameraBoom, interiorPadAt, promptLabel, isTouchDevice, placeWickAtShoulder, northRefs, act3Stage, m8SuppliesReady, version: "lb00048", chests: CHEST_DEFS, openChest, creatures: CREATURE_TALK, signs: SIGNS, waterAt, get water() { return window.__water; }, aurelia, groveGroup, refreshGroveGate, applyMendVisuals, plantSeedling, openCreator, createFromDraft, creationFlowers, creationCreatures, gardenBest, creationSpot, restoreCreations, wakeMotherSunflower, motherSunflowerDialogue, groveUnlocked, inGrove, wickWaitsAtGap, GROVE, mendTargets, mendPlace, grantBracelet, objectiveText, objectiveTarget, updateCompass, PICKUP_DEFS, terrainHeightAt, slopeSpeedFactor, softBound, whisperCount, canRevealName, hiddenCreatures, toggleGlasses, interactables, showMap, renderMapTerrain, mapTerrainColor, mapRevealAt, forestDensityAt, distToRoutes, clearOfRoutes, edgeKindAt, MAP_REGIONS, MAP_PATHS, HIDDEN_PATH, HOUSE_DEFS, BUILDING_AUDIT, colliders, resolveColliders, gateTrunks, get openingPhase() { return openingPhase; }, tapBook: tapGlowingBook, enterWorld, showNameBox, openingWatchdogAction, uiOpen, dialogueKeyAction, get namePromptCount() { return namePromptCount; }, get enteringWorld() { return enteringWorld; },
 };
