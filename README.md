@@ -251,3 +251,10 @@ Verify: `node tests/lb00018-harness.mjs`.
 - Touch/iPad: prompts show "Open door" (tappable), no E; keyboard keeps E.
 - Fairy hosts: beards removed (hair/glasses/caps/size/color variety);
   Old Morel (mushroom folk, non-fairy) keeps his.
+
+## lb00030 — door proportions, house state
+- Heroine ~2.7u; doors were 1.6-2.1u (shorter than her). All doors now
+  ~3.2-3.6u incl arch (cottage/mushroom/witch/interior exit).
+- No roof/wall hiding exists; enter/exit resets door state exactly,
+  walls always solid/opaque. Headless Chrome policy-blocked here:
+  shots/lb30-sim-*.png are labeled simulation frames, not in-world.

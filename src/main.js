@@ -1,4 +1,4 @@
-// The Last Bell of the Listening Kingdom — the long way to Aurelia (lb00029).
+// The Last Bell of the Listening Kingdom — the long way to Aurelia (lb00030).
 // Terra Engine: vendored Three.js + dual-slot SaveSystem (@terra/engine-state).
 // Clean game code; plain materials only (Desktop Safari lesson from Hell Creek).
 import * as THREE from "three";
@@ -454,7 +454,7 @@ const inAnyInterior = (x, z) => Object.values(ENTERABLE_HOUSES)
   .some(h => Math.hypot(x - h.pad[0], z - h.pad[1]) < 12);
 const interiorPadAt = (x, z) => { const h = Object.values(ENTERABLE_HOUSES)
   .find(h => Math.hypot(x - h.pad[0], z - h.pad[1]) < 12); return h ? h.pad : null; };
-/* lb00029 camera/wall physics (engine core): the boom segment player->camera
+/* lb00030 camera/wall physics (engine core): the boom segment player->camera
    is clamped at the first wall it would cross. Inside a house the camera
    stays inside the room bounds; outside it never enters a house volume.
    No half-in/half-out pivot, ever. */
@@ -1118,13 +1118,13 @@ function makeHouse(x, z, rotY, wallColor, roofColor) {
     g.add(puff);
   }
   // hinged round-top door on +Z face, stone step, dark doorway behind
-  const door = new THREE.Group(); door.position.set(-0.62, 0.5, 2.46); g.add(door);
-  const doorPanel = mesh(new THREE.CylinderGeometry(0.62, 0.62, 2.05, 16), mat(0x8a5a3c), 0.62, 1.03, 0);
+  const door = new THREE.Group(); door.position.set(-0.75, 0.25, 2.46); g.add(door);
+  const doorPanel = mesh(new THREE.CylinderGeometry(0.75, 0.75, 2.95, 16), mat(0x8a5a3c), 0.75, 1.48, 0);
   doorPanel.scale.z = 0.3; door.add(doorPanel);
-  const doorTop = mesh(new THREE.SphereGeometry(0.62, 16, 12), mat(0x8a5a3c), 0.62, 2.05, 0);
+  const doorTop = mesh(new THREE.SphereGeometry(0.75, 16, 12), mat(0x8a5a3c), 0.75, 2.95, 0);
   doorTop.scale.set(1, 0.85, 0.3); door.add(doorTop);
   door.add(mesh(new THREE.SphereGeometry(0.1, 10, 8), mat(0xf2c14e), 1.02, 1.05, 0.2));
-  const doorway = mesh(new THREE.CylinderGeometry(0.6, 0.6, 2.1, 16), mat(0x3a2a20), 0, 1.55, 2.42, false);
+  const doorway = mesh(new THREE.CylinderGeometry(0.72, 0.72, 3.0, 16), mat(0x3a2a20), 0, 1.75, 2.42, false);
   doorway.scale.z = 0.28; g.add(doorway);
   g.add(mesh(new THREE.BoxGeometry(1.9, 0.28, 0.9), stone, 0, 0.4, 2.85, false, true)); // step
   const doorEntry = { pivot: door, open: false, swing: 0, house: def };
@@ -1543,7 +1543,7 @@ function makeFairy(look = {}) { // lb00023 varied hosts: old/young, men/women, b
     headG.add(lens);
   });
   if (look.cap) { const c = mesh(new THREE.SphereGeometry(0.27, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat(look.cap), 0, 0.1, -0.02, false); c.scale.y = 0.75; headG.add(c); }
-  // flower crown (not for capped hosts); fairies never bearded (lb00029)
+  // flower crown (not for capped hosts); fairies never bearded (lb00030)
   for (let i = 0; i < (look.cap ? 0 : 6); i++) {
     const a = (i / 6) * Math.PI * 2;
     headG.add(mesh(new THREE.SphereGeometry(0.055, 10, 8), mat([0xff8fa3, 0xffffff, 0xffd166][i % 3]),
@@ -2215,10 +2215,10 @@ const granny = makeFairy({ dress: 0xe2725b, hair: 0xe8e8f0, glasses: true, teacu
   // exit door on the south wall + a sleeping cat by the fire
   const doorG = new THREE.Group(); doorG.position.set(0, 0, 5.85); room.add(doorG);
   doorG.add(mesh(new THREE.BoxGeometry(15, 6.5, 0.4), wallM, 0, 3.25, 0.35, false, true));
-  const exitPivot = new THREE.Group(); exitPivot.position.set(-0.62, 0, 0); doorG.add(exitPivot);
-  const doorMesh = mesh(new THREE.CylinderGeometry(0.62, 0.62, 2.1, 16), mat(0x9c6644), 0.62, 1.05, 0);
+  const exitPivot = new THREE.Group(); exitPivot.position.set(-0.75, 0, 0); doorG.add(exitPivot);
+  const doorMesh = mesh(new THREE.CylinderGeometry(0.75, 0.75, 3.0, 16), mat(0x9c6644), 0.75, 1.5, 0);
   doorMesh.scale.z = 0.3; exitPivot.add(doorMesh);
-  const doorTop = mesh(new THREE.SphereGeometry(0.62, 16, 12), mat(0x9c6644), 0.62, 2.1, 0);
+  const doorTop = mesh(new THREE.SphereGeometry(0.75, 16, 12), mat(0x9c6644), 0.75, 3.0, 0);
   doorTop.scale.set(1, 0.8, 0.3); exitPivot.add(doorTop);
   exitPivot.add(mesh(new THREE.SphereGeometry(0.09, 10, 8), mat(0xf2c14e), 1.0, 1.1, -0.2, false));
   const exitEntry = { pivot: exitPivot, open: false, swing: 0, house: null, interior: true };
@@ -2544,22 +2544,22 @@ const ROUTE = [[26, -62], [48, -58], [70, -62], [streamCenterX(-64), -64],
     const g = new THREE.Group(); g.position.set(x, terrainHeightAt(x, z), z);
     g.rotation.y = rotY; g.scale.setScalar(s); scene.add(g);
     const stemPts = [];
-    for (let i = 0; i <= 8; i++) { const t = i / 8; stemPts.push(new THREE.Vector2(1.7 - Math.sin(t * Math.PI) * 0.22 - t * 0.3, t * 2.6)); }
+    for (let i = 0; i <= 8; i++) { const t = i / 8; stemPts.push(new THREE.Vector2(1.7 - Math.sin(t * Math.PI) * 0.22 - t * 0.3, t * 3.4)); }
     g.add(mesh(new THREE.LatheGeometry(stemPts, 20), mat(0xfff3e0), 0, 0, 0, true, true));
     const cap = mesh(new THREE.SphereGeometry(2.55, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2),
-      mat(capColor), 0, 2.45, 0);
+      mat(capColor), 0, 3.25, 0);
     cap.scale.y = 0.72; g.add(cap);
     for (let i = 0; i < 7; i++) {
       const a = srand(0, Math.PI * 2), rr = srand(0.5, 2.0);
       const dot = mesh(new THREE.SphereGeometry(srand(0.16, 0.3), 10, 8), mat(0xffffff),
-        Math.cos(a) * rr, 2.45 + Math.sqrt(Math.max(0, 2.55 * 2.55 - rr * rr)) * 0.72 - 0.06, Math.sin(a) * rr, false);
+        Math.cos(a) * rr, 3.25 + Math.sqrt(Math.max(0, 2.55 * 2.55 - rr * rr)) * 0.72 - 0.06, Math.sin(a) * rr, false);
       dot.scale.y = 0.45; g.add(dot);
     }
-    const doorPivot = new THREE.Group(); doorPivot.position.set(-0.52, 0, 1.58); g.add(doorPivot);
-    const door = mesh(new THREE.CylinderGeometry(0.52, 0.52, 1.6, 14), mat(0x9c6644), 0.52, 0.8, 0);
+    const doorPivot = new THREE.Group(); doorPivot.position.set(-0.62, 0, 1.58); g.add(doorPivot);
+    const door = mesh(new THREE.CylinderGeometry(0.62, 0.62, 2.9, 14), mat(0x9c6644), 0.62, 1.45, 0);
     door.scale.z = 0.32; doorPivot.add(door);
     doorPivot.add(mesh(new THREE.SphereGeometry(0.08, 10, 8), mat(0xf2c14e), 0.84, 0.85, 0.2, false));
-    const doorway = mesh(new THREE.CylinderGeometry(0.5, 0.5, 1.65, 14), mat(0x3a2a20), 0, 0.82, 1.52, false);
+    const doorway = mesh(new THREE.CylinderGeometry(0.6, 0.6, 2.95, 14), mat(0x3a2a20), 0, 1.48, 1.52, false);
     doorway.scale.z = 0.3; g.add(doorway);
     const doorEntry = { pivot: doorPivot, open: false, swing: 0, house: def };
     def.door = doorEntry; DOORS.push(doorEntry);
@@ -2614,13 +2614,13 @@ const ROUTE = [[26, -62], [48, -58], [70, -62], [streamCenterX(-64), -64],
         mat(0xd8c8f0, { transparent: true, opacity: 0.55 - k * 0.13 }), 1.75 + k * 0.35, 5.7 + k * 0.55, -0.4, false);
       g.add(puff);
     }
-    const door = new THREE.Group(); door.position.set(-0.55, 0, 1.95); g.add(door);
-    const panel = mesh(new THREE.CylinderGeometry(0.55, 0.55, 1.7, 14), mat(0x5a3a6c), 0.55, 0.85, 0);
+    const door = new THREE.Group(); door.position.set(-0.68, 0, 1.95); g.add(door);
+    const panel = mesh(new THREE.CylinderGeometry(0.68, 0.68, 2.95, 14), mat(0x5a3a6c), 0.68, 1.48, 0);
     panel.scale.z = 0.32; door.add(panel);
-    const dTop = mesh(new THREE.SphereGeometry(0.55, 14, 10), mat(0x5a3a6c), 0.55, 1.7, 0);
+    const dTop = mesh(new THREE.SphereGeometry(0.68, 14, 10), mat(0x5a3a6c), 0.68, 2.95, 0);
     dTop.scale.set(1, 0.8, 0.32); door.add(dTop);
     door.add(mesh(new THREE.SphereGeometry(0.09, 10, 8), mat(0x9be7ff), 0.9, 0.9, 0.2));
-    const doorway = mesh(new THREE.CylinderGeometry(0.53, 0.53, 1.75, 14), mat(0x2a1a33), 0, 0.88, 1.9, false);
+    const doorway = mesh(new THREE.CylinderGeometry(0.65, 0.65, 3.0, 14), mat(0x2a1a33), 0, 1.5, 1.9, false);
     doorway.scale.z = 0.3; g.add(doorway);
     const doorEntry = { pivot: door, open: false, swing: 0, house: def };
     def.door = doorEntry; DOORS.push(doorEntry);
@@ -2758,10 +2758,10 @@ const ROUTE = [[26, -62], [48, -58], [70, -62], [streamCenterX(-64), -64],
     rug.rotation.x = -Math.PI / 2; rug.scale.set(1.25, 0.85, 1); room.add(rug);
     const doorG = new THREE.Group(); doorG.position.set(0, 0, 5.85); room.add(doorG);
     doorG.add(mesh(new THREE.BoxGeometry(15, 6.5, 0.4), wallM, 0, 3.25, 0.35, false, true));
-    const exitPivot = new THREE.Group(); exitPivot.position.set(-0.62, 0, 0); doorG.add(exitPivot);
-    const doorMesh = mesh(new THREE.CylinderGeometry(0.62, 0.62, 2.1, 16), mat(0x9c6644), 0.62, 1.05, 0);
+    const exitPivot = new THREE.Group(); exitPivot.position.set(-0.75, 0, 0); doorG.add(exitPivot);
+    const doorMesh = mesh(new THREE.CylinderGeometry(0.75, 0.75, 3.0, 16), mat(0x9c6644), 0.75, 1.5, 0);
     doorMesh.scale.z = 0.3; exitPivot.add(doorMesh);
-    const doorTop = mesh(new THREE.SphereGeometry(0.62, 16, 12), mat(0x9c6644), 0.62, 2.1, 0);
+    const doorTop = mesh(new THREE.SphereGeometry(0.75, 16, 12), mat(0x9c6644), 0.75, 3.0, 0);
     doorTop.scale.set(1, 0.8, 0.3); exitPivot.add(doorTop);
     exitPivot.add(mesh(new THREE.SphereGeometry(0.09, 10, 8), mat(0xf2c14e), 1.0, 1.1, -0.2, false));
     const exitEntry = { pivot: exitPivot, open: false, swing: 0, house: null, interior: true, houseIndex: i };
@@ -5286,7 +5286,7 @@ interactables.push(
   })),
 );
 
-/* lb00029 touch prompts: iPad/touch shows just "Open door" (tappable),
+/* lb00030 touch prompts: iPad/touch shows just "Open door" (tappable),
    keyboard devices keep the E prefix. */
 const isTouchDevice = () => matchMedia("(pointer:coarse)").matches ||
   (navigator.maxTouchPoints > 0 && !matchMedia("(hover:hover)").matches);
@@ -7151,5 +7151,5 @@ window.__lastBell = {
   nextDialogue: () => $("bubbleNext").click(),
   choose: i => document.querySelectorAll("#bubbleChoices button")[i]?.click(),
   dialogueText: () => dialogue ? $("bubbleName").textContent + ": " + $("bubbleText").textContent : null,
-  saveNow, wick, wickAnchor, wickFollowStep, resolveCameraBoom, interiorPadAt, promptLabel, isTouchDevice, placeWickAtShoulder, northRefs, act3Stage, m8SuppliesReady, version: "lb00029", chests: CHEST_DEFS, openChest, creatures: CREATURE_TALK, signs: SIGNS, waterAt, get water() { return window.__water; }, aurelia, mendTargets, mendPlace, grantBracelet, objectiveText, terrainHeightAt, slopeSpeedFactor, softBound, whisperCount, canRevealName, hiddenCreatures, toggleGlasses, interactables, get openingPhase() { return openingPhase; }, tapBook: tapGlowingBook, enterWorld, showNameBox, openingWatchdogAction, uiOpen, dialogueKeyAction, get namePromptCount() { return namePromptCount; }, get enteringWorld() { return enteringWorld; },
+  saveNow, wick, wickAnchor, wickFollowStep, resolveCameraBoom, interiorPadAt, promptLabel, isTouchDevice, placeWickAtShoulder, northRefs, act3Stage, m8SuppliesReady, version: "lb00030", chests: CHEST_DEFS, openChest, creatures: CREATURE_TALK, signs: SIGNS, waterAt, get water() { return window.__water; }, aurelia, mendTargets, mendPlace, grantBracelet, objectiveText, terrainHeightAt, slopeSpeedFactor, softBound, whisperCount, canRevealName, hiddenCreatures, toggleGlasses, interactables, get openingPhase() { return openingPhase; }, tapBook: tapGlowingBook, enterWorld, showNameBox, openingWatchdogAction, uiOpen, dialogueKeyAction, get namePromptCount() { return namePromptCount; }, get enteringWorld() { return enteringWorld; },
 };
