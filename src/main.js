@@ -1,4 +1,4 @@
-// The Last Bell of the Listening Kingdom — the long way to Aurelia (lb00021).
+// The Last Bell of the Listening Kingdom — the long way to Aurelia (lb00022).
 // Terra Engine: vendored Three.js + dual-slot SaveSystem (@terra/engine-state).
 // Clean game code; plain materials only (Desktop Safari lesson from Hell Creek).
 import * as THREE from "three";
@@ -48,7 +48,7 @@ function resolveMoveHeading(ix, iz, camYaw, latch) {
    not just flat land". One continuous heightfield: village/meadows stay
    flat (built pieces), beyond them rolling hills, a stream cut, a lake
    bowl, the Hollow dip and a rise. Dependency-free for the harness. */
-const WORLD_BOUNDS = { minX: -260, maxX: 330, minZ: -545, maxZ: 68 }; // lb00016 long road north
+const WORLD_BOUNDS = { minX: -260, maxX: 330, minZ: -770, maxZ: 68 }; // lb00016 long road north
 // lb00010 ruling (Akito): NO restricted areas — walk wherever. No quest or
 // region gates, no invisible bounds. Only solid-object collision and the
 // true edge of the land. Aurelia's grove is hidden by distance, forest and
@@ -64,9 +64,13 @@ const GLINT = { x: 95, z: -215 }; // far south in the forest: seen, not reached
    Aurelia/grove are not built, visible, or reachable. */
 const NORTH = { rune1: { x: -14, z: -272 }, fernClearing: { x: 16, z: -298 },
   streamZ: -362, lake: { x: -152, z: -318, rx: 38, rz: 23, surfaceY: -0.5 },
-  rune2: { x: 34, z: -412 }, bells: { x: 8, z: -438 }, arch: { x: -6, z: -505 } };
+  rune2: { x: 34, z: -412 }, bells: { x: 8, z: -438 }, arch: { x: -6, z: -505 },
+  // lb00022 M11: silver stream, hoofprint trail, Silverhoof Hollow, rune 3
+  silverZ: -578, hollow: { x: 34, z: -664 }, rune3: { x: 64, z: -716 },
+  silverLake: { x: 168, z: -648, rx: 36, rz: 22, surfaceY: -0.5 } };
+const silverStreamZ = x => NORTH.silverZ + 7 * Math.sin(x * 0.017 + 1.2);
 const northStreamZ = x => NORTH.streamZ + 8 * Math.sin(x * 0.02 + 0.5);
-const act3Stage = a => !a || a.m8 < 2 ? "m8" : a.m9 < 2 ? "m9" : a.m10 < 2 ? "m10" : "done";
+const act3Stage = a => !a || a.m8 < 2 ? "m8" : a.m9 < 2 ? "m9" : a.m10 < 2 ? "m10" : a.m11 < 2 ? "m11" : "done";
 const m8SuppliesReady = inv => inv.honeyCake >= 2 && inv.lanternOil >= 1;
 const smoothstep = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const streamCenterX = z => 88 + 9 * Math.sin(z * 0.021 + 0.8);
@@ -89,7 +93,8 @@ function terrainHeightAt(x, z) {
     [RISE.x, RISE.z, 34, 7.5], [118, -18, 42, 4.5], [218, -92, 50, 6],
     [-152, -18, 60, 10], [40, -128, 55, 5], [-60, 58, 52, 7], [150, 30, 58, 6.5],
     [-110, -262, 62, 11], [96, -286, 58, 9], [-64, -392, 66, 12], [128, -428, 60, 10],
-    [-178, -452, 70, 13], [70, -492, 64, 9], [196, -330, 62, 11], [-216, -300, 58, 10]];
+    [-178, -452, 70, 13], [70, -492, 64, 9], [196, -330, 62, 11], [-216, -300, 58, 10],
+    [-130, -600, 66, 12], [120, -596, 60, 10], [-80, -690, 70, 13], [150, -716, 64, 11], [10, -752, 72, 12]];
   for (const [bx, bz, br, bh] of bumps) {
     const d2 = (x - bx) * (x - bx) + (z - bz) * (z - bz);
     h += bh * Math.exp(-d2 / (2 * br * br * 0.36));
@@ -108,7 +113,7 @@ function terrainHeightAt(x, z) {
   if (le < 1.3) h = lerp(-2.7, h, smoothstep(0.7, 1.2, le));
   // lb00016 north: gentle clearings at story beats, a second lake, and an
   // east-west stream the road must cross (wade/stepping stones, never harm)
-  for (const c of [NORTH.rune1, NORTH.fernClearing, NORTH.rune2, NORTH.bells, NORTH.arch]) {
+  for (const c of [NORTH.rune1, NORTH.fernClearing, NORTH.rune2, NORTH.bells, NORTH.arch, NORTH.hollow, NORTH.rune3]) {
     const d = Math.hypot(x - c.x, z - c.z);
     h = lerp(0.4, h, smoothstep(13, 30, d));
   }
@@ -118,6 +123,13 @@ function terrainHeightAt(x, z) {
     const d = Math.abs(z - northStreamZ(x));
     h = lerp(-1.15, h, smoothstep(2.6, 9, d));
   }
+  // lb00022 silver stream + lake beyond the arch
+  if (z < -520 && z > -640) {
+    const d = Math.abs(z - silverStreamZ(x));
+    h = lerp(-1.2, h, smoothstep(3.0, 10, d));
+  }
+  const sl = Math.hypot((x - NORTH.silverLake.x) / NORTH.silverLake.rx, (z - NORTH.silverLake.z) / NORTH.silverLake.rz);
+  if (sl < 1.3) h = lerp(-2.6, h, smoothstep(0.7, 1.2, sl));
   return h;
 }
 function slopeSpeedFactor(x, z, wx, wz) {
@@ -171,6 +183,10 @@ const WATER_BODIES = [
     rx: 24, rz: 5.0, maxDepth: 1.05, surfaceY: -0.32 })),
   { id: "north-lake", x: NORTH.lake.x, z: NORTH.lake.z, rx: NORTH.lake.rx * 0.92,
     rz: NORTH.lake.rz * 0.92, maxDepth: 2.0, surfaceY: NORTH.lake.surfaceY },
+  ...[-210, -140, -70, 0, 70, 140, 210, 280].map(x => ({ id: "silver-stream" + x, x, z: silverStreamZ(x),
+    rx: 42, rz: 5.6, maxDepth: 1.1, surfaceY: -0.35 })),
+  { id: "silver-lake", x: NORTH.silverLake.x, z: NORTH.silverLake.z, rx: NORTH.silverLake.rx * 0.92,
+    rz: NORTH.silverLake.rz * 0.92, maxDepth: 2.0, surfaceY: NORTH.silverLake.surfaceY },
 ];
 function waterAt(x, z, fountainRepaired) {
   let best = null;
@@ -277,16 +293,16 @@ const doorPromptLabel = state => state === "open" ? "🚪 E Close door"
    M3). Six houses have real interiors; the rest are clearly locked/nobody.
    Index = HOUSE_DEFS order: 0-3 village fairy, 4-8 mushroom Hollow, 9 fifth. */
 const ENTERABLE_HOUSES = {
-  0: { owner: "Elder Marigold", room: "Elder Marigold's cozy room", pad: [340, -340], exit: [-8.6, 10.6], host: "Elder Marigold", chest: "grannyRoom" },
-  1: { owner: "Juniper", room: "Juniper's house", pad: [400, -340], exit: [8.6, 10.6], host: "Juniper", chest: "juniperRoom", theme: "lanterns",
+  0: { owner: "Elder Marigold", room: "Elder Marigold's cozy room", pad: [340, -340], exit: [-9.4, 6.5], host: "Elder Marigold", chest: "grannyRoom" },
+  1: { owner: "Juniper", room: "Juniper's house", pad: [400, -340], exit: [10, 7.4], host: "Juniper", chest: "juniperRoom", theme: "lanterns",
        wall: 0xe8f4ff, accent: 0x7a6fc9, line: "A visitor! An actual visitor, through my actual door. Sit, sit — the kettle has been practicing for this." },
-  2: { owner: "Sorrel", room: "Sorrel's house", pad: [460, -340], exit: [-10.3, -6.8], host: "Sorrel", chest: "sorrelRoom", theme: "garden",
+  2: { owner: "Sorrel", room: "Sorrel's house", pad: [460, -340], exit: [-12.3, -7.7], host: "Sorrel", chest: "sorrelRoom", theme: "garden",
        wall: 0xffe8f0, accent: 0x4a9c8c, line: "You knocked AND came in. Nobody does both anymore. Mind the garden books — I keep the outside inside, in case." },
   4: { owner: "Bram's Bakery", room: "Inside Bram's Bakery", pad: [340, -400], exit: [150.7, -76.8], host: "Moss, Bram's apprentice", chest: "bakeryRoom", theme: "bakery",
        wall: 0xfff3e0, accent: 0xe2725b, line: "Warm, isn't it? Bram's outside, but the oven remembers visitors. Take a look around — flour on everything is normal." },
   5: { owner: "Pella", room: "Pella's house", pad: [400, -400], exit: [164.1, -78.6], host: "Pella's sister Wisp", chest: "pellaRoom", theme: "paths",
        wall: 0xf3e8ff, accent: 0xc77dff, line: "Pella's out walking her paths. I'm Wisp. Come in, come in — she leaves the lantern lit for exactly this." },
-  3: { owner: "Tansy", room: "Tansy's house", pad: [520, -340], exit: [10.6, -8.7], host: "Tansy", chest: "tansyRoom", theme: "sewing",
+  3: { owner: "Tansy", room: "Tansy's house", pad: [520, -340], exit: [12.5, -9.4], host: "Tansy", chest: "tansyRoom", theme: "sewing",
        wall: 0xf3ffe8, accent: 0xd9a441, line: "Come in, come in — mind the quilts. Every square is a visit somebody paid me. Yours gets sewn in tonight, if you stay for tea." },
   6: { owner: "Old Morel", room: "Old Morel's house", pad: [460, -400], exit: [166.5, -64.2], host: "Old Morel's nephew Cap", chest: "morelRoom", theme: "feast",
        wall: 0xe8ffe8, accent: 0x4a9c8c, line: "Uncle Morel is out remembering feasts at people. Soup's on. Visiting is an ingredient, he says." },
@@ -296,7 +312,13 @@ const ENTERABLE_HOUSES = {
        wall: 0xffe8f0, accent: 0xff8fa3, line: "Post! Oh — a person, even better. I carried letters between every region, once. Now I sort them and wait. Yours is the first knock in ages, and it counts as mail." },
   9: { owner: "Mother Bramble", room: "Mother Bramble's crooked house", pad: [580, -340], exit: [-92.5, -146.5], host: "Mother Bramble the Witch", chest: "witchRoom", theme: "potions",
        wall: 0xe8e0f4, accent: 0x7a6fc9, line: "Mind the crooked step, reader. The house leans because it is listening. Sit. Potions, or questions? Both cost the same: a little of your story." },
-  10: { owner: "Briar", room: "Briar's house", pad: [640, -340], exit: [-15.5, 14.9], host: "Briar", chest: "briarRoom", theme: "music",
+  11: { owner: "Sable the Tracker", room: "Sable's root-burrow", pad: [700, -340], exit: [24, -652], host: "Sable the Tracker", chest: "sableRoom", theme: "paths",
+       wall: 0xf3ead9, accent: 0x8a6248, line: "Soft feet, kind eyes. You followed the silver prints — or they followed you. Sit. Trackers read the ground the way you read that book." },
+  12: { owner: "Grandmother Vetch", room: "Grandmother Vetch's root-burrow", pad: [760, -340], exit: [44, -654], host: "Grandmother Vetch", chest: "vetchRoom", theme: "garden",
+       wall: 0xe8f4e0, accent: 0x4a9c8c, line: "A visitor, all the way past the silver stream. The Hollow stopped expecting knocks, dear. Yours just proved the trail still works both ways." },
+  13: { owner: "Nettle", room: "Nettle's root-burrow", pad: [820, -340], exit: [34, -676], host: "Nettle the Young Tracker", chest: "nettleRoom", theme: "lanterns",
+       wall: 0xfff3d6, accent: 0xd9a441, line: "You came through the arch! Nobody comes through the arch. Did the prints vanish on you? They do that. Glasses make them behave — Sable taught me." },
+  10: { owner: "Briar", room: "Briar's house", pad: [640, -340], exit: [-18.6, 14.2], host: "Briar", chest: "briarRoom", theme: "music",
        wall: 0xfff6e0, accent: 0x7a6fc9, line: "You came in! Nobody comes in. I keep the village songs in jars so they don't fade — listen, this one is almost still humming." },
 };
 const LOCKED_HOUSES = {}; // lb00019: every house welcome; refusal is rare + story-reasoned (tower/windmill only)
@@ -348,6 +370,9 @@ const MAP_REGIONS = [
   { id: "northstream", name: "North Stream", x: 0, z: -362, r: 55 },
   { id: "bells", name: "Clearing of Bells", x: 8, z: -438, r: 45 },
   { id: "arch", name: "The Misty Arch", x: -6, z: -505, r: 40 },
+  { id: "silverstream", name: "The Silver Stream", x: -6, z: -578, r: 50 },
+  { id: "silverhoof", name: "Silverhoof Hollow", x: 34, z: -664, r: 48 },
+  { id: "thirdstone", name: "The Third Stone", x: 64, z: -716, r: 40 },
 ];
 const regionAt = (x, z) => MAP_REGIONS.find(r => Math.hypot(x - r.x, z - r.z) < r.r) || null;
 /* lb00020 multiple quests active at once: main + side run in parallel,
@@ -377,9 +402,11 @@ function questStates(S) {
       "Walk north, hear rune-stone 1, approach Fern walking."),
     q("m10", "🔔 M10 · The Clearing of Bells", a3.m9 >= 2, a3.m10 >= 2,
       "Cross the north stream, hear rune-stone 2, whisper to the chimes."),
+    q("m11", "🐾 M11 · The Silver Hoofprints", a3.m10 >= 2, a3.m11 >= 2,
+      `Through the arch, cross the silver stream, follow the silver hoofprints to rune-stone 3. (${a3.prints || 0} prints noticed)`),
     q("side-houses", "🏡 Side · Every Door a Welcome", S.questStep >= 1,
-      (side.houses || []).length >= 11,
-      `Visit inside every house in the kingdom. (${(side.houses || []).length}/11)`, true),
+      (side.houses || []).length >= 14,
+      `Visit inside every house in the kingdom. (${(side.houses || []).length}/14)`, true),
     q("side-witch", "🧙 Side · The Witch in the Witchwood", S.questStep >= 4,
       !!side.witch, "Find Mother Bramble's crooked house deep in the western woods.", true),
     q("side-fish", "🐠 Side · Small Ears", S.questStep >= 1,
@@ -548,7 +575,7 @@ const freshState = () => ({
   side: { houses: [], witch: false, fish: {}, housesReward: false, fishReward: false },
   pinnedQuest: "",
   act3: { m8: 0, supplies: false, hoot: false, ribbon: false,
-    m9: 0, rune1: false, fern: false, m10: 0, rune2: false, chimes: false },
+    m9: 0, rune1: false, fern: false, m10: 0, rune2: false, chimes: false, m11: 0, prints: 0, rune3: false },
 });
 let S = Object.assign(freshState(), saveSystem.load() || {});
 S.inventory = Object.assign(freshState().inventory, S.inventory);
@@ -591,8 +618,9 @@ if (S.journey.questKnown && S.act2.m7 < 2) { // already heard the name: never re
 }
 if (!Array.isArray(S.act2.houses)) S.act2.houses = [];
 S.act3 = Object.assign({ m8: 0, supplies: false, hoot: false, ribbon: false,
-  m9: 0, rune1: false, fern: false, m10: 0, rune2: false, chimes: false }, S.act3 || {});
+  m9: 0, rune1: false, fern: false, m10: 0, rune2: false, chimes: false, m11: 0, prints: 0, rune3: false }, S.act3 || {});
 if (S.fountainRepaired) S.act2.wickJoined = true; // Wick retro-fit (bible 12.7)
+if (S.act3.m10 >= 2 && S.act3.m11 === 0) S.act3.m11 = 1; // lb00022 M11 opens
 S.side = Object.assign({ houses: [], witch: false, fish: {}, housesReward: false, fishReward: false }, S.side || {});
 if (!Array.isArray(S.side.houses)) S.side.houses = [];
 if (!S.side.fish || typeof S.side.fish !== "object") S.side.fish = {};
@@ -931,52 +959,74 @@ function houseGarden(g, radius) {
     head.scale.y = 0.6; g.add(head);
   }
 }
-// Fairy houses: lathe walls, curved roof, round door + glowing windows
+// Lantern Village cottages (lb00022): proper cottages, big enough to read
+// as a village — plaster walls, timber beams, pitched roofs, chimneys with
+// smoke, round doors, glowing windows, gardens. Mushroom houses live in
+// Mushroom Hollow only; the witch house leans in the Witchwood.
 function makeHouse(x, z, rotY, wallColor, roofColor) {
-  const def = { kind: "fairy", x, z, rotY, r: 2.15, doorX: x + Math.sin(rotY) * 2.7, doorZ: z + Math.cos(rotY) * 2.7, windowMats: [] };
+  const def = { kind: "cottage", x, z, rotY, r: 3.0, front: 2.55,
+    doorX: x + Math.sin(rotY) * 3.6, doorZ: z + Math.cos(rotY) * 3.6, windowMats: [] };
   HOUSE_DEFS.push(def);
   const g = new THREE.Group(); g.position.set(x, terrainHeightAt(x, z), z); g.rotation.y = rotY;
-  const wallPts = [];
-  for (let i = 0; i <= 8; i++) { const t = i / 8; wallPts.push(new THREE.Vector2(1.85 - Math.sin(t * Math.PI) * 0.18 - t * 0.25, t * 2.5)); }
-  g.add(mesh(new THREE.LatheGeometry(wallPts, 22), mat(wallColor), 0, 0, 0, true, true));
-  const roofPts = [];
-  for (let i = 0; i <= 10; i++) { const t = i / 10; roofPts.push(new THREE.Vector2(2.55 * Math.cos(t * Math.PI * 0.52), Math.sin(t * Math.PI * 0.52) * 2.1)); }
-  g.add(mesh(new THREE.LatheGeometry(roofPts, 22), mat(roofColor), 0, 2.35, 0));
-  g.add(mesh(new THREE.SphereGeometry(0.22, 12, 10), mat(0xf2c14e), 0, 4.55, 0));
-  const chimney = mesh(new THREE.CylinderGeometry(0.2, 0.26, 1.1, 10), mat(0xc9a689), 1.15, 3.9, 0.4);
-  chimney.rotation.z = -0.18; g.add(chimney);
-  // hinged door (rounded top) on +Z face: pivot at the hinge, swings open
-  const door = new THREE.Group(); door.position.set(-0.52, 0, 1.78); g.add(door);
-  const doorPanel = mesh(new THREE.CylinderGeometry(0.52, 0.52, 1.55, 16), mat(0x9c6644), 0.52, 0.78, 0);
-  doorPanel.scale.z = 0.32; door.add(doorPanel);
-  const doorTop = mesh(new THREE.SphereGeometry(0.52, 16, 12), mat(0x9c6644), 0.52, 1.55, 0); doorTop.scale.set(1, 0.8, 0.32); door.add(doorTop);
-  door.add(mesh(new THREE.SphereGeometry(0.08, 10, 8), mat(0xf2c14e), 0.84, 0.85, 0.18));
-  // dark doorway behind the panel, revealed when it swings
-  const doorway = mesh(new THREE.CylinderGeometry(0.5, 0.5, 1.6, 16), mat(0x3a2a20), 0, 0.8, 1.72, false);
-  doorway.scale.z = 0.3; g.add(doorway);
+  const timber = mat(0x7d5a40), stone = mat(0xb8a49a);
+  // stone foundation + plaster walls (5.6 wide, 4.8 deep, 3.3 tall)
+  g.add(mesh(new THREE.BoxGeometry(5.9, 0.55, 5.1), stone, 0, 0.27, 0, true, true));
+  g.add(mesh(new THREE.BoxGeometry(5.6, 3.3, 4.8), mat(wallColor), 0, 2.15, 0, true, true));
+  // timber corner posts + beams
+  [[-2.78,-2.38],[2.78,-2.38],[-2.78,2.38],[2.78,2.38]].forEach(([px,pz]) =>
+    g.add(mesh(new THREE.BoxGeometry(0.34, 3.5, 0.34), timber, px, 2.2, pz)));
+  g.add(mesh(new THREE.BoxGeometry(5.75, 0.32, 0.2), timber, 0, 3.72, 2.42));
+  g.add(mesh(new THREE.BoxGeometry(5.75, 0.32, 0.2), timber, 0, 0.72, 2.42));
+  [-1.85, 0, 1.85].forEach(px => g.add(mesh(new THREE.BoxGeometry(0.26, 3.3, 0.16), timber, px, 2.15, 2.43)));
+  // pitched roof: two slabs + gable ends + ridge
+  [-1, 1].forEach(sd => {
+    const slab = mesh(new THREE.BoxGeometry(3.9, 0.24, 5.9), mat(roofColor), sd * 1.62, 4.85, 0);
+    slab.rotation.z = sd * -0.72; g.add(slab);
+    const gable = mesh(new THREE.CylinderGeometry(2.42, 2.42, 0.24, 3, 1), mat(wallColor), 0, 4.55, sd * 2.36);
+    gable.rotation.x = Math.PI / 2; gable.rotation.z = Math.PI; gable.scale.set(1.16, 1, 0.78); g.add(gable);
+  });
+  g.add(mesh(new THREE.CylinderGeometry(0.2, 0.2, 6.0, 10), timber, 0, 5.98, 0)).children;
+  g.children[g.children.length - 1].rotation.x = Math.PI / 2;
+  // chimney with curling smoke
+  const chim = mesh(new THREE.BoxGeometry(0.85, 2.3, 0.85), stone, 1.85, 5.5, -0.9);
+  g.add(chim); g.add(mesh(new THREE.BoxGeometry(1.1, 0.28, 1.1), stone, 1.85, 6.72, -0.9));
+  for (let k = 0; k < 3; k++) {
+    const puff = mesh(new THREE.SphereGeometry(0.34 + k * 0.16, 12, 10),
+      mat(0xffffff, { transparent: true, opacity: 0.6 - k * 0.14 }), 1.95 + k * 0.4, 7.25 + k * 0.62, -0.9, false);
+    g.add(puff);
+  }
+  // hinged round-top door on +Z face, stone step, dark doorway behind
+  const door = new THREE.Group(); door.position.set(-0.62, 0.5, 2.46); g.add(door);
+  const doorPanel = mesh(new THREE.CylinderGeometry(0.62, 0.62, 2.05, 16), mat(0x8a5a3c), 0.62, 1.03, 0);
+  doorPanel.scale.z = 0.3; door.add(doorPanel);
+  const doorTop = mesh(new THREE.SphereGeometry(0.62, 16, 12), mat(0x8a5a3c), 0.62, 2.05, 0);
+  doorTop.scale.set(1, 0.85, 0.3); door.add(doorTop);
+  door.add(mesh(new THREE.SphereGeometry(0.1, 10, 8), mat(0xf2c14e), 1.02, 1.05, 0.2));
+  const doorway = mesh(new THREE.CylinderGeometry(0.6, 0.6, 2.1, 16), mat(0x3a2a20), 0, 1.55, 2.42, false);
+  doorway.scale.z = 0.28; g.add(doorway);
+  g.add(mesh(new THREE.BoxGeometry(1.9, 0.28, 0.9), stone, 0, 0.4, 2.85, false, true)); // step
   const doorEntry = { pivot: door, open: false, swing: 0, house: def };
   def.door = doorEntry; DOORS.push(doorEntry);
-  // windows with warm glow + flower boxes
-  [[-1.15, 1.6, 1.35, -0.7], [1.15, 1.6, 1.35, 0.7]].forEach(([wx, wy, wz, ry]) => {
+  // glowing windows: two front with flower boxes, one each side, one gable
+  const winAt = (wx, wy, wz, ry) => {
     const win = new THREE.Group(); win.position.set(wx, wy, wz); win.rotation.y = ry; g.add(win);
-    const frame = mesh(new THREE.TorusGeometry(0.42, 0.09, 10, 22), mat(0xffffff)); win.add(frame);
-    const glassM = mat(0xffdf8e, { emissive: 0xffb84d, emissiveIntensity: 0.85 });
+    win.add(mesh(new THREE.TorusGeometry(0.52, 0.11, 10, 22), mat(0xffffff)));
+    const glassM = mat(0xffdf8e, { emissive: 0xffb84d, emissiveIntensity: 1.2 });
     def.windowMats.push(glassM);
-    const glass = mesh(new THREE.CircleGeometry(0.42, 22), glassM, 0, 0, 0.01, false); win.add(glass);
-    win.add(mesh(new THREE.BoxGeometry(0.9, 0.2, 0.3), mat(0x9c6644), 0, -0.55, 0.12));
+    win.add(mesh(new THREE.CircleGeometry(0.52, 22), glassM, 0, 0, 0.01, false));
+    win.add(mesh(new THREE.BoxGeometry(0.09, 1.0, 0.06), mat(0xffffff), 0, 0, 0.04, false));
+    win.add(mesh(new THREE.BoxGeometry(1.0, 0.09, 0.06), mat(0xffffff), 0, 0, 0.04, false));
+    win.add(mesh(new THREE.BoxGeometry(1.15, 0.24, 0.36), timber, 0, -0.68, 0.12));
     for (let i = 0; i < 4; i++)
-      win.add(mesh(new THREE.SphereGeometry(0.11, 10, 8), mat([0xff8fa3, 0xffd166, 0xc77dff, 0xff8fa3][i]), -0.3 + i * 0.2, -0.4, 0.16, false));
-  });
-  // stepping stones
-  for (let i = 0; i < 3; i++) {
-    const st = mesh(new THREE.CylinderGeometry(0.42, 0.48, 0.09, 12), mat(0xd8cfc0), rand(-0.15, 0.15), 0.045, 2.3 + i * 0.75, false, true);
-    g.add(st);
-  }
-  houseGarden(g, 2.35);
+      win.add(mesh(new THREE.SphereGeometry(0.14, 10, 8), mat([0xff8fa3, 0xffd166, 0xc77dff, 0xff8fa3][i]), -0.4 + i * 0.27, -0.52, 0.18, false));
+  };
+  winAt(-1.85, 2.35, 2.44, 0); winAt(1.85, 2.35, 2.44, 0);
+  winAt(-2.84, 2.35, 0, -Math.PI / 2); winAt(2.84, 2.35, 0, Math.PI / 2);
+  winAt(0, 4.75, 2.5, 0);
+  houseGarden(g, 3.6);
   def.g = g;
   scene.add(g);
-  // wall blocks everywhere; only the open doorway corridor passes
-  addCollider(x, z, 2.15, (px, pz) => doorWallBlocks(def, px, pz, def.door.open));
+  addCollider(x, z, 3.0, (px, pz) => doorWallBlocks(def, px, pz, def.door.open));
   return g;
 }
 // Lanterns
@@ -1021,10 +1071,24 @@ function makeFlower(x, z, scale, petalColor, centerColor = 0xffd166) {
 }
 
 /* ---- Layout: Lantern Village edge + forest piece ---- */
-makeHouse(-11, 7, 0.9, 0xfff1d6, 0xe2725b);
-makeHouse(11.5, 8, -0.85, 0xe8f4ff, 0x7a6fc9);
-makeHouse(-14, -8, 1.25, 0xffe8f0, 0x4a9c8c);
-makeHouse(14, -10, -1.2, 0xf3ffe8, 0xd9a441);
+makeHouse(-13, 9, 2.18, 0xfff1d6, 0xe2725b);   // Elder Marigold, facing the fountain
+makeHouse(13.5, 10, -2.2, 0xe8f4ff, 0x7a6fc9); // Juniper
+makeHouse(-16, -10, 1.01, 0xffe8f0, 0x4a9c8c); // Sorrel
+makeHouse(16, -12, -0.93, 0xf3ffe8, 0xd9a441);  // Tansy
+{ // cobbled plaza around the fountain + paths to cottages and market
+  const plaza = mesh(new THREE.CircleGeometry(9.5, 40), mat(0xd8cfc0, { roughness: 1 }), 0, 0.045, 0, false, true);
+  plaza.rotation.x = -Math.PI / 2; scene.add(plaza);
+  const ring = mesh(new THREE.RingGeometry(9.5, 10.3, 40), mat(0xb8a49a, { roughness: 1 }), 0, 0.05, 0, false, true);
+  ring.rotation.x = -Math.PI / 2; scene.add(ring);
+  for (const [tx, tz] of [[-9.4, 6.5], [10, 7.4], [-12.3, -7.7], [12.5, -9.4], [11.2, 0.2], [0, 16], [0, -18]]) {
+    const len = Math.hypot(tx, tz), steps = Math.floor(len / 1.15);
+    for (let k = 2; k <= steps; k++) {
+      const px = tx * k / steps, pz = tz * k / steps;
+      const st = mesh(new THREE.CylinderGeometry(0.62, 0.68, 0.09, 12), mat(0xe6dcc8), px, 0.05, pz, false, true);
+      scene.add(st);
+    }
+  }
+}
 makeLantern(3.2, 11); makeLantern(-3.4, 3.5); makeLantern(4.6, -4.5);
 makeLantern(-4.8, -13); makeLantern(-8, 14.5);
 // three dark lanterns Luma will ask about (help chain: relight them)
@@ -2428,7 +2492,7 @@ const ROUTE = [[26, -62], [48, -58], [70, -62], [streamCenterX(-64), -64],
     const welcome = !!ENTERABLE_HOUSES[i];
     h.windowMats.forEach(m => { m.emissiveIntensity = welcome ? 1.7 : 0.18; });
     if (!welcome) return;
-    const g = h.g, front = h.kind === "fairy" ? 1.95 : h.kind === "witch" ? 2.05 : 1.78;
+    const g = h.g, front = h.front || (h.kind === "witch" ? 2.05 : 1.78);
     // welcome mat right at the threshold
     const matMesh = mesh(new THREE.BoxGeometry(1.5, 0.07, 0.95), mat(0xc75146), 0, 0.05, front + 0.55, false, true);
     g.add(matMesh);
@@ -2583,7 +2647,7 @@ const ROUTE = [[26, -62], [48, -58], [70, -62], [streamCenterX(-64), -64],
     INTERIORS[i] = { room, exitDoor: exitEntry, host, fire };
     return INTERIORS[i];
   };
-  [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].forEach(makeInteriorRoom);
+  [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13].forEach(makeInteriorRoom);
   INTERIORS[0] = { room: interiorRoom, exitDoor: interiorRoom.userData.exitDoor, host: granny };
 
   // glowcap ring: small glowing mushrooms the Hollow children tend
@@ -2988,6 +3052,219 @@ const NORTH_ROUTE = [[0, -140], [-8, -186], [7, -226], [-14, -262], [2, -286],
     "🪧 The Arch Sign", "The forest hides what it loves and shows it to listeners. The way in is a thing you learn, not a door you force.");
 }
 
+
+/* ================= lb00022: M11 beyond the arch =================
+   Large expanse: silver stream, hoofprint trail, Silverhoof Hollow
+   (root-burrow tracker folk — distinct architecture/culture), rune-stone 3
+   at the hidden forest's edge. Aurelia still far beyond, not built. */
+const HOOFPRINTS = [];
+{
+  let seed = 246813579;
+  const srand = (a, b) => { seed = (seed * 1664525 + 1013904223) >>> 0; return a + (seed / 4294967296) * (b - a); };
+  const dummy = new THREE.Object3D(), col = new THREE.Color();
+  const TRAIL = [[-6, -505], [-6, -545], [-4, -572], [2, -592], [14, -616], [26, -640],
+    [34, -664], [44, -688], [64, -716]];
+  const nearTrail = (x, z, d) => TRAIL.some(([rx, rz]) => Math.hypot(x - rx, z - rz) < d);
+  const inSilverWater = (x, z) => Math.abs(z - silverStreamZ(x)) < 8
+    || Math.hypot((x - NORTH.silverLake.x) / NORTH.silverLake.rx, (z - NORTH.silverLake.z) / NORTH.silverLake.rz) < 1.15;
+  const inClear = (x, z, d = 16) => [NORTH.hollow, NORTH.rune3].some(c => Math.hypot(x - c.x, z - c.z) < d);
+  // faint old path arch -> stream -> hollow (prints take over after stream)
+  {
+    const curve = new THREE.CatmullRomCurve3(TRAIL.map(([x, z]) => new THREE.Vector3(x, 0, z)));
+    const N = 340, path = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 14), mat(0xe9d8a8, { roughness: 1 }), N);
+    for (let i = 0; i < N; i++) {
+      const pt = curve.getPoint(i / (N - 1));
+      const x = pt.x + srand(-0.5, 0.5), z = pt.z + srand(-0.5, 0.5);
+      dummy.position.set(x, terrainHeightAt(x, z) + 0.06 + i * 0.00008, z);
+      dummy.rotation.set(-Math.PI / 2, 0, srand(0, 3));
+      dummy.scale.set(srand(1.3, 1.9), srand(1.1, 1.6), 1); dummy.updateMatrix();
+      path.setMatrixAt(i, dummy.matrix);
+    }
+    path.receiveShadow = true; scene.add(path);
+  }
+  // forest + expanse scatter, all solid; hidden-forest trunk wall far north
+  {
+    const spots = [];
+    for (let i = 0; i < 520; i++) {
+      const x = srand(-255, 325), z = srand(-765, -512);
+      if (!nearTrail(x, z, 10) && !inSilverWater(x, z) && !inClear(x, z)) spots.push([x, z, srand(1.5, 3.0)]);
+    }
+    for (let x = -160; x <= 220; x += 3.6)
+      for (let z = -734; z >= -766; z -= 4.4) {
+        const jx = x + srand(-1.2, 1.2), jz = z + srand(-1.2, 1.2);
+        if (Math.abs(jx - NORTH.rune3.x) < 5.5 && jz > -748) continue; // doorway gap
+        spots.push([jx, jz, srand(2.3, 3.5)]);
+      }
+    const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.3, 0.55, 3.4, 8), mat(0x5d4630), spots.length);
+    const can1 = new THREE.InstancedMesh(new THREE.SphereGeometry(1.9, 14, 10), mat(0xffffff), spots.length);
+    const can2 = new THREE.InstancedMesh(new THREE.SphereGeometry(1.35, 12, 9), mat(0xffffff), spots.length);
+    const greens = [0x256b43, 0x2f7d4f, 0x1f5c3a, 0x35794e, 0x478f5e];
+    spots.forEach(([x, z, sc], i) => {
+      addCollider(x, z, 0.55 * sc);
+      const y = terrainHeightAt(x, z);
+      dummy.rotation.set(0, srand(0, 3), 0); dummy.scale.setScalar(sc);
+      dummy.position.set(x, y + 1.7 * sc, z); dummy.updateMatrix(); trunks.setMatrixAt(i, dummy.matrix);
+      dummy.position.set(x, y + 4.3 * sc, z); dummy.scale.set(sc, sc * 0.85, sc);
+      dummy.updateMatrix(); can1.setMatrixAt(i, dummy.matrix); can1.setColorAt(i, col.setHex(greens[i % 5]));
+      dummy.position.set(x + 1.1 * sc, y + 3.6 * sc, z + 0.5 * sc); dummy.scale.setScalar(sc);
+      dummy.updateMatrix(); can2.setMatrixAt(i, dummy.matrix); can2.setColorAt(i, col.setHex(greens[(i + 2) % 5]));
+    });
+    trunks.castShadow = can1.castShadow = true; scene.add(trunks, can1, can2);
+    northRefs.silverTreeCount = spots.length;
+  }
+  // rocks, grass, flowers, fireflies
+  {
+    const rocks = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), mat(0xffffff, { flatShading: true, roughness: 1 }), 150);
+    let ri = 0;
+    while (ri < 150) {
+      const x = srand(-255, 325), z = srand(-760, -515);
+      if (nearTrail(x, z, 5) || inClear(x, z, 10)) continue;
+      const sc = srand(0.35, 2.0);
+      dummy.position.set(x, terrainHeightAt(x, z) + sc * 0.32, z);
+      dummy.rotation.set(srand(0, 3), srand(0, 3), srand(0, 3));
+      dummy.scale.set(sc, sc * srand(0.55, 0.9), sc); dummy.updateMatrix();
+      rocks.setMatrixAt(ri, dummy.matrix);
+      rocks.setColorAt(ri, col.setHex([0xa8a29a, 0x98928a, 0xb8b2a6][ri % 3]));
+      if (sc > 0.55) addCollider(x, z, sc * 0.8);
+      ri++;
+    }
+    rocks.castShadow = true; scene.add(rocks);
+    const grass = new THREE.InstancedMesh(new THREE.ConeGeometry(0.15, 0.62, 6), mat(0xffffff), 1100);
+    let gi = 0;
+    while (gi < 1100) {
+      const x = srand(-255, 325), z = srand(-760, -512);
+      if (inSilverWater(x, z)) continue;
+      dummy.position.set(x, terrainHeightAt(x, z) + 0.26, z);
+      dummy.rotation.set(srand(-0.18, 0.18), srand(0, 3), srand(-0.18, 0.18));
+      dummy.scale.setScalar(srand(0.8, 2.0)); dummy.updateMatrix();
+      grass.setMatrixAt(gi, dummy.matrix);
+      grass.setColorAt(gi, col.setHex([0x4fae5f, 0x63c273, 0x35794e, 0x8fd694][gi % 4]));
+      gi++;
+    }
+    scene.add(grass);
+    const heads = new THREE.InstancedMesh(new THREE.SphereGeometry(0.17, 10, 8), mat(0xffffff), 340);
+    const stems = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.025, 0.04, 0.6, 6), mat(0x35794e), 340);
+    let fi = 0;
+    while (fi < 340) {
+      const x = srand(-240, 310), z = srand(-755, -515);
+      if (inSilverWater(x, z)) continue;
+      const y = terrainHeightAt(x, z), sc = srand(0.9, 1.7);
+      dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(sc);
+      dummy.position.set(x, y + 0.3 * sc, z); dummy.updateMatrix(); stems.setMatrixAt(fi, dummy.matrix);
+      dummy.position.y = y + 0.64 * sc; dummy.scale.set(sc, sc * 0.55, sc); dummy.updateMatrix();
+      heads.setMatrixAt(fi, dummy.matrix);
+      heads.setColorAt(fi, col.setHex([0xffffff, 0xc77dff, 0xffd166, 0x9be7ff][fi % 4]));
+      fi++;
+    }
+    scene.add(stems, heads);
+    const flies = new THREE.InstancedMesh(new THREE.SphereGeometry(0.09, 8, 6),
+      new THREE.MeshBasicMaterial({ color: 0xd8f4ff, transparent: true, opacity: 0.9 }), 140);
+    for (let i = 0; i < 140; i++) {
+      const x = srand(-120, 160), z = srand(-740, -530);
+      dummy.position.set(x, terrainHeightAt(x, z) + srand(0.8, 2.8), z);
+      dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(srand(0.7, 1.6));
+      dummy.updateMatrix(); flies.setMatrixAt(i, dummy.matrix);
+    }
+    scene.add(flies);
+  }
+  // silver stream ribbon + stepping stones + reeds; silver lake
+  {
+    const verts = [], idx = [], pts = [];
+    for (let x = -260; x <= 330; x += 6) pts.push(x);
+    pts.forEach((x, i) => {
+      const cz = silverStreamZ(x);
+      verts.push(x, -0.35, cz - 3.4, x, -0.35, cz + 3.4);
+      if (i > 0) { const a = (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    });
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(verts, 3));
+    geo.setIndex(idx); geo.computeVertexNormals();
+    scene.add(new THREE.Mesh(geo, mat(0x8fd8f0,
+      { transparent: true, opacity: 0.85, roughness: 0.12, emissive: 0x3a8ab8, emissiveIntensity: 0.4, side: THREE.DoubleSide })));
+    for (let i = 0; i < 7; i++) {
+      const x = -4 + srand(-1.6, 1.6), z = silverStreamZ(-4) - 5 + i * 1.7;
+      const st = mesh(new THREE.DodecahedronGeometry(srand(0.75, 1.05), 0),
+        mat(0xa39c92, { flatShading: true, roughness: 1 }), x, -0.18, z);
+      st.scale.y = 0.45; scene.add(st);
+    }
+    for (let i = 0; i < 44; i++) {
+      const x = srand(-240, 310), side = i % 2 ? 1 : -1;
+      const z = silverStreamZ(x) + side * srand(4.0, 5.4);
+      const reed = mesh(new THREE.CylinderGeometry(0.03, 0.055, srand(1.1, 1.9), 6),
+        mat(0x4d9c58), x, terrainHeightAt(x, z) + 0.7, z);
+      reed.rotation.z = srand(-0.15, 0.15); scene.add(reed);
+    }
+    const lake = mesh(new THREE.CircleGeometry(1, 48),
+      mat(0x6ec6e8, { transparent: true, opacity: 0.9, roughness: 0.12, emissive: 0x2a7aa8, emissiveIntensity: 0.35 }),
+      NORTH.silverLake.x, NORTH.silverLake.surfaceY, NORTH.silverLake.z, false, true);
+    lake.rotation.x = -Math.PI / 2; lake.scale.set(NORTH.silverLake.rx * 0.94, NORTH.silverLake.rz * 0.94, 1); scene.add(lake);
+  }
+  // silver hoofprints: vanish/reappear; magic glasses hold them steady
+  {
+    const curve = new THREE.CatmullRomCurve3(TRAIL.slice(3).map(([x, z]) => new THREE.Vector3(x, 0, z)));
+    for (let i = 0; i < 44; i++) {
+      const pt = curve.getPoint(i / 43);
+      const side = i % 2 ? 0.55 : -0.55;
+      const x = pt.x + side, z = pt.z + (i % 2 ? 0.4 : -0.4);
+      const m = mat(0xe8f4ff, { emissive: 0x9fd4ff, emissiveIntensity: 1.6, transparent: true, opacity: 0.9 });
+      const print = mesh(new THREE.TorusGeometry(0.34, 0.11, 8, 18, Math.PI * 1.35), m,
+        x, terrainHeightAt(x, z) + 0.14, z, false);
+      print.rotation.x = -Math.PI / 2; print.rotation.z = srand(0, 3);
+      print.scale.set(1, 1.35, 1); scene.add(print);
+      HOOFPRINTS.push({ x, z, mat: m, phase: i * 0.7, seen: false });
+    }
+    northRefs.prints = HOOFPRINTS;
+  }
+  // rune-stone 3 + hidden-forest doorway arch beyond it (M12, not entered)
+  {
+    const c = NORTH.rune3, g = new THREE.Group();
+    g.position.set(c.x, terrainHeightAt(c.x, c.z), c.z); g.rotation.y = 0.6; scene.add(g);
+    const stone = mesh(new THREE.DodecahedronGeometry(1.7, 0), mat(0x9aa39b, { flatShading: true, roughness: 1 }), 0, 2.3, 0);
+    stone.scale.set(0.85, 2.0, 0.6); g.add(stone);
+    const rune = mesh(new THREE.TorusGeometry(0.58, 0.1, 10, 24),
+      mat(0xd8f4ff, { emissive: 0x6ab8e8, emissiveIntensity: 1.8 }), 0, 3.0, 1.0, false);
+    g.add(rune);
+    const glow = mesh(new THREE.SphereGeometry(1.7, 16, 12),
+      new THREE.MeshBasicMaterial({ color: 0xd8f4ff, transparent: true, opacity: 0.18, blending: THREE.AdditiveBlending, depthWrite: false }),
+      0, 3.0, 0.6, false);
+    g.add(glow); addCollider(c.x, c.z, 1.6);
+    northRefs.rune3 = { g, x: c.x, z: c.z, rune, glow };
+    const archG = new THREE.Group(); archG.position.set(c.x, terrainHeightAt(c.x, c.z - 14), c.z - 14); scene.add(archG);
+    [-1, 1].forEach(sd => {
+      const trunk = mesh(new THREE.CylinderGeometry(0.45, 0.8, 10.5, 12), mat(0x4a3826), sd * 3.8, 4.8, 0);
+      trunk.rotation.z = sd * -0.36; archG.add(trunk);
+      const canopy = mesh(new THREE.SphereGeometry(3.8, 18, 14), mat(0x1f5c3a), sd * 2.0, 10.4, 0);
+      canopy.scale.y = 0.8; archG.add(canopy);
+      addCollider(c.x + sd * 3.8, c.z - 14, 1.1);
+    });
+    const crown = mesh(new THREE.SphereGeometry(3.4, 18, 14), mat(0x256b43), 0, 11.8, 0);
+    crown.scale.set(1.5, 0.65, 1); archG.add(crown);
+    for (let i = 0; i < 8; i++) {
+      const mist = mesh(new THREE.SphereGeometry(srand(2.4, 3.8), 16, 12),
+        new THREE.MeshBasicMaterial({ color: 0xeaf6ff, transparent: true, opacity: 0.17, depthWrite: false }),
+        srand(-4, 4), srand(1.2, 4.6), -3 - i * 2.6, false);
+      mist.scale.y = 0.55; archG.add(mist);
+    }
+    northRefs.hiddenArch = { g: archG, x: c.x, z: c.z - 14 };
+  }
+  makeTreasureChest(-38, -596, 0.5, "silverShore");
+  makeTreasureChest(96, -682, -0.7, "hollowEast");
+  const silverSign = (id, x, z, rotY, text, title, extra) => {
+    const g = new THREE.Group(); g.position.set(x, terrainHeightAt(x, z), z); g.rotation.y = rotY; scene.add(g);
+    g.add(mesh(new THREE.CylinderGeometry(0.09, 0.13, 2.0, 9), mat(0x6b4a36), 0, 1.0, 0));
+    const board = makeSignBoard(id, text, { boardH: 1.0, maxBoardW: 5.2 });
+    board.position.set(0, 2.45, 0.24); g.add(board);
+    addCollider(x, z, 0.4);
+    expanseSigns.push({ id: "sign-" + id, x, z, y: terrainHeightAt(x, z), title, text, extra });
+  };
+  silverSign("silver-stream", 3.5, -562, 3.0, "💧 The Silver Stream — stepping stones",
+    "🪧 The Silver Stream Sign", "Silver prints cross here. Wade gentle or hop the stones; the water never harms a listener. Trackers say the far bank is where looking begins.");
+  silverSign("silverhoof", 22, -646, 2.7, "🐾 Silverhoof Hollow — trackers live here",
+    "🪧 The Silverhoof Sign", "Root-burrows, antler roofs, quiet folk who read the ground. Knock soft. Every door here is welcome.");
+  silverSign("third-stone", 54, -704, 2.8, "🪨 The Third Stone — listen for the chord",
+    "🪧 The Third Stone Sign", "Three stones, one chord. Beyond it, the hidden forest — found by clues, entered by listeners. Not a door to force.");
+}
+
 /* ---- Hollow + lake + meadow denizens (every creature talkable) ---- */
 function placeDenizen(g, x, z, rotY, hover = 0) {
   g.position.set(x, terrainHeightAt(x, z) + hover, z); g.rotation.y = rotY; scene.add(g);
@@ -3305,11 +3582,11 @@ function noteFishTalk(k) {
 function noteHouseVisit(i) {
   if (!S.side.houses.includes(i)) {
     S.side.houses.push(i);
-    if (S.side.houses.length >= 11 && !S.side.housesReward) {
+    if (S.side.houses.length >= 14 && !S.side.housesReward) {
       S.side.housesReward = true; S.inventory.gold += 50;
       setTimeout(() => toast("🏡 Side quest done: Every Door a Welcome! +50 🪙 gold. Every house in the kingdom knows your knock now.", 5600), 900);
     } else if (S.side.houses.length > 1)
-      setTimeout(() => toast(`🏡 Houses visited: ${S.side.houses.length}/11 — Every Door a Welcome`, 3200), 900);
+      setTimeout(() => toast(`🏡 Houses visited: ${S.side.houses.length}/14 — Every Door a Welcome`, 3200), 900);
     markDirty(); refreshHud();
   }
 }
@@ -3861,7 +4138,9 @@ const CHEST_REWARDS = {
   morelRoom: { gold: 35, gems: 10, starlightJar: 1 },
   tansyRoom: { gold: 30, gems: 8, honeyCake: 1 }, gillyRoom: { gold: 30, gems: 10, seeds: 2 },
   fenwickRoom: { gold: 35, gems: 8, starlightJar: 1 }, witchRoom: { gold: 40, gems: 12, dewdrop: 1 },
-  briarRoom: { gold: 30, gems: 10, songBubble: 1 },
+  briarRoom: { gold: 30, gems: 10, songBubble: 1 }, sableRoom: { gold: 40, gems: 12, lanternOil: 1 },
+  vetchRoom: { gold: 35, gems: 12, seeds: 2 }, nettleRoom: { gold: 35, gems: 10, honeyCake: 2 },
+  silverShore: { gold: 55, gems: 14 }, hollowEast: { gold: 60, gems: 16, starlightJar: 1 },
   hollowBakery: { gold: 50, gems: 10, honeyCake: 2 },
   towerWest: { gold: 60, gems: 14, lanternOil: 1 },
   lakeShore: { gold: 45, gems: 12, starlightJar: 1 },
@@ -4067,10 +4346,87 @@ function placeWickAtShoulder() { // lb00021: join/reload/interior — beside her
 }
 const wren = makeFairy(); wren.g.scale.setScalar(0.68); wren.g.position.set(-16, 1.8, 12); scene.add(wren.g);
 const willa = makeFairy(); willa.g.scale.setScalar(0.68); willa.g.position.set(17, 1.8, -14); scene.add(willa.g);
-makeHouse(-19, 16, 1.9, 0xfff6e0, 0x7a6fc9); // fifth house for M3 (index 10)
+makeHouse(-22, 18, 2.26, 0xfff6e0, 0x7a6fc9); // Briar, fifth cottage (index 10)
 if (window.__decorateHouseDoor) window.__decorateHouseDoor(10); // lb00019: built after decorate pass
 interactables.push(knockFor(HOUSE_DEFS[HOUSE_DEFS.length - 1], HOUSE_DEFS.length - 1));
 if (window.__decorateHouseDoor) window.__decorateHouseDoor(HOUSE_DEFS.length - 1);
+/* lb00022 Silverhoof Hollow: root-burrow houses (indices 11-13) — turf
+   dome roofs, antler ridges, round doors/windows, gardens. Tracker folk:
+   quiet, read trails, speak in signs. Distinct from cottages/mushrooms. */
+{
+  const burrow = (x, z, rotY, wall, roof) => {
+    const def = { kind: "burrow", x, z, rotY, r: 2.6, front: 2.3,
+      doorX: x + Math.sin(rotY) * 3.2, doorZ: z + Math.cos(rotY) * 3.2, windowMats: [] };
+    HOUSE_DEFS.push(def);
+    const g = new THREE.Group(); g.position.set(x, terrainHeightAt(x, z), z); g.rotation.y = rotY; scene.add(g);
+    const walls = mesh(new THREE.CylinderGeometry(2.05, 2.45, 2.5, 14), mat(wall), 0, 1.25, 0, true, true);
+    g.add(walls);
+    const dome = mesh(new THREE.SphereGeometry(2.85, 20, 14, 0, Math.PI * 2, 0, Math.PI / 2), mat(roof), 0, 2.35, 0);
+    dome.scale.y = 0.78; g.add(dome); // turf dome
+    for (let k = 0; k < 7; k++) { // grass tufts on the roof
+      const a = k / 7 * Math.PI * 2;
+      g.add(mesh(new THREE.ConeGeometry(0.22, 0.7, 6), mat(0x57b86b), Math.cos(a) * 1.7, 3.9, Math.sin(a) * 1.7, false));
+    }
+    [-1, 1].forEach(sd => { // antler ridge
+      const ant = new THREE.Group(); ant.position.set(sd * 0.5, 4.45, 0); ant.rotation.z = sd * -0.5; g.add(ant);
+      ant.add(mesh(new THREE.CylinderGeometry(0.07, 0.11, 1.7, 8), mat(0xe8dcc0), 0, 0.85, 0));
+      [0.6, 1.1].forEach(h => {
+        const tine = mesh(new THREE.CylinderGeometry(0.04, 0.06, 0.75, 7), mat(0xe8dcc0), sd * 0.3, h, 0);
+        tine.rotation.z = sd * -0.8; ant.add(tine);
+      });
+    });
+    const chim = mesh(new THREE.CylinderGeometry(0.22, 0.3, 1.3, 9), mat(0xb8a49a), 1.5, 3.9, -0.7);
+    chim.rotation.z = -0.16; g.add(chim);
+    for (let k = 0; k < 2; k++)
+      g.add(mesh(new THREE.SphereGeometry(0.3 + k * 0.15, 12, 10),
+        mat(0xffffff, { transparent: true, opacity: 0.55 - k * 0.15 }), 1.75 + k * 0.4, 4.9 + k * 0.6, -0.7, false));
+    // root arch over the door
+    [-1, 1].forEach(sd => {
+      const root = mesh(new THREE.CylinderGeometry(0.14, 0.22, 2.9, 8), mat(0x6b4a36), sd * 0.95, 1.35, 2.25);
+      root.rotation.z = sd * 0.32; g.add(root);
+    });
+    const door = new THREE.Group(); door.position.set(-0.58, 0, 2.28); g.add(door);
+    const panel = mesh(new THREE.CylinderGeometry(0.58, 0.58, 1.85, 16), mat(0x7d5a40), 0.58, 0.93, 0);
+    panel.scale.z = 0.3; door.add(panel);
+    const top = mesh(new THREE.SphereGeometry(0.58, 16, 12), mat(0x7d5a40), 0.58, 1.85, 0);
+    top.scale.set(1, 0.85, 0.3); door.add(top);
+    door.add(mesh(new THREE.SphereGeometry(0.09, 10, 8), mat(0xf2c14e), 0.95, 0.95, 0.2));
+    const doorway = mesh(new THREE.CylinderGeometry(0.56, 0.56, 1.9, 16), mat(0x2e2118), 0, 0.95, 2.24, false);
+    doorway.scale.z = 0.28; g.add(doorway);
+    const doorEntry = { pivot: door, open: false, swing: 0, house: def };
+    def.door = doorEntry; DOORS.push(doorEntry);
+    [[-1.5, 1.75, 1.75, -0.72], [1.5, 1.75, 1.75, 0.72], [0, 3.15, 1.95, 0]].forEach(([px, py, pz, ry]) => {
+      const win = new THREE.Group(); win.position.set(px, py, pz); win.rotation.y = ry; g.add(win);
+      win.add(mesh(new THREE.TorusGeometry(0.46, 0.1, 10, 22), mat(0x7d5a40)));
+      const glassM = mat(0xffe6a3, { emissive: 0xffc65c, emissiveIntensity: 1.5 });
+      def.windowMats.push(glassM);
+      win.add(mesh(new THREE.CircleGeometry(0.46, 22), glassM, 0, 0, 0.01, false));
+    });
+    houseGarden(g, 3.3);
+    def.g = g;
+    addCollider(x, z, 2.6, (px, pz) => doorWallBlocks(def, px, pz, def.door.open));
+    return def;
+  };
+  burrow(20, -656, 0.7, 0xf3ead9, 0x4a9c8c);   // Sable (11)
+  burrow(48, -658, -0.75, 0xe8f4e0, 0x35794e); // Grandmother Vetch (12)
+  burrow(34, -680, 3.1, 0xfff3d6, 0x63a86b);   // Nettle (13), door faces hollow centre
+  [11, 12, 13].forEach(i => {
+    interactables.push(knockFor(HOUSE_DEFS[i], i));
+    if (window.__decorateHouseDoor) window.__decorateHouseDoor(i);
+  });
+  makeLantern(34, -662, true); makeLantern(27, -670, true); makeLantern(42, -670, true);
+  // tracker folk outside: Sable + Nettle (talkable, Heartglow orbs join idle)
+  const sable = makeFairy(); sable.g.scale.setScalar(1.05);
+  sable.g.position.set(28, terrainHeightAt(28, -660) + 1.7, -660); scene.add(sable.g);
+  denizenIdle.push({ g: sable.g, baseY: sable.g.position.y, phase: 2.2, hover: 1.7 });
+  addCollider(28, -660, 0.7);
+  const nettle = makeFairy(); nettle.g.scale.setScalar(0.72);
+  nettle.g.position.set(40, terrainHeightAt(40, -666) + 1.5, -666); scene.add(nettle.g);
+  denizenIdle.push({ g: nettle.g, baseY: nettle.g.position.y, phase: 4.1, hover: 1.5 });
+  addCollider(40, -666, 0.6);
+  northRefs.sable = sable; northRefs.nettle = nettle;
+}
+
 const houseLanterns = [...darkLanterns,
   ...[[-12.8, 10.5], [13.2, 11.5]].map(([x, z], i) => { const g = makeLantern(x, z, false); return { g, x, z, i: i + 3, glow: g.userData.glow }; })];
 const HOUSE_REASONS = [
@@ -4134,7 +4490,7 @@ function fernDialogue() {
     const lines = [
       { who, text: "…You walked. Not ran, not grabbed. Walked. Most visitors arrive like weather. You arrived like a guest." },
       { who, text: "I am Fern. I know the patches the way you know a song — by where it goes quiet. The chimes in the clearing beyond the stream have been silent so long they forgot they were bells. Someone should whisper to them. Someone patient." },
-      { who, text: "And the arch far beyond? The forest hides what it loves. I will not enter it, and neither will you — not yet. Not until you have learned how to look. That is not a wall, little listener. That is a promise with a date you earn.", choices: [
+      { who, text: "And the arch far beyond? The forest hides what it loves, and shows it to listeners. I will not enter — deer keep the edge. You, little listener, have learned how to look. The silver prints are yours to follow.", choices: [
         { label: "I'll walk gently, Fern 🦌", lines: [{ who, text: "Then the patches will keep you. Fireflies first, then bells, then — someday — the silence that is reverence." }] },
         { label: "What do you need, Fern?", lines: [{ who, text: "Only this: that visitors keep coming slowly. A clearing visited is a clearing remembered. You are remembering us already." }] },
       ]}];
@@ -4142,7 +4498,7 @@ function fernDialogue() {
     return lines;
   }
   return [{ who, text: S.inventory.heartglow
-    ? "Your eyes listen now — I can see the soft color of it. The chimes taught you well. The arch is still a promise, but promises ripen."
+    ? "Your eyes listen now — I can see the soft color of it. The chimes taught you well. The arch stands open; silver prints wait beyond it."
     : "Slow feet, kind eyes. The stream is north, the bells beyond it. Whisper to made things that were loved." }];
 }
 function runeDialogue(n) {
@@ -4170,6 +4526,24 @@ function runeDialogue(n) {
       { who, text: "♪♪ Two notes now — the first stone answering from far behind you, this one close and bright. A chord learning itself." },
       { who, text: "The Clearing of Bells is just beyond. Talk to the chimes. Whisper works on made things that were loved." }];
   }
+  if (n === 3) {
+    if (!S.act3.chimes) return [{ who, text: "…a third note, withheld. This stone completes a chord whose first two notes — and the bells' lesson — you have not heard yet. The Clearing of Bells is south, through the arch." }];
+    if (!S.act3.rune3) {
+      S.act3.rune3 = true; S.act3.m11 = 2; S.inventory.gems += 20;
+      AudioMagic.bell(); setTimeout(() => AudioMagic.bell(), 400); setTimeout(() => AudioMagic.bell(), 800);
+      sparkleBurst(NORTH.rune3.x, terrainHeightAt(NORTH.rune3.x, NORTH.rune3.z) + 3.4, NORTH.rune3.z, 0xd8f4ff, 120, 2.6);
+      addStoryPage("The Silver Hoofprints",
+        "The forest wasn't hiding from me. I just didn't know how to look yet. There's a difference. Silver prints, a stream, kind trackers, and a third stone singing the chord complete.");
+      setTimeout(() => questToast("complete", "The Silver Hoofprints",
+        "Rune-stone 3 completes the chord. The hidden forest doorway stands open ahead.",
+        "+20 gems 💎 · Story Page 📖"), 700);
+      markDirty(); refreshHud(); saveNow();
+      return [
+        { who, text: "♪♪♪ Three notes. The first stone far behind, the second in the denser patch, this one close and silver — a chord, complete at last." },
+        { who, text: "Look: the wall of trunks ahead is a doorway now, because you know how to look. The hidden forest is through it — birds silent in a ring, rain-and-roses on the air. That is the next lesson, and it will keep until you are ready. She is still far, and the finding is still earned." }];
+    }
+    return [{ who, text: "♪♪♪ The chord holds, silver and steady. The doorway ahead remembers your looking." }];
+  }
   return [{ who, text: "♪♪ The chord holds. The bells clearing is near — listen with your eyes too, when they teach you." }];
 }
 function chimesDialogue() {
@@ -4179,18 +4553,21 @@ function chimesDialogue() {
     S.act3.chimes = true; S.act3.m10 = 2; S.inventory.heartglow = 1;
     addStoryPage("The Clearing of Bells",
       "The forest hides what it loves and shows it to listeners. The chimes taught me Heartglow: listen with your eyes too, and feelings show as soft color.");
+    S.act3.m11 = Math.max(S.act3.m11, 1);
     setTimeout(() => questToast("complete", "The Clearing of Bells",
       "The chimes ring again. Heartglow is yours — denizens' feelings glow as soft color above them.",
       "💛 Heartglow learned"), 700);
+    setTimeout(() => questToast("new", "The Silver Hoofprints",
+      "Through the arch, cross the silver stream, follow the silver hoofprints to rune-stone 3."), 5600);
     AudioMagic.bell(); setTimeout(() => AudioMagic.bell(), 500); setTimeout(() => AudioMagic.bell(), 1000);
     sparkleBurst(NORTH.bells.x, terrainHeightAt(NORTH.bells.x, NORTH.bells.z) + 4, NORTH.bells.z, 0xffe9a8, 110, 3);
     markDirty(); refreshHud(); saveNow();
     return [
       { who, text: "♪ …a whisper, answered. Then another. The chimes remember being bells the way the fountain remembered being a song." },
       { who, text: "The forest hides what it loves, little listener, and shows it to those who listen. Take our gift: Heartglow. See feelings and needs as soft color — listen with your eyes too." },
-      { who, text: "Beyond us, the arch. Beyond the arch, the hidden forest — not yet. A third stone, silver hoofprints, and lessons still to earn stand between you and that silence. Walk back and tell them the bells ring. Visiting is how roads stay roads." }];
+      { who, text: "Beyond us, the arch. Through it: the silver stream, silver hoofprints that vanish and return, and a third stone that completes the chord. Your eyes listen now — you are ready to learn how to look. Follow the prints, little listener." }];
   }
-  return [{ who, text: "♪ The chimes ring soft when you pass, like a village remembering your name. The arch keeps its promise. Not yet — but closer." }];
+  return [{ who, text: "♪ The chimes ring soft when you pass, like a village remembering your name. The arch is open to you now — silver prints wait beyond it." }];
 }
 function marigoldDialogue() {
   if (S.questStep < 4) return [{ who: "Elder Marigold", text: `The fountain first, dear. Luma is by her lantern, worrying beautifully. Then come and see old Marigold.` }];
@@ -4354,9 +4731,12 @@ function wickHints() {
       : "The Clearing of Bells, just past rune-stone 2. Whisper to the chimes.",
     !S.act3.rune2 ? "Cross the stream, find rune-stone 2, listen for the harmony."
       : "Stand in the Clearing of Bells and whisper to the wind-chimes (E)."][t-1];
-  else text = ["The bells ring, your eyes listen, and the arch keeps its promise. What else is waking?",
-    "The wide land in every direction — lake, Hollow, tower, patches, clearings. Heartglow shows who needs visiting.",
-    "Explore and visit; the hidden forest opens when its lessons are earned, not before."][t-1];
+  else if (S.act3.m11 === 1) text = ["Silver prints vanish when stared at. What holds shy things steady?",
+    "Through the arch, across the silver stream. The prints lead to Silverhoof Hollow — tracker folk, root-burrows, every door welcome — then north-east to rune-stone 3. Magic glasses (G) hold the prints steady.",
+    "Cross the silver stream on the stepping stones, follow the silver hoofprints through Silverhoof Hollow, and listen to rune-stone 3."][t-1];
+  else text = ["Three notes, one chord, a doorway that was always there. What is waking?",
+    "The hidden forest interior waits past rune-stone 3 — birds silent in a ring. That lesson keeps until you're ready.",
+    "Visit the trackers, explore the wide land, let the kingdom wake. She is still far, and the finding is still earned."][t-1];
   startDialogue([{ who: "Wicka “Wick”", text }], wick.g.position.clone().add(new THREE.Vector3(0, 1, 0)));
   markDirty();
 }
@@ -4391,7 +4771,7 @@ interactables.push(
         swingDoor(e, !e.open);
         toast(e.open ? "🚪 The door swings open. Walk through, back outside 🌤️" : "🚪 Door closed, gently.", 3000); } };
   }),
-  ...[1, 2, 3, 4, 5, 6, 7, 8, 10].map(i => { const info = ENTERABLE_HOUSES[i];
+  ...[1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13].map(i => { const info = ENTERABLE_HOUSES[i];
     return { id: "host-" + i, label: () => "💬 Talk to " + info.host,
       pos: () => window.__interiors[i].host.g.position.clone().add(new THREE.Vector3(0, 1.0, 0)), r: 3.8,
       act: () => startDialogue([{ who: info.host, text: info.line },
@@ -4654,10 +5034,25 @@ interactables.push(
     act: () => startDialogue(fernDialogue(), northRefs.fern.g.position.clone().add(new THREE.Vector3(0, 2.8, 0))) },
   { id: "chimes", label: () => "🔔 Whisper to the wind-chimes", pos: () => new THREE.Vector3(NORTH.bells.x, 3.4, NORTH.bells.z), r: 5.0,
     act: () => startDialogue(chimesDialogue(), new THREE.Vector3(NORTH.bells.x, terrainHeightAt(NORTH.bells.x, NORTH.bells.z) + 4.6, NORTH.bells.z)) },
+  { id: "rune3", label: () => "🪨 Listen to rune-stone 3",
+    pos: () => new THREE.Vector3(NORTH.rune3.x, terrainHeightAt(NORTH.rune3.x, NORTH.rune3.z) + 2.6, NORTH.rune3.z), r: 4.2,
+    act: () => startDialogue(runeDialogue(3), new THREE.Vector3(NORTH.rune3.x, terrainHeightAt(NORTH.rune3.x, NORTH.rune3.z) + 4.2, NORTH.rune3.z)) },
+  { id: "sable", label: () => "💬 Talk to Sable the Tracker",
+    pos: () => northRefs.sable.g.position, r: 3.8,
+    act: () => startDialogue([
+      { who: "Sable the Tracker", text: `Soft feet, kind eyes, ${name()}. I'm Sable. Silverhoof Hollow reads the ground the way your village reads lanterns. The silver prints brought you — they only show for listeners.` },
+      { who: "Sable the Tracker", text: "We stopped visiting the village when the prints grew shy. Shy ground, shy folk — same sorrow. Your knock is already mending it. Rune-stone 3 stands north-east, past Nettle's burrow. Follow the prints; glasses hold them steady." },
+    ], northRefs.sable.g.position.clone().add(new THREE.Vector3(0, 1.2, 0))) },
+  { id: "nettle", label: () => "💬 Talk to Nettle the Young Tracker",
+    pos: () => northRefs.nettle.g.position, r: 3.6,
+    act: () => startDialogue([
+      { who: "Nettle the Young Tracker", text: "I read prints! Silver ones vanish if you stare — look soft, like listening with your eyes. Grandmother Vetch says that's Heartglow for feet." },
+      { who: "Nettle the Young Tracker", text: "Someday I'll follow them all the way to HER. Sable says not yet, the finding has to be earned. You earned the arch. That's already a story." },
+    ], northRefs.nettle.g.position.clone().add(new THREE.Vector3(0, 1.1, 0))) },
   { id: "arch", label: () => "🌫️ The hidden-forest arch", pos: () => new THREE.Vector3(NORTH.arch.x, 3, NORTH.arch.z + 4), r: 5.5,
     act: () => startDialogue([
       { who: "Wicka “Wick”", text: S.inventory.heartglow
-        ? "The mist bends around your Heartglow, but the trees beyond stay a wall of trunks. The forest hides what it loves. We have more to learn before it shows us — a third stone, silver hoofprints, silence in a ring. Not yet. But we're earning it."
+        ? "The mist bends around your Heartglow, and look — the trunks make a doorway. Through it: the silver stream, and prints that vanish and return. Follow them soft, and glasses hold them steady."
         : "Mist, and trunks, and quiet that feels like listening back. Whatever is in there, it isn't for today. The bells clearing behind us might teach us how to look first." },
     ], new THREE.Vector3(NORTH.arch.x, terrainHeightAt(NORTH.arch.x, NORTH.arch.z) + 4.5, NORTH.arch.z)) },
   ...expanseSigns.map(sg => ({
@@ -6020,6 +6415,15 @@ function animate() {
       if (northRefs.rune1) northRefs.rune1.glow.material.opacity = S.act3.rune1 ? 0.3 : 0.14 + Math.sin(t * 2) * 0.05;
       heartglowOrbs.visible = !!S.inventory.heartglow;
       if (northRefs.rune2) northRefs.rune2.glow.material.opacity = S.act3.rune2 ? 0.3 : 0.14 + Math.sin(t * 2 + 1) * 0.05;
+      if (northRefs.rune3) northRefs.rune3.glow.material.opacity = S.act3.rune3 ? 0.34 : 0.16 + Math.sin(t * 2 + 2) * 0.06;
+      for (const pr of HOOFPRINTS) { // vanish/reappear; glasses steady them
+        pr.mat.opacity = S.act2.glassesOn ? 0.95 : 0.25 + 0.7 * Math.max(0, Math.sin(t * 0.9 + pr.phase));
+        if (!pr.seen && S.act3.m11 === 1 && Math.hypot(player.position.x - pr.x, player.position.z - pr.z) < 3.2) {
+          pr.seen = true; S.act3.prints = (S.act3.prints || 0) + 1; markDirty(); refreshHud();
+          sparkleBurst(pr.x, terrainHeightAt(pr.x, pr.z) + 0.7, pr.z, 0xd8f4ff, 10, 0.5);
+          if (S.act3.prints === 1) toast("🐾 Silver hoofprints! Biscuit's story, real. They vanish and return — magic glasses (G) hold them steady.", 5200);
+        }
+      }
     }
     for (const d of denizenIdle) {
       const dist = Math.hypot(player.position.x - d.g.position.x, player.position.z - d.g.position.z);
@@ -6120,7 +6524,8 @@ function objectiveTextMain() {
       if (a.m10 === 1) return !a.rune2
         ? "🔔 The Clearing of Bells: cross the north stream into the denser patch. Find rune-stone 2."
         : "🔔 Two notes harmonize. Whisper to the silent wind-chimes in the Clearing of Bells.";
-      return "💛 Heartglow learned, the bells ring again. The hidden forest beyond the arch keeps its secret a while longer — explore the wide land, visit everyone, and let the kingdom wake.";
+      if (a.m11 === 1) return `🐾 The Silver Hoofprints: through the arch, cross the silver stream, follow the silver prints past Silverhoof Hollow to rune-stone 3. (${a.prints || 0} prints noticed — magic glasses hold them steady)`;
+      return "♪♪♪ The chord is complete and the hidden-forest doorway stands open. Rest, visit the trackers, explore the wide land — the forest interior is the next lesson.";
     }
   }
 }
@@ -6174,7 +6579,7 @@ function showHelp() {
     <li>🎁 <b>Chests:</b> walk up and press E, or tap the chest. 💧 <b>Water:</b> wade the shallows, swim the deep — she always crosses safely</li>
     <li>💬 <b>Talk:</b> walk up to someone, then E or the Talk button. Flowers and trees talk too! In a talk bubble: <b>Enter</b> continues, <b>1–6</b> choose (shops too), <b>Esc</b> closes — the camera holds still while you talk.</li>
     <li>🧚 <b>Ask Wick (Q):</b> your fairy guide notices possibilities — talkable folk, knockable doors, glinting treasure. She reveals, never solves.</li>
-    <li>🏡 <b>Houses:</b> nearly every house welcomes you — owner sign by the door, lit lantern, welcome mat, bright windows. <b>E Open door</b>, walk through. Only the Silent Bell Tower and the windmill (Miller Wren is at market) refuse, and both tell you why. Walls and windows always block.</li>
+    <li>🏡 <b>Houses:</b> every house welcomes you — owner sign by the door, lit lantern, welcome mat, bright windows. <b>E Open door</b>, walk through. Only the Silent Bell Tower and the windmill (Miller Wren is at market) refuse, and both tell you why. Walls and windows always block.</li>
     <li>🐠 <b>Fish:</b> goldfish and minnows wander every pond, lake and stream. Goldie and Mina will talk at the shore.</li>
     <li>🏮 <b>Knock:</b> dark houses want visitors. Listen to why before you light.</li>
     <li>🧺 <b>Market:</b> Tobin's shop sells honey cakes, lantern oil, carrots, seeds, jars.</li>
@@ -6197,6 +6602,8 @@ const FISH = [];
     { cx: streamCenterX(-40), cz: -40, r: 3.2, y: streamBedY(-40) + 0.82, n: 7 },
     { cx: streamCenterX(8), cz: 8, r: 3.2, y: streamBedY(8) + 0.82, n: 7 },
     { cx: 0, cz: northStreamZ(0), r: 9, y: -0.32, n: 9 },
+    { cx: -4, cz: silverStreamZ(-4), r: 10, y: -0.35, n: 10 },
+    { cx: NORTH.silverLake.x, cz: NORTH.silverLake.z, r: 20, y: NORTH.silverLake.surfaceY, n: 12 },
   ];
   const cols = [0xff9f43, 0xffd166, 0xffffff, 0xff6b6b, 0xffb26b, 0xffe8a3];
   for (const w of waters) for (let k = 0; k < w.n; k++) {
@@ -6268,5 +6675,5 @@ window.__lastBell = {
   nextDialogue: () => $("bubbleNext").click(),
   choose: i => document.querySelectorAll("#bubbleChoices button")[i]?.click(),
   dialogueText: () => dialogue ? $("bubbleName").textContent + ": " + $("bubbleText").textContent : null,
-  saveNow, wick, wickAnchor, wickFollowStep, placeWickAtShoulder, northRefs, act3Stage, m8SuppliesReady, version: "lb00021", chests: CHEST_DEFS, openChest, creatures: CREATURE_TALK, signs: SIGNS, waterAt, get water() { return window.__water; }, aurelia, mendTargets, mendPlace, grantBracelet, objectiveText, terrainHeightAt, slopeSpeedFactor, softBound, whisperCount, canRevealName, hiddenCreatures, toggleGlasses, interactables, get openingPhase() { return openingPhase; }, tapBook: tapGlowingBook, enterWorld, showNameBox, openingWatchdogAction, uiOpen, dialogueKeyAction, get namePromptCount() { return namePromptCount; }, get enteringWorld() { return enteringWorld; },
+  saveNow, wick, wickAnchor, wickFollowStep, placeWickAtShoulder, northRefs, act3Stage, m8SuppliesReady, version: "lb00022", chests: CHEST_DEFS, openChest, creatures: CREATURE_TALK, signs: SIGNS, waterAt, get water() { return window.__water; }, aurelia, mendTargets, mendPlace, grantBracelet, objectiveText, terrainHeightAt, slopeSpeedFactor, softBound, whisperCount, canRevealName, hiddenCreatures, toggleGlasses, interactables, get openingPhase() { return openingPhase; }, tapBook: tapGlowingBook, enterWorld, showNameBox, openingWatchdogAction, uiOpen, dialogueKeyAction, get namePromptCount() { return namePromptCount; }, get enteringWorld() { return enteringWorld; },
 };

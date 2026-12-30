@@ -170,3 +170,8 @@ Verify: `node tests/lb00018-harness.mjs`.
 
 ## lb00021 (Dec 30, 2026)
 - Wick follow fix: joins unconditionally at the fountain ("I'm going to follow you from now on and help you navigate and understand how everything works"), snaps to the shoulder on join/reload/interior entry/exit, fast chase outrunning run speed, catch-up snap if far/stuck, never frustum-culled; glow/label kept. Harness tests/lb00021-harness.mjs.
+
+## lb00022 (Dec 30, 2026)
+- M11 The Silver Hoofprints: large expanse beyond the arch — silver stream (stepping stones, fish), silver lake, 44 vanishing/reappearing hoofprints (magic glasses hold them steady), Silverhoof Hollow (root-burrow tracker folk: Sable, Grandmother Vetch, Nettle; 3 owned enterable houses, distinct turf-dome/antler architecture), rune-stone 3 completes the chord (+20 gems, Story Page), hidden-forest doorway revealed (M12 not yet entered; Aurelia still far). Map regions, signs in-world, objective/Wick hints track M11. Houses total 14.
+- Lantern Village proper cottages: bigger plaster/timber cottages with pitched roofs, chimneys+smoke, round doors, glowing windows, gardens, facing a cobbled plaza around the fountain with paths to cottages/market. Mushroom houses remain Mushroom Hollow only.
+- Harness tests/lb00022-harness.mjs. (lb00020 harness quest count superseded: journal now lists 13.)
