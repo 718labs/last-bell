@@ -4,18 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>The Last Bell of the Listening Kingdom</title>
-<meta name="description" content="A gentle magical world for Alyssa. Open the book, walk Lantern Village, follow the clues into the Thick Forest, meet Aurelia the First Unicorn, and help the kingdom remember its song.">
+<meta name="description" content="A gentle magical world for Alyssa. Open the book, walk Lantern Village, cross wide rolling land to Mushroom Hollow, follow a lending chain to the Magic Glasses, see something glinting far away, and ask around — someone is listening back.">
 <meta name="theme-color" content="#7ec8e3">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='46' fill='%23bfe8ff'/%3E%3Cpath d='M50 18a8 8 0 0 1 8 8c10 4 14 12 14 24l4 14H24l4-14c0-12 4-20 14-24a8 8 0 0 1 8-8z' fill='%23f2b544'/%3E%3Ccircle cx='50' cy='74' r='8' fill='%23e2725b'/%3E%3C/svg%3E">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="src/style.css?v=20261230-lb00007">
+<link rel="stylesheet" href="src/style.css?v=20261230-lb00008">
 <script type="importmap">
 {"imports":{
-  "three":"./vendor/three.module.min.js?v=20261230-lb00007",
-  "@terra/engine-state":"./vendor/terra/engine-state/index.js?v=20261230-lb00007"
+  "three":"./vendor/three.module.min.js?v=20261230-lb00008",
+  "@terra/engine-state":"./vendor/terra/engine-state/index.js?v=20261230-lb00008"
 }}
 </script>
 </head>
@@ -57,6 +57,7 @@
     <button id="runBtn" type="button" title="Run / walk (R)">🏃<span>Run</span></button>
     <button id="soundBtn" type="button" title="Sound on/off">🔇<span>Sound</span></button>
     <button id="wickBtn" type="button" title="Ask Wick (Q)">🧚<span>Ask Wick</span></button>
+    <button id="glassesBtn" type="button" title="Magic Glasses on/off (G)" hidden>👓<span>Glasses</span></button>
     <button id="helpBtn" type="button" title="How to play (H)">❓<span>Help</span></button>
   </div>
   <div id="prompt" hidden></div>
@@ -93,6 +94,6 @@
     addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
   }
 </script>
-<script type="module" src="src/main.js?v=20261230-lb00007"></script>
+<script type="module" src="src/main.js?v=20261230-lb00008"></script>
 </body>
 </html>

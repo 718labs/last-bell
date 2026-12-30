@@ -61,5 +61,29 @@ installable PWA). Modeling quality here is Akito's baseline standard for any
 - Vendored: `vendor/three.module.min.js`,
   `vendor/terra/engine-state/` (SaveSystem). Hell Creek's coupled
   engine-core was not forked; game code is clean in `src/main.js`.
-- Versioned service-worker cache (`lb00004`); bump VERSION in `sw.js` and the
+- Versioned service-worker cache (`lb00008`); bump VERSION in `sw.js` and the
   `?v=` strings in `index.html` together on each release.
+
+## The wide kingdom + Mushroom Hollow (lb00008)
+
+- **Expanse:** one continuous heightfield — rolling hills, dips, rocky
+  outcrops, forest belts, a stream cut and Mirror Lake — with land in every
+  direction from Lantern Village (playable ~420×223 units, fog-softened
+  mountains ring, far soft bounds; Wick turns her back gently). Terrain
+  height drives walking slope speed, player Y and camera height. The south
+  forest/grove stays unreachable.
+- **Mushroom Hollow** east across the wide land, past the stream crossing
+  (wade/swim): Bram the Beaver baker, Pella the path-lighter, Old Morel,
+  glowcap children, mushroom-cap houses, bakery, signs, chests.
+- **M5 The Owl's Spectacles:** Hoot → Old Morel → Captain Froth → spectacles
+  in the stream pool → return them → **Magic Glasses tier 1** (G / Glasses
+  button): moon rabbits, a fox spirit and a tree spirit become visible and
+  talkable.
+- **M6 Something Glinting Far Away:** Pella's secret; climb the Hollow Rise,
+  see the gold glint far south, report back (+35 gold, map fragment).
+- **M7 Whispers:** ask Old Oak, Biscuit, Old Morel, Dai/Zia/Sy and Heron in
+  any order; Elder Marigold is last, gated, and finally names **Aurelia,
+  the First Unicorn** (+ Compass of Wonder). Name-scrub preserved until then.
+- Harness: `node tests/lb00008-harness.mjs` (46 assertions: terrain extent/
+  variance, slope speed, soft bounds/grove gate, water, signs, chest pay,
+  whisper gate, name scrub, glasses visibility, camera/watchdog regressions).
