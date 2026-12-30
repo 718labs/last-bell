@@ -343,3 +343,11 @@ Verify: `node tests/lb00018-harness.mjs`.
   Jars, Violetta's Courage, Sir Rosalind, Halfway Rainbow, Herd Trust,
   Path Lanterns, Full-Moon Feast, Glowcap Ring, Froth's Jetty, River
   Spirit's Song, Heron's Hundred Fish, Deer Paths.
+
+## Side quests II (lb00044)
+
+- S17–S32 playable: Tree Spirit Walk, Old Road, Tune the Choir, Ember's
+  Stories, Frost's Tools, Ice Flower Dreams, Old Salt's Beacon, Moon
+  Rabbit Cakes (repeatable), Pip's Lift, Chime Tuning, Skyroot's Winter,
+  Bellamy's Dusting, Maestro's Half-Tune, First Flower, First Creature,
+  A Garden of Her Own. All 32 graph side quests now in the journal.

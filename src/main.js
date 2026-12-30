@@ -1,4 +1,4 @@
-// The Last Bell of the Listening Kingdom — M23 Great Lantern + M24 Birds Tune (lb00043).
+// The Last Bell of the Listening Kingdom — M23 Great Lantern + M24 Birds Tune (lb00044).
 // Terra Engine: vendored Three.js + dual-slot SaveSystem (@terra/engine-state).
 // Clean game code; plain materials only (Desktop Safari lesson from Hell Creek).
 import * as THREE from "three";
@@ -446,7 +446,7 @@ const regionAt = (x, z) => MAP_REGIONS.find(r => Math.hypot(x - r.x, z - r.z) < 
    side quests never block main. Pure state read for the harness.
    state: active | done | locked. Journal lists ALL of them. */
 
-/* lb00043 side quests S1-S32 (knowledge graph): data-driven, parallel,
+/* lb00044 side quests S1-S32 (knowledge graph): data-driven, parallel,
    never block main. giver -> step spots -> return. Rewards every quest. */
 const SIDE_DEFS = [
  { id:"s1", title:"🙈 Side · Hide-and-Seek", unlock:"start", repeat:true,
@@ -569,6 +569,128 @@ const SIDE_DEFS = [
           [2,-336,"🦌 Follow Fern's second path","Between the roots, under the arch. You are learning deer."],
           [-6,-356,"🦌 Follow Fern's third path","Three paths walked. The forest knows your feet now, and trusts them."]],
    reward:{gems:20}, done:"Deer paths are yours. Walk soft, and the forest is always shorter than it looks." },
+ { id:"s17", title:"🌲 Side · Tree Spirit Walk", unlock:"m14",
+   objective:"Walk the hidden forest with the tree spirits — three quiet clearings, glasses on.",
+   giver:[52,-860,"Wicka “Wick”","Tree spirits, brave reader. They only walk with listeners, and only in the quiet clearings. Glasses on, soft feet, three clearings."],
+   steps:[[38,-838,"🌲 Walk with the tree spirits","Tall, translucent, kind. They don't speak. Walking together is the conversation."],
+          [64,-866,"🌲 Walk deeper with the spirits","Roots remember every footstep that ever visited. Yours are welcome here."],
+          [46,-896,"🌲 The spirits' last clearing","They bow — trees bowing is slow and enormous — and leave you a spirit lantern's glow."]],
+   reward:{gems:25,page:["Walking With Trees","The tree spirits never spoke. They walked with me through three clearings, and that was the whole conversation. Some listening is just keeping company."]},
+   done:"Spirit-walked. The forest will always make room for your feet now." },
+ { id:"s18", title:"🛤️ Side · The Old Road", unlock:"m14",
+   objective:"Walk the old road from Lantern Village toward the grove, visiting its waymarks.",
+   giver:[0,-20,"Wicka “Wick”","The old road, village to grove — the way everyone used to visit. Walk it and touch the waymarks. The road remembers being walked."],
+   steps:[[0,-120,"🛤️ Touch the first waymark","Worn smooth by generations of visiting hands."],
+          [0,-300,"🛤️ Touch the forest waymark","Spirits line the way here, faint and approving."],
+          [20,-700,"🛤️ Touch the silver waymark","Nearly there. The road hums under your feet like a held note."],
+          [40,-1000,"🛤️ Touch the grove waymark","Village to grove, walked whole. Somewhere ahead, a unicorn lifts her head, pleased."]],
+   reward:{gems:30,page:["The Old Road","I walked the old road whole, village to grove, touching every waymark. Roads are visiting, paved."]},
+   done:"The whole road, walked. That's how kingdoms stay kingdoms." },
+ { id:"s19", title:"🎐 Side · Tune the Choir", unlock:"m19",
+   objective:"Chime the crystal choir in bell-tune order in the Crystal Cave.",
+   giver:[-292,-205,"Prism the Crystal-Tuner","The crystal choir is out of tune, reader — each crystal a note, all of them sulking. Chime them in bell order: low, middle, high, and home."],
+   steps:[[-300,-212,"🎐 Chime the low crystal","DONG. Low and true."],
+          [-292,-218,"🎐 Chime the middle crystal","Ding. The cave is listening."],
+          [-284,-212,"🎐 Chime the high crystal","Ting! Sparkles fall like slow snow."],
+          [-292,-198,"🎐 Chime the home crystal","Home note. The choir harmonizes — verse two of the bell tune, remembered."]],
+   reward:{gems:25}, done:"In tune! Ember hums along in her sleep. Beautiful work, tuner." },
+ { id:"s20", title:"🐉 Side · Ember's Stories", unlock:"m19",
+   objective:"Tell Ember the baby dragon five stories from your Story Pages in the Crystal Cave.",
+   giver:[-292,-205,"Ember the Baby Dragon","Stories are dragon firewood, reader. Tell me five from your pages and watch me grow. One at a time — savoring is a dragon skill."],
+   steps:[[-292,-205,"🐉 Tell Ember a story (1/5)","Ember's eyes go round. A tiny flame of delight. More."],
+          [-292,-205,"🐉 Tell Ember a story (2/5)","She acts out the brave parts with her tail."],
+          [-292,-205,"🐉 Tell Ember a story (3/5)","Warmth spreads through the cave like a held note."],
+          [-292,-205,"🐉 Tell Ember a story (4/5)","Ember is visibly bigger. Stories do that."],
+          [-292,-205,"🐉 Tell Ember a story (5/5)","FIVE. Ember stretches wings that weren't that big yesterday. Flight is coming, reader."]],
+   reward:{gems:30,page:["Ember's Stories","Five stories told, one dragon grown. Stories are firewood, and listening is the hearth."]},
+   done:"Grown on stories. When I fly over the festival, I'll think of your voice." },
+ { id:"s21", title:"🧤 Side · Gardener Frost's Tools", unlock:"m20",
+   objective:"Fetch Gardener Frost's thawed tools: trowel, shears and watering can.",
+   giver:[-285,-430,"Gardener Frost","My tools froze where I dropped them the year the visiting stopped. Trowel, shears, watering can — thawed now, scattered in the garden. Fetch them, mystic, and the garden shop opens."],
+   steps:[[-296,-420,"🧤 Pick up Frost's trowel","Trowel, thawed and eager."],
+          [-274,-438,"✂️ Pick up Frost's shears","Shears, snipping at the air, remembering roses."],
+          [-285,-446,"🪣 Pick up Frost's watering can","The can hums. Bottomless, like visiting."]],
+   reward:{gold:25,item:["wateringCan",1]}, done:"Tools home, garden open. The watering can is yours — it never empties, like visiting." },
+ { id:"s22", title:"🧊 Side · Ice Flower Dreams", unlock:"m20",
+   objective:"Talk to 5 ice flowers in the Frozen Garden before they melt into spring.",
+   giver:[-285,-430,"Wicka “Wick”","Ice flowers dream all winter, brave reader, and melt into spring remembering. Talk to five before the thaw finishes — dreams are worth hearing."],
+   steps:[[-298,-436,"🧊 Talk to an ice flower","I dreamed I was a bell. When I melt, I'll ring a little."],
+          [-272,-424,"🧊 Talk to an ice flower","I dreamed of bees. Tell spring I'm ready."],
+          [-290,-452,"🧊 Talk to an ice flower","Cold is just slow, not sad. Remember that."],
+          [-276,-448,"🧊 Talk to an ice flower","Melt order: smallest first. We're brave in sequence."],
+          [-300,-418,"🧊 Talk to the last ice flower","You listened to all of us. Spring will know your name."]],
+   reward:{gems:25,page:["Ice Flower Dreams","Five ice flowers told me their dreams before melting. Cold is just slow, not sad. Spring will know my name."]},
+   done:"Five dreams heard. The garden melts kinder for being listened to." },
+ { id:"s23", title:"🗼 Side · Old Salt's Beacon", unlock:"m21",
+   objective:"Bring lantern oil to Old Salt's beacon at Starlit Shore and Mend it alight.",
+   giver:[292,42,"Old Salt","Beacon's dark, reader. Ships' lights used to answer it. Lantern oil and a Mend, and the shore shines for whoever sails the twilight.",],
+   steps:[[300,54,"🏮 Pour lantern oil in the beacon","Oil in. The beacon remembers being thirsty.",["lanternOil",1]],
+          [300,54,"✨ Mend the beacon alight","LIGHT. Out over the twilight water — and far away, small lights answer. Ships. Visiting, by sea."]],
+   reward:{gold:40}, done:"Beacon lit, ships answering. The shore is a door again, reader." },
+ { id:"s24", title:"🌙 Side · Moon Rabbit Cakes", unlock:"m21", repeat:true,
+   objective:"Bring starlight to the moon rabbits at Starlit Shore. Repeatable small joy.",
+   giver:[284,30,"Wicka “Wick”","Moon rabbits! Glasses-only, cake-obsessed. A starlight jar's glow and they'll bake you a moon cake. Repeatable joy, brave reader."],
+   steps:[[284,30,"🌙 Share starlight with the moon rabbits","Tiny paws, tiny aprons, enormous seriousness. A moon cake emerges, still warm from moonlight.",["starlightJar",1]]],
+   reward:{item:["honeyCake",1],gems:5}, done:"Moon cake received. The rabbits bow. Small joys are still joys." },
+ { id:"s25", title:"🛗 Side · Pip's Lift", unlock:"m22",
+   objective:"Repair the canopy rope lift: rope from the Hollow, pulley from Tobin.",
+   giver:[300,-262,"Pip the Canopy Rigger","Lift's broken, reader — rope rotted, pulley wandered. Rope from Bram's Hollow stores, pulley from Tobin's jars-and-everything shop. Then the canopy is everyone's."],
+   steps:[[151.5,-75.5,"🪢 Get lift rope from Bram","Lift rope? For Pip? Flax and patience — take it, and tell that rigger the Hollow says hello."],
+          [11.2,0.2,"⚙️ Get a pulley from Tobin","A pulley! I knew I kept one. Jars, pulleys, ribbons — Tobin's has everything visiting needs."],
+          [300,-262,"🛗 Repair the canopy lift","Rope, pulley, knots tied while listening. The lift RISES. Canopy access for everyone."]],
+   reward:{gold:30}, done:"Lift repaired! Up and down, village to canopy. Visiting, vertical." },
+ { id:"s26", title:"🎐 Side · Chime Tuning", unlock:"m22",
+   objective:"Tune the 4 canopy chimes in Canopy Village.",
+   giver:[300,-262,"Elder Skyroot","Four chimes, reader, each a verse of the bell tune. Tune them branch by branch and the canopy sings in order."],
+   steps:[[288,-250,"🎐 Tune chime one","Verse one, clear as morning."],
+          [312,-250,"🎐 Tune chime two","Verse two answers."],
+          [288,-274,"🎐 Tune chime three","Verse three, deep and kind."],
+          [312,-274,"🎐 Tune chime four","Verse four. The whole canopy harmonizes — the bell tune, whole."]],
+   reward:{gems:25}, done:"Four chimes in tune. The birds will learn it from the branches now." },
+ { id:"s27", title:"🌳 Side · Skyroot's Winter", unlock:"m22",
+   objective:"Tell Elder Skyroot of 5 healed heart-places so the canopy bridges stay down all winter.",
+   giver:[300,-262,"Elder Skyroot","Winter coming, reader. We used to raise the bridges against the cold — and the quiet. Convince me the kingdom is healed enough to leave them down: tell me of five heart-places awake."],
+   steps:[[300,-262,"🌳 Tell Skyroot: the hearth","The Hollow hearth sings again? Then winter has somewhere warm to visit."],
+          [300,-262,"🌳 Tell Skyroot: the waterfall","The waterfall restarted. Rivers don't lie about healing."],
+          [300,-262,"🌳 Tell Skyroot: the heart-crystal","Ember warm, crystal lit. The cave glows again."],
+          [300,-262,"🌳 Tell Skyroot: the frozen garden","Frost's garden melted gentle. Even winter is visiting now."],
+          [300,-262,"🌳 Tell Skyroot: the fallen stars","Stars returned, Moon Lady smiling. Five, reader. FIVE. The bridges stay DOWN."]],
+   reward:{gold:35,page:["Bridges Stay Down","Five healed places convinced Elder Skyroot: canopy bridges stay down all winter. Open is a decision you make with evidence and love."]},
+   done:"Bridges down, all winter. The canopy shop opens to everyone. You argued like a tree: patiently, with roots." },
+ { id:"s28", title:"🔔 Side · Keeper Bellamy's Dusting", unlock:"m24",
+   objective:"Help Keeper Bellamy dust the Last Bell and hear the last ringing's story.",
+   giver:[-132.5,48,"Keeper Bellamy","Dusting the bell, reader — forty years of dawns in the dust. Help me, and I'll tell you about the last ringing. Some stories need hands busy to be told."],
+   steps:[[-140,47.4,"🧹 Dust the Last Bell with Bellamy","Dust falls like slow snow. Underneath: gold, patient, waiting. Bellamy tells it all — the year of unanswered dawns."]],
+   reward:{gems:20,page:["The Last Ringing","Bellamy rang a year past the listening. Nobody was cruel; they just stopped visiting, then stopped hearing. Dusting the bell, he smiled anyway. Keepers keep hope polished."]},
+   done:"Clean bell, told story. When the rope comes, reader, we'll be ready." },
+ { id:"s29", title:"🎼 Side · Maestro's Half-Tune", unlock:"m14",
+   objective:"Carry Maestro's half-tune to three choirs: daisies, crystals, canopy chimes.",
+   giver:[0,-80,"Maestro the Songbird","I have half a tune, reader, and half-tunes ache. Carry it to three choirs — daisies, crystals, canopy chimes — and bring back what they answer."],
+   steps:[[0,-72,"🎼 Carry the half-tune to the daisy choir","The daisies harmonize instantly. One answer, petal-bright."],
+          [-292,-205,"🎼 Carry the half-tune to the crystal choir","Crystals ring the missing notes back, cave-bright."],
+          [300,-262,"🎼 Carry the half-tune to the canopy chimes","Chimes complete the phrase. The half-tune is whole, reader."]],
+   reward:{gems:25}, done:"Whole tune, three choirs. The birds are ready to learn it from you now." },
+ { id:"s30", title:"🌱 Side · First Flower", unlock:"m14",
+   objective:"Create and plant your first named flower in a healed region with Seedling.",
+   giver:[0,-68,"Mother Sunflower","Seedling is yours, little gardener. Plant a flower, name it kindly, in a healed place. Created things live, and they talk. The Book of Creations opens with your first."],
+   steps:[[6,-60,"🌱 Plant your first named flower","Soil, seed, name spoken aloud — and a sprout with opinions. It says hello. It will keep saying it."]],
+   reward:{gems:20,page:["First Flower","I planted a flower and named it, and it talked back. Created things live. The Book of Creations opens."]},
+   done:"Your first creation blooms. Visit it sometimes — creations love visiting most of all." },
+ { id:"s31", title:"✨ Side · First Creature", unlock:"m20",
+   objective:"Kindle your first small creature friend and let it choose a home region.",
+   giver:[-285,-430,"Gardener Frost","Kindling, mystic: make something small and alive, name it kindly. It will follow you a day, then choose its home. Creatures choose; we just introduce them to the world."],
+   steps:[[-278,-422,"✨ Kindle your first creature","A sprout-sprite blinks awake, shakes dew from its ears, and decides you are wonderful. It follows, humming."],
+          [0,-68,"✨ Let your creature choose its home","The meadows. Of course the meadows — flowers, rainbows, an audience. It waves from a sunflower. Home, chosen."]],
+   reward:{gems:25,page:["First Creature","I kindled a sprout-sprite and named it kindly. It followed me, then chose the meadows as home. Creations choose; we introduce them to the world."]},
+   done:"A creature of yours lives in the meadows now. Denizens will tell you how it's doing." },
+ { id:"s32", title:"🌷 Side · A Garden of Her Own", unlock:"m14",
+   objective:"Plant 10 created flowers in one region — your garden, your sparkle.",
+   giver:[40,-77.6,"Widow Hazel","A garden of your own, dear. Ten flowers you created, planted in one place — beside your house would do nicely. Gardens are how houses say hello."],
+   steps:[[46,-78,"🌷 Plant created flowers by your house","One by one, named and loved. The beds fill with your colors."],
+          [34,-78,"🌷 Plant more created flowers","More! The garden is becoming a sentence only you could write."],
+          [40,-92,"🌷 Finish your garden of ten","TEN. The whole garden sparkles — region sparkle, Hazel calls it. Your house says hello in flowers now."]],
+   reward:{gems:35,page:["A Garden of Her Own","Ten flowers I created, planted by my house. A garden is how a house says hello, and mine says it in every color."]},
+   done:"Ten blooms, all yours. Best garden on the meadow's edge, and I don't say that lightly." },
 ];
 
 function questStates(S) {
@@ -3066,7 +3188,7 @@ const ROUTE = [[26, -62], [48, -58], [70, -62], [streamCenterX(-64), -64],
     INTERIORS[i] = { room, exitDoor: exitEntry, host, fire };
     return INTERIORS[i];
   };
-  [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21].forEach(makeInteriorRoom); // lb00043: 14-21 rooms were missing
+  [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21].forEach(makeInteriorRoom); // lb00044: 14-21 rooms were missing
   INTERIORS[0] = { room: interiorRoom, exitDoor: interiorRoom.userData.exitDoor, host: granny };
 
   // glowcap ring: small glowing mushrooms the Hollow children tend
@@ -4891,7 +5013,7 @@ function applyAct4Visuals5() {
 }
 applyAct4Visuals5();
 
-/* ================= lb00043: M23 Great Lantern + M24 Birds ============== */
+/* ================= lb00044: M23 Great Lantern + M24 Birds ============== */
 function applyAct4Visuals6() {
   if (northRefs.greatLantern) northRefs.greatLantern.apply(!!(S.act4 && S.act4.greatLantern));
   if (northRefs.maestro) northRefs.maestro.apply(!!(S.act4 && S.act4.birdsTune));
@@ -9729,7 +9851,7 @@ const heartglowOrbs = new THREE.Group(); scene.add(heartglowOrbs);
   });
   heartglowOrbs.visible = !!S.inventory.heartglow;
 }
-/* ===== lb00043 Act V: M25 Keeper and the Rope · M26 Ring the Bell =====
+/* ===== lb00044 Act V: M25 Keeper and the Rope · M26 Ring the Bell =====
    Bellamy kept ringing a year past listening; arms, then heart, gave out.
    No villain — the rope rotted because nobody came to help him pull it. */
 const TOWER = { x: -140, z: 42 };
@@ -9916,7 +10038,7 @@ interactables.push(
     ], new THREE.Vector3(11, 4.2, -6)) },
 );
 
-/* ===== lb00043 M27 The Last Page: grove -> write -> bookstore -> home ===== */
+/* ===== lb00044 M27 The Last Page: grove -> write -> bookstore -> home ===== */
 function writeLastPage() {
   const finish = sentence => {
     S.act5.lastPage = sentence; S.act5.m27 = 1;
@@ -10007,7 +10129,7 @@ interactables.push(
       toast("🎉 Festival day, forever. Everyone is so glad you visited again!", 4600); } },
 );
 
-/* ===== lb00043 Earned big house: Widow Hazel's gift (Akito ruling) =====
+/* ===== lb00044 Earned big house: Widow Hazel's gift (Akito ruling) =====
    Travel first, help truly, earn it. Two floors, living room, kitchen,
    bedroom loft, garden — furnished, saved, returnable any time. */
 const BIG = { x: 40, z: -84, pad: BIG_HOUSE_PAD };
@@ -10218,7 +10340,7 @@ interactables.push(
       new THREE.Vector3(BIG.pad[0] - 7.6, 5.6, BIG.pad[1] - 4)) },
 );
 
-/* ===== lb00043 side-quest engine + big-house chest interactable ===== */
+/* ===== lb00044 side-quest engine + big-house chest interactable ===== */
 const sideState = id => (S.sideQuests[id] = S.sideQuests[id] || { step: 0, done: false });
 for (const def of SIDE_DEFS) {
   const [gx, gz, who, intro] = def.giver;
@@ -10294,5 +10416,5 @@ window.__lastBell = {
   nextDialogue: () => $("bubbleNext").click(),
   choose: i => document.querySelectorAll("#bubbleChoices button")[i]?.click(),
   dialogueText: () => dialogue ? $("bubbleName").textContent + ": " + $("bubbleText").textContent : null,
-  saveNow, wick, wickAnchor, wickFollowStep, resolveCameraBoom, interiorPadAt, promptLabel, isTouchDevice, placeWickAtShoulder, northRefs, act3Stage, m8SuppliesReady, version: "lb00043", chests: CHEST_DEFS, openChest, creatures: CREATURE_TALK, signs: SIGNS, waterAt, get water() { return window.__water; }, aurelia, groveGroup, refreshGroveGate, applyMendVisuals, plantSeedling, wakeMotherSunflower, motherSunflowerDialogue, groveUnlocked, inGrove, wickWaitsAtGap, GROVE, mendTargets, mendPlace, grantBracelet, objectiveText, terrainHeightAt, slopeSpeedFactor, softBound, whisperCount, canRevealName, hiddenCreatures, toggleGlasses, interactables, get openingPhase() { return openingPhase; }, tapBook: tapGlowingBook, enterWorld, showNameBox, openingWatchdogAction, uiOpen, dialogueKeyAction, get namePromptCount() { return namePromptCount; }, get enteringWorld() { return enteringWorld; },
+  saveNow, wick, wickAnchor, wickFollowStep, resolveCameraBoom, interiorPadAt, promptLabel, isTouchDevice, placeWickAtShoulder, northRefs, act3Stage, m8SuppliesReady, version: "lb00044", chests: CHEST_DEFS, openChest, creatures: CREATURE_TALK, signs: SIGNS, waterAt, get water() { return window.__water; }, aurelia, groveGroup, refreshGroveGate, applyMendVisuals, plantSeedling, wakeMotherSunflower, motherSunflowerDialogue, groveUnlocked, inGrove, wickWaitsAtGap, GROVE, mendTargets, mendPlace, grantBracelet, objectiveText, terrainHeightAt, slopeSpeedFactor, softBound, whisperCount, canRevealName, hiddenCreatures, toggleGlasses, interactables, get openingPhase() { return openingPhase; }, tapBook: tapGlowingBook, enterWorld, showNameBox, openingWatchdogAction, uiOpen, dialogueKeyAction, get namePromptCount() { return namePromptCount; }, get enteringWorld() { return enteringWorld; },
 };
