@@ -145,3 +145,13 @@ installable PWA). Modeling quality here is Akito's baseline standard for any
   dissolve into the kingdom preserved. Harness
   `node tests/lb00017-harness.mjs` (45 assertions: camera/look continuity,
   bounded steering at 60/20fps, no snap mechanisms left in source).
+
+## Enterable houses, obvious (lb00018)
+
+Six houses are welcome from the start with real interiors (furniture, host,
+chest): Elder Marigold, Juniper and Sorrel in Lantern Village; Bram's
+Bakery, Pella's and Old Morel's in Mushroom Hollow. Welcome = lit door
+lantern + welcome mat + stone path + bright warm windows, generous prompt
+radius, Wick gold-pings the door. The other houses are clearly locked /
+nobody home (dim windows, no lantern/mat, prompt says so).
+Verify: `node tests/lb00018-harness.mjs`.

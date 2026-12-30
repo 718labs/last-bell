@@ -1,4 +1,4 @@
-// The Last Bell of the Listening Kingdom — the long way to Aurelia (lb00017).
+// The Last Bell of the Listening Kingdom — the long way to Aurelia (lb00018).
 // Terra Engine: vendored Three.js + dual-slot SaveSystem (@terra/engine-state).
 // Clean game code; plain materials only (Desktop Safari lesson from Hell Creek).
 import * as THREE from "three";
@@ -269,7 +269,29 @@ const cameraLookY = smoothedGround => smoothedGround + 2.1; // never her bob
    only. Walls and glowing windows always block. Locked / nobody-home
    answers in a dialogue bubble. Same mechanic in and out. */
 const doorPromptLabel = state => state === "open" ? "🚪 E Close door"
-  : state === "welcome" ? "🚪 E Open door" : "🚪 E Knock";
+  : state === "welcome" ? "🚪 E Open door"
+  : state === "locked" ? "🔒 E Knock — locked"
+  : state === "nobody" ? "🌙 E Knock — nobody home" : "🚪 E Knock";
+/* lb00018: enterable houses are OBVIOUS and welcome from the start (Akito
+   could not find one he could enter: only Marigold's opened, and only after
+   M3). Six houses have real interiors; the rest are clearly locked/nobody.
+   Index = HOUSE_DEFS order: 0-3 village fairy, 4-8 mushroom Hollow, 9 fifth. */
+const ENTERABLE_HOUSES = {
+  0: { owner: "Elder Marigold", room: "Elder Marigold's cozy room", pad: [340, -340], exit: [-8.6, 10.6], host: "Elder Marigold", chest: "grannyRoom" },
+  1: { owner: "Juniper", room: "Juniper's house", pad: [400, -340], exit: [8.6, 10.6], host: "Juniper", chest: "juniperRoom",
+       wall: 0xe8f4ff, accent: 0x7a6fc9, line: "A visitor! An actual visitor, through my actual door. Sit, sit — the kettle has been practicing for this." },
+  2: { owner: "Sorrel", room: "Sorrel's house", pad: [460, -340], exit: [-10.3, -6.8], host: "Sorrel", chest: "sorrelRoom",
+       wall: 0xffe8f0, accent: 0x4a9c8c, line: "You knocked AND came in. Nobody does both anymore. Mind the garden books — I keep the outside inside, in case." },
+  4: { owner: "Bram's Bakery", room: "Inside Bram's Bakery", pad: [340, -400], exit: [150.7, -76.8], host: "Moss, Bram's apprentice", chest: "bakeryRoom",
+       wall: 0xfff3e0, accent: 0xe2725b, line: "Warm, isn't it? Bram's outside, but the oven remembers visitors. Take a look around — flour on everything is normal." },
+  5: { owner: "Pella", room: "Pella's house", pad: [400, -400], exit: [164.1, -78.6], host: "Pella's sister Wisp", chest: "pellaRoom",
+       wall: 0xf3e8ff, accent: 0xc77dff, line: "Pella's out walking her paths. I'm Wisp. Come in, come in — she leaves the lantern lit for exactly this." },
+  6: { owner: "Old Morel", room: "Old Morel's house", pad: [460, -400], exit: [166.5, -64.2], host: "Old Morel's nephew Cap", chest: "morelRoom",
+       wall: 0xe8ffe8, accent: 0x4a9c8c, line: "Uncle Morel is out remembering feasts at people. Soup's on. Visiting is an ingredient, he says." },
+};
+const LOCKED_HOUSES = { 3: "locked", 7: "nobody", 8: "locked", 9: "nobody" };
+const inAnyInterior = (x, z) => Object.values(ENTERABLE_HOUSES)
+  .some(h => Math.hypot(x - h.pad[0], z - h.pad[1]) < 12);
 // Does this house wall block (x,z)? Only the open doorway corridor passes.
 function doorWallBlocks(house, x, z, doorOpen) {
   const dx = x - house.x, dz = z - house.z, d = Math.hypot(dx, dz);
@@ -462,7 +484,7 @@ S.act3 = Object.assign({ m8: 0, supplies: false, hoot: false, ribbon: false,
 if (S.fountainRepaired) S.act2.wickJoined = true; // Wick retro-fit (bible 12.7)
 let saveTimer = 0;
 function saveNow() {
-  const inInt = Math.hypot(player.position.x - INT.x, player.position.z - INT.z) < 12;
+  const inInt = inAnyInterior(player.position.x, player.position.z);
   S.pos = inInt ? [-8.6, 10.6] // reload at Elder Marigold's door, never in the void
     : [clamp(player.position.x, WORLD_BOUNDS.minX, WORLD_BOUNDS.maxX),
        clamp(player.position.z, WORLD_BOUNDS.minZ, WORLD_BOUNDS.maxZ)];
@@ -796,7 +818,7 @@ function houseGarden(g, radius) {
 }
 // Fairy houses: lathe walls, curved roof, round door + glowing windows
 function makeHouse(x, z, rotY, wallColor, roofColor) {
-  const def = { kind: "fairy", x, z, rotY, r: 2.15, doorX: x + Math.sin(rotY) * 2.7, doorZ: z + Math.cos(rotY) * 2.7 };
+  const def = { kind: "fairy", x, z, rotY, r: 2.15, doorX: x + Math.sin(rotY) * 2.7, doorZ: z + Math.cos(rotY) * 2.7, windowMats: [] };
   HOUSE_DEFS.push(def);
   const g = new THREE.Group(); g.position.set(x, terrainHeightAt(x, z), z); g.rotation.y = rotY;
   const wallPts = [];
@@ -823,8 +845,9 @@ function makeHouse(x, z, rotY, wallColor, roofColor) {
   [[-1.15, 1.6, 1.35, -0.7], [1.15, 1.6, 1.35, 0.7]].forEach(([wx, wy, wz, ry]) => {
     const win = new THREE.Group(); win.position.set(wx, wy, wz); win.rotation.y = ry; g.add(win);
     const frame = mesh(new THREE.TorusGeometry(0.42, 0.09, 10, 22), mat(0xffffff)); win.add(frame);
-    const glass = mesh(new THREE.CircleGeometry(0.42, 22),
-      mat(0xffdf8e, { emissive: 0xffb84d, emissiveIntensity: 0.85 }), 0, 0, 0.01, false); win.add(glass);
+    const glassM = mat(0xffdf8e, { emissive: 0xffb84d, emissiveIntensity: 0.85 });
+    def.windowMats.push(glassM);
+    const glass = mesh(new THREE.CircleGeometry(0.42, 22), glassM, 0, 0, 0.01, false); win.add(glass);
     win.add(mesh(new THREE.BoxGeometry(0.9, 0.2, 0.3), mat(0x9c6644), 0, -0.55, 0.12));
     for (let i = 0; i < 4; i++)
       win.add(mesh(new THREE.SphereGeometry(0.11, 10, 8), mat([0xff8fa3, 0xffd166, 0xc77dff, 0xff8fa3][i]), -0.3 + i * 0.2, -0.4, 0.16, false));
@@ -835,6 +858,7 @@ function makeHouse(x, z, rotY, wallColor, roofColor) {
     g.add(st);
   }
   houseGarden(g, 2.35);
+  def.g = g;
   scene.add(g);
   // wall blocks everywhere; only the open doorway corridor passes
   addCollider(x, z, 2.15, (px, pz) => doorWallBlocks(def, px, pz, def.door.open));
@@ -1300,7 +1324,7 @@ function journeyPathX(z) {
 }
 const journeyChests = [], loreStones = [];
 function makeTreasureChest(x, z, rotY, id) {
-  const g = new THREE.Group(); g.position.set(x, terrainHeightAt(x, z), z); g.rotation.y = rotY; scene.add(g);
+  const g = new THREE.Group(); g.position.set(x, id.endsWith("Room") ? 0 : terrainHeightAt(x, z), z); g.rotation.y = rotY; scene.add(g);
   const wood = mat(0x9c6644), woodDark = mat(0x7d4f33), gold = mat(0xf2c14e, { metalness: 0.55, roughness: 0.35 });
   g.add(mesh(new THREE.BoxGeometry(1.5, 0.85, 1.0), wood, 0, 0.43, 0, true, true));
   [-0.55, 0.55].forEach(bx => g.add(mesh(new THREE.BoxGeometry(0.16, 0.9, 1.04), woodDark, bx, 0.45, 0)));
@@ -1311,7 +1335,7 @@ function makeTreasureChest(x, z, rotY, id) {
   g.add(mesh(new THREE.BoxGeometry(0.34, 0.42, 0.12), gold, 0, 0.72, 0.53));
   g.add(mesh(new THREE.SphereGeometry(0.09, 10, 8), mat(0xe2725b), 0, 0.72, 0.6, false));
   addCollider(x, z, 1.0);
-  const entry = { g, lid, x, z, y: terrainHeightAt(x, z), id, opening: false };
+  const entry = { g, lid, x, z, y: id.endsWith("Room") ? 0 : terrainHeightAt(x, z), id, opening: false };
   if (S.journey.chests[id]) lid.rotation.x = -1.85;
   journeyChests.push(entry);
   return entry;
@@ -2170,7 +2194,7 @@ const ROUTE = [[26, -62], [48, -58], [70, -62], [streamCenterX(-64), -64],
 
   /* --- Mushroom Hollow: cap houses, bakery, glowcaps, path lanterns --- */
   const mushroomHouse = (x, z, s, capColor, rotY) => {
-    const def = { kind: "mushroom", x, z, rotY, r: 2.0 * s, doorX: x + Math.sin(rotY) * 2.6 * s, doorZ: z + Math.cos(rotY) * 2.6 * s };
+    const def = { kind: "mushroom", x, z, rotY, s, r: 2.0 * s, doorX: x + Math.sin(rotY) * 2.6 * s, doorZ: z + Math.cos(rotY) * 2.6 * s, windowMats: [] };
     HOUSE_DEFS.push(def);
     const g = new THREE.Group(); g.position.set(x, terrainHeightAt(x, z), z);
     g.rotation.y = rotY; g.scale.setScalar(s); scene.add(g);
@@ -2197,10 +2221,12 @@ const ROUTE = [[26, -62], [48, -58], [70, -62], [streamCenterX(-64), -64],
     [[-1.05, 1.55, 1.22, -0.65], [1.05, 1.55, 1.22, 0.65]].forEach(([wx, wy, wz, ry]) => {
       const win = new THREE.Group(); win.position.set(wx, wy, wz); win.rotation.y = ry; g.add(win);
       win.add(mesh(new THREE.TorusGeometry(0.38, 0.08, 10, 20), mat(0x9c6644)));
-      win.add(mesh(new THREE.CircleGeometry(0.38, 20),
-        mat(0xffdf8e, { emissive: 0xffb84d, emissiveIntensity: 0.8 }), 0, 0, 0.01, false));
+      const glassM = mat(0xffdf8e, { emissive: 0xffb84d, emissiveIntensity: 0.8 });
+      def.windowMats.push(glassM);
+      win.add(mesh(new THREE.CircleGeometry(0.38, 20), glassM, 0, 0, 0.01, false));
     });
     houseGarden(g, 2.1);
+    def.g = g;
     addCollider(x, z, 2.0 * s, (px, pz) => doorWallBlocks(def, px, pz, def.door.open));
     return g;
   };
@@ -2218,6 +2244,137 @@ const ROUTE = [[26, -62], [48, -58], [70, -62], [streamCenterX(-64), -64],
       sack.scale.set(1, 0.85, 1); scene.add(sack); addCollider(bx + dx, bz + dz, 0.6);
     });
   }
+
+  /* ---- lb00018: enterable houses, obvious + real interiors ----
+     Welcome dressing: bright warm windows, a lit lantern beside the door,
+     a welcome mat and a clear stone path. Locked/nobody houses: dim
+     windows, no lantern, no mat — readable from across the village. */
+  const INTERIORS = {}; // houseIndex -> {room, exitDoor, host}
+  window.__interiors = INTERIORS;
+  const decorateHouseDoor = i => {
+    const h = HOUSE_DEFS[i]; if (!h || !h.g) return;
+    const welcome = !!ENTERABLE_HOUSES[i];
+    h.windowMats.forEach(m => { m.emissiveIntensity = welcome ? 1.7 : 0.18; });
+    if (!welcome) return;
+    const g = h.g, front = h.kind === "fairy" ? 1.95 : 1.78;
+    // welcome mat right at the threshold
+    const matMesh = mesh(new THREE.BoxGeometry(1.5, 0.07, 0.95), mat(0xc75146), 0, 0.05, front + 0.55, false, true);
+    g.add(matMesh);
+    g.add(mesh(new THREE.BoxGeometry(1.24, 0.085, 0.7), mat(0xf2c14e), 0, 0.055, front + 0.55, false));
+    // clear, bright stone path from the mat outward
+    for (let k = 0; k < 4; k++)
+      g.add(mesh(new THREE.CylinderGeometry(0.52, 0.58, 0.1, 14), mat(0xfff3d6),
+        (k % 2 ? 0.18 : -0.18), 0.05, front + 1.35 + k * 0.85, false, true));
+    // lit lantern hanging beside the door + warm halo
+    const post = mesh(new THREE.CylinderGeometry(0.06, 0.08, 2.5, 8), mat(0x6b4a3a), 1.05, 1.25, front + 0.25);
+    g.add(post);
+    const arm = mesh(new THREE.BoxGeometry(0.62, 0.08, 0.08), mat(0x6b4a3a), 0.78, 2.48, front + 0.25);
+    g.add(arm);
+    const bulb = mesh(new THREE.SphereGeometry(0.24, 16, 12),
+      mat(0xffe6a3, { emissive: 0xffc65c, emissiveIntensity: 2.6 }), 0.52, 2.18, front + 0.25, false);
+    bulb.scale.y = 1.25; g.add(bulb);
+    g.add(mesh(new THREE.ConeGeometry(0.34, 0.3, 10), mat(0x4a7a8c), 0.52, 2.52, front + 0.25, false));
+    const halo = mesh(new THREE.SphereGeometry(0.85, 16, 12),
+      new THREE.MeshBasicMaterial({ color: 0xffd98a, transparent: true, opacity: 0.28, blending: THREE.AdditiveBlending, depthWrite: false }),
+      0.52, 2.18, front + 0.25, false);
+    halo.renderOrder = 20; g.add(halo);
+    h.doorLantern = bulb;
+  };
+  window.__decorateHouseDoor = decorateHouseDoor;
+  HOUSE_DEFS.forEach((h, i) => decorateHouseDoor(i));
+
+  /* Generic cozy interior on its own far pad (fog occludes it; contents
+     never visible from outside): floor, solid walls, glowing window,
+     fireplace, table+chairs, bed, bookshelf, rug, host, chest, exit door. */
+  const makeInteriorRoom = i => {
+    const info = ENTERABLE_HOUSES[i], [cx, cz] = info.pad;
+    const room = new THREE.Group(); room.position.set(cx, 0, cz); scene.add(room);
+    const wood = mat(0x9c6644), woodDark = mat(0x7d4f33), wallM = mat(info.wall || 0xffe8f0);
+    for (let k = 0; k < 9; k++)
+      room.add(mesh(new THREE.BoxGeometry(15, 0.12, 1.28), mat(k % 2 ? 0xb8845a : 0xa8764e), 0, -0.06, -5.2 + k * 1.3, false, true));
+    room.add(mesh(new THREE.BoxGeometry(15, 6.5, 0.4), wallM, 0, 3.25, -5.9, false, true));
+    room.add(mesh(new THREE.BoxGeometry(0.4, 6.5, 12), wallM, -7.5, 3.25, 0, false, true));
+    room.add(mesh(new THREE.BoxGeometry(0.4, 6.5, 12), wallM, 7.5, 3.25, 0, false, true));
+    room.add(mesh(new THREE.BoxGeometry(15, 0.4, 12.4), mat(info.accent || 0xe2725b), 0, 6.6, 0, false));
+    const win = new THREE.Group(); win.position.set(-3.6, 3.7, -5.65); room.add(win);
+    win.add(mesh(new THREE.TorusGeometry(1.05, 0.14, 10, 26), mat(0xffffff)));
+    win.add(mesh(new THREE.CircleGeometry(1.05, 26),
+      mat(0xffdf8e, { emissive: 0xffb84d, emissiveIntensity: 1.1 }), 0, 0, 0.02, false));
+    win.add(mesh(new THREE.BoxGeometry(0.09, 2.0, 0.06), mat(0xffffff), 0, 0, 0.05, false));
+    win.add(mesh(new THREE.BoxGeometry(2.0, 0.09, 0.06), mat(0xffffff), 0, 0, 0.05, false));
+    const fp = new THREE.Group(); fp.position.set(4.6, 0, -5.2); room.add(fp);
+    fp.add(mesh(new THREE.BoxGeometry(2.6, 3.4, 1.1), mat(0xb8a49a), 0, 1.7, 0, true, true));
+    fp.add(mesh(new THREE.BoxGeometry(1.5, 1.5, 0.3), mat(0x4a3226), 0, 0.95, 0.48, false));
+    fp.add(mesh(new THREE.BoxGeometry(3.0, 0.22, 1.35), woodDark, 0, 2.15, 0.1));
+    const fire = mesh(new THREE.ConeGeometry(0.5, 1.15, 14),
+      mat(0xffa26b, { transparent: true, opacity: 0.9, emissive: 0xe2725b, emissiveIntensity: 1.6 }), 0, 0.95, 0.62, false);
+    fp.add(fire);
+    const fireLight = new THREE.PointLight(0xffc98a, 14, 13, 1.8);
+    fireLight.position.set(4.6, 1.6, -4.2); room.add(fireLight);
+    const table = new THREE.Group(); table.position.set(-1.2, 0, -0.6); room.add(table);
+    table.add(mesh(new THREE.CylinderGeometry(1.35, 1.35, 0.14, 22), wood, 0, 1.12, 0, true, true));
+    table.add(mesh(new THREE.CylinderGeometry(0.16, 0.3, 1.1, 10), woodDark, 0, 0.55, 0));
+    const pot = mesh(new THREE.SphereGeometry(0.34, 16, 12), mat(0x74c0e8), -0.4, 1.45, 0.15);
+    pot.scale.y = 0.85; table.add(pot);
+    [0.45, 0.85].forEach((dx, k) =>
+      table.add(mesh(new THREE.CylinderGeometry(0.24, 0.27, 0.2, 14), mat(0xf2c14e), dx, 1.3, -0.3 + k * 0.55, false)));
+    [[-2.9, -0.6, Math.PI / 2], [0.5, -0.6, -Math.PI / 2]].forEach(([x, z, ry]) => {
+      const chair = new THREE.Group(); chair.position.set(x, 0, z); chair.rotation.y = ry; room.add(chair);
+      chair.add(mesh(new THREE.BoxGeometry(0.85, 0.12, 0.85), wood, 0, 0.72, 0, true, true));
+      chair.add(mesh(new THREE.BoxGeometry(0.85, 1.15, 0.12), wood, 0, 1.35, -0.4));
+      addCollider(cx + x, cz + z, 0.55);
+    });
+    addCollider(cx - 1.2, cz - 0.6, 1.45);
+    const bed = new THREE.Group(); bed.position.set(-5.6, 0, -3.6); room.add(bed);
+    bed.add(mesh(new THREE.BoxGeometry(2.2, 0.55, 3.6), woodDark, 0, 0.42, 0, true, true));
+    bed.add(mesh(new THREE.BoxGeometry(2.05, 0.34, 3.45), mat(0xfff7e0), 0, 0.85, 0, false, true));
+    bed.add(mesh(new THREE.BoxGeometry(2.1, 0.2, 2.3), mat(info.accent || 0xc77dff), 0, 0.98, 0.55, false));
+    const pillow = mesh(new THREE.SphereGeometry(0.55, 16, 12), mat(0xffffff), 0, 1.08, -1.35, false);
+    pillow.scale.set(1.35, 0.45, 0.85); bed.add(pillow);
+    addCollider(cx - 5.6, cz - 3.6, 1.7);
+    const shelf = new THREE.Group(); shelf.position.set(6.9, 0, 0.8); shelf.rotation.y = -Math.PI / 2; room.add(shelf);
+    shelf.add(mesh(new THREE.BoxGeometry(3.6, 4.6, 0.5), woodDark, 0, 2.3, -0.2, true, true));
+    const bookCols = [0xe2725b, 0x74c0e8, 0xffd166, 0x95d5b2, 0xc77dff, 0xff8fa3, 0x4a9c8c];
+    for (let row = 0; row < 4; row++) {
+      shelf.add(mesh(new THREE.BoxGeometry(3.4, 0.12, 0.62), wood, 0, 0.55 + row * 1.08, 0.05));
+      let bx = -1.55;
+      while (bx < 1.45) {
+        const bw = 0.22, bh = 0.72;
+        shelf.add(mesh(new THREE.BoxGeometry(bw, bh, 0.42),
+          mat(bookCols[Math.abs((bx * 10 + row * 3) | 0) % bookCols.length]),
+          bx + bw / 2, 0.61 + row * 1.08 + bh / 2, 0.08, false));
+        bx += bw + 0.05;
+      }
+    }
+    addCollider(cx + 6.9, cz + 0.8, 1.3);
+    const rug = mesh(new THREE.CircleGeometry(2.6, 30), mat(0xffd9ec), -0.6, 0.03, 1.6, false, true);
+    rug.rotation.x = -Math.PI / 2; rug.scale.set(1.25, 0.85, 1); room.add(rug);
+    const doorG = new THREE.Group(); doorG.position.set(0, 0, 5.85); room.add(doorG);
+    doorG.add(mesh(new THREE.BoxGeometry(15, 6.5, 0.4), wallM, 0, 3.25, 0.35, false, true));
+    const exitPivot = new THREE.Group(); exitPivot.position.set(-0.62, 0, 0); doorG.add(exitPivot);
+    const doorMesh = mesh(new THREE.CylinderGeometry(0.62, 0.62, 2.1, 16), mat(0x9c6644), 0.62, 1.05, 0);
+    doorMesh.scale.z = 0.3; exitPivot.add(doorMesh);
+    const doorTop = mesh(new THREE.SphereGeometry(0.62, 16, 12), mat(0x9c6644), 0.62, 2.1, 0);
+    doorTop.scale.set(1, 0.8, 0.3); exitPivot.add(doorTop);
+    exitPivot.add(mesh(new THREE.SphereGeometry(0.09, 10, 8), mat(0xf2c14e), 1.0, 1.1, -0.2, false));
+    const exitEntry = { pivot: exitPivot, open: false, swing: 0, house: null, interior: true, houseIndex: i };
+    DOORS.push(exitEntry);
+    for (let wx = -7; wx <= 7; wx += 1.4) {
+      addCollider(cx + wx, cz - 5.9, 0.78);
+      addCollider(cx + wx, cz + 6.2, 0.78,
+        (px, pz) => !(exitEntry.open && Math.abs(px - cx) < 0.62));
+    }
+    for (let wz = -5.6; wz <= 5.6; wz += 1.4) { addCollider(cx - 7.5, cz + wz, 0.78); addCollider(cx + 7.5, cz + wz, 0.78); }
+    addCollider(cx + 4.6, cz - 5.2, 1.5);
+    const host = makeFairy();
+    host.g.position.set(cx - 2.6, 1.9, cz - 2.2); host.g.rotation.y = 0.8; scene.add(host.g);
+    makeTreasureChest(cx + 5.9, cz + 4.3, -2.2, info.chest);
+    INTERIORS[i] = { room, exitDoor: exitEntry, host, fire };
+    return INTERIORS[i];
+  };
+  [1, 2, 4, 5, 6].forEach(makeInteriorRoom);
+  INTERIORS[0] = { room: interiorRoom, exitDoor: interiorRoom.userData.exitDoor, host: granny };
+
   // glowcap ring: small glowing mushrooms the Hollow children tend
   for (let i = 0; i < 14; i++) {
     const a = i / 14 * Math.PI * 2, x = 157 + Math.cos(a) * 3.4, z = -71 + Math.sin(a) * 3.4;
@@ -2925,6 +3082,13 @@ function completeHelp(key, reward, toastMsg, pageTitle, pageText) {
   markDirty(); refreshHud(); refreshPickups();
   return true;
 }
+function enterHouseInterior(i) {
+  const info = ENTERABLE_HOUSES[i]; if (!info) return;
+  const h = HOUSE_DEFS[i]; if (h && h.door) h.door.open = false;
+  player.position.set(info.pad[0], 0, info.pad[1] + 4.2); player.rotation.y = Math.PI; camYaw = 0;
+  toast(`🏡 ${info.room}. Talk, look around, warm your hands.`, 4200);
+  markDirty();
+}
 function enterInterior() {
   const h = HOUSE_DEFS[MARIGOLD_HOUSE]; if (h && h.door) h.door.open = false;
   player.position.set(INT.x, 0, INT.z + 4.2); player.rotation.y = Math.PI; camYaw = 0;
@@ -2936,12 +3100,15 @@ function enterInterior() {
   toast("🏡 Elder Marigold's cozy room. Talk, look at the books, warm your hands.", 4200);
   markDirty();
 }
-function exitInterior() {
-  if (interiorRoom) interiorRoom.userData.exitDoor.open = false;
-  player.position.set(-8.6, 0, 10.6); player.rotation.y = 0.6; camYaw = 0;
-  toast("🌤️ Back in Lantern Village.", 2600);
+function exitHouseInterior(i) {
+  const info = ENTERABLE_HOUSES[i]; if (!info) return;
+  const it = window.__interiors && window.__interiors[i];
+  if (it) it.exitDoor.open = false;
+  player.position.set(info.exit[0], 0, info.exit[1]); player.rotation.y = 0.6; camYaw = 0;
+  toast("🌤️ Back outside. Visiting is the whole spell.", 2600);
   markDirty();
 }
+function exitInterior() { exitHouseInterior(0); }
 function buyItem(item, price, label) {
   if (!applyBuy(S.inventory, item, price)) {
     toast(`🪙 You need ${price} gold for ${label}. You have ${S.inventory.gold}. Treasure chests and kind deeds help!`, 4200);
@@ -3456,6 +3623,9 @@ const CHEST_REWARDS = {
   meadowEast: { gold: 45, gems: 8, honeyCake: 1 },
   pondWest: { gold: 35, gems: 12, starlightJar: 1 },
   grannyRoom: { gold: 25, gems: 6, lanternOil: 1 },
+  juniperRoom: { gold: 30, gems: 8, honeyCake: 1 }, sorrelRoom: { gold: 30, gems: 8, seeds: 1 },
+  bakeryRoom: { gold: 35, gems: 8, honeyCake: 2 }, pellaRoom: { gold: 30, gems: 10, lanternOil: 1 },
+  morelRoom: { gold: 35, gems: 10, starlightJar: 1 },
   hollowBakery: { gold: 50, gems: 10, honeyCake: 2 },
   towerWest: { gold: 60, gems: 14, lanternOil: 1 },
   lakeShore: { gold: 45, gems: 12, starlightJar: 1 },
@@ -3525,7 +3695,7 @@ function swingDoor(entry, open) {
   entry.open = open; AudioMagic.doorCreak();
 }
 const doorStateFor = (h, i) => h.door.open ? "open"
-  : (i === MARIGOLD_HOUSE && S.act2.m3 >= 2) ? "welcome" : "knock";
+  : ENTERABLE_HOUSES[i] ? "welcome" : (LOCKED_HOUSES[i] || "locked");
 const KNOCK_ANSWERS = [
   null, // Marigold's house: doorDialogue / welcome
   [{ who: "A small voice inside", text: "“Not today, dear — the house is still half-asleep from the fading. But thank you for knocking. Nobody knocks anymore.”" }],
@@ -3535,27 +3705,26 @@ const KNOCK_ANSWERS = [
   [{ who: "Nobody home", text: "Knock, knock… only the garden flowers nod. Whoever lives here is out — visiting, hopefully." }],
 ];
 const knockFor = (h, i) => ({
-  id: "house-door-" + i,
-  label: () => doorPromptLabel(doorStateFor(h, i)),
-  pos: () => new THREE.Vector3(h.doorX, terrainHeightAt(h.x, h.z) + 1.2, h.doorZ), r: 3.2,
+  id: "house-door-" + i, priority: ENTERABLE_HOUSES[i] ? 1.8 : 0,
+  label: () => doorStateFor(h, i) === "welcome"
+    ? `🏡 E Open door — ${ENTERABLE_HOUSES[i].owner}'s house (welcome!)`
+    : doorPromptLabel(doorStateFor(h, i)),
+  pos: () => new THREE.Vector3(h.doorX, terrainHeightAt(h.x, h.z) + 1.2, h.doorZ),
+  r: ENTERABLE_HOUSES[i] ? 5.2 : 4.2,
   act: () => {
     const state = doorStateFor(h, i);
     const anchor = new THREE.Vector3(h.doorX, terrainHeightAt(h.x, h.z) + 2.6, h.doorZ);
     if (state === "open") { swingDoor(h.door, false); toast("🚪 Door closed, gently.", 2200); return; }
     if (state === "welcome") {
       swingDoor(h.door, true);
-      toast("🚪 Elder Marigold's door swings open. Walk through the doorway 🏡", 3600);
+      toast(`🚪 ${ENTERABLE_HOUSES[i].owner}'s door swings open. Walk through the doorway 🏡`, 3600);
       return;
     }
     AudioMagic.knock();
-    if (i === MARIGOLD_HOUSE) {
-      startDialogue(doorDialogue(), anchor); S.talked.door = true; return;
-    }
-    if (h.kind === "mushroom") {
-      startDialogue([{ who: "A warm voice inside", text: "“Come in when the visiting starts again, friend. Bram's bakery is just there — knock on people, not just doors.”" }], anchor);
-      return;
-    }
-    startDialogue(KNOCK_ANSWERS[i] || KNOCK_ANSWERS[1], anchor);
+    if (state === "nobody")
+      startDialogue([{ who: "🌙 Nobody home", text: "Knock, knock… silence, and a note pinned by the door: “Gone visiting. Back when the bell sings.” The windows are dim — nobody is home. Lit lantern + welcome mat means come in." }], anchor);
+    else
+      startDialogue([{ who: "🔒 A locked door", text: "Knock, knock… a bolt slides, but doesn't open. “Locked since the visiting stopped, dear.” The windows are dim. Houses with a lit door lantern and a welcome mat are open to you." }], anchor);
   },
 });
 const interactables = [...HOUSE_DEFS.map(knockFor),
@@ -3658,6 +3827,7 @@ const wren = makeFairy(); wren.g.scale.setScalar(0.68); wren.g.position.set(-16,
 const willa = makeFairy(); willa.g.scale.setScalar(0.68); willa.g.position.set(17, 1.8, -14); scene.add(willa.g);
 makeHouse(-19, 16, 1.9, 0xfff6e0, 0x7a6fc9); // fifth house for M3
 interactables.push(knockFor(HOUSE_DEFS[HOUSE_DEFS.length - 1], HOUSE_DEFS.length - 1));
+if (window.__decorateHouseDoor) window.__decorateHouseDoor(HOUSE_DEFS.length - 1);
 const houseLanterns = [...darkLanterns,
   ...[[-12.8, 10.5], [13.2, 11.5]].map(([x, z], i) => { const g = makeLantern(x, z, false); return { g, x, z, i: i + 3, glow: g.userData.glow }; })];
 const HOUSE_REASONS = [
@@ -3970,12 +4140,22 @@ interactables.push(
     pos: () => new THREE.Vector3(l.x, 1.5, l.z), r: 3.4,
     act: () => { AudioMagic.bell(); startDialogue(houseDialogue(i), new THREE.Vector3(l.x, 3.2, l.z)); },
   })),
-  { id: "interior-exit",
-    label: () => doorPromptLabel(interiorRoom.userData.exitDoor.open ? "open" : "welcome"),
-    pos: () => new THREE.Vector3(INT.x, 1.2, INT.z + 5.2), r: 3.2,
-    act: () => { const e = interiorRoom.userData.exitDoor;
-      swingDoor(e, !e.open);
-      toast(e.open ? "🚪 The door swings open. Walk through, back to the village 🌤️" : "🚪 Door closed, gently.", 3000); } },
+  ...Object.keys(ENTERABLE_HOUSES).map(k => { const i = +k, info = ENTERABLE_HOUSES[i];
+    const it = () => window.__interiors[i];
+    return { id: "interior-exit-" + i, priority: 1.8,
+      label: () => doorPromptLabel(it().exitDoor.open ? "open" : "welcome") + " — go outside",
+      pos: () => new THREE.Vector3(info.pad[0], 1.2, info.pad[1] + 5.2), r: 5.2,
+      act: () => { const e = it().exitDoor;
+        swingDoor(e, !e.open);
+        toast(e.open ? "🚪 The door swings open. Walk through, back outside 🌤️" : "🚪 Door closed, gently.", 3000); } };
+  }),
+  ...[1, 2, 4, 5, 6].map(i => { const info = ENTERABLE_HOUSES[i];
+    return { id: "host-" + i, label: () => "💬 Talk to " + info.host,
+      pos: () => window.__interiors[i].host.g.position.clone().add(new THREE.Vector3(0, 1.0, 0)), r: 3.8,
+      act: () => startDialogue([{ who: info.host, text: info.line },
+        { who: info.host, text: "Visiting is the whole spell. Everything else is just… lighting." }],
+        window.__interiors[i].host.g.position.clone().add(new THREE.Vector3(0, 1.2, 0))) };
+  }),
   { id: "granny", label: () => "💬 Talk to Elder Marigold", pos: () => granny.g.position, r: 3.6,
     act: () => startDialogue([{ who: "Elder Marigold", text: "You came inside. Do you know how long since someone came inside? Sit. The kettle remembers how." },
       { who: "Elder Marigold", text: "Visiting is the whole spell, dear. Everything else is just… lighting." }],
@@ -4223,7 +4403,7 @@ function updatePrompt() {
     if (it.id === "wick") continue; // Wick is Q/button — she never steals the prompt (lb00006)
     if (it.when && !it.when()) continue;
     const p = it.pos(), d = Math.hypot(player.position.x - p.x, player.position.z - p.z);
-    const score = d - (it.chestDef && !it.chestDef.opened() ? 1.4 : 0); // unopened chests win ties
+    const score = d - (it.priority || 0) - (it.chestDef && !it.chestDef.opened() ? 1.4 : 0); // welcome doors + unopened chests win ties
     if (d < it.r && score < bestD) { best = it; bestD = score; }
   }
   // moonpetal pickup prompt
@@ -4238,9 +4418,9 @@ function updatePrompt() {
   const prompt = $("prompt");
   if (best) {
     prompt.textContent = best.label() +
-      (matchMedia("(hover:hover)").matches && !best.id.startsWith("house-door") && best.id !== "interior-exit" ? "  (E)" : "");
+      (matchMedia("(hover:hover)").matches && !best.id.startsWith("house-door") && !best.id.startsWith("interior-exit") ? "  (E)" : "");
     prompt.hidden = false; $("talkBtn").hidden = false;
-    $("talkBtn").textContent = best.id.startsWith("house-door") || best.id === "interior-exit" ? best.label()
+    $("talkBtn").textContent = best.id.startsWith("house-door") || best.id.startsWith("interior-exit") ? best.label()
       : best.id.startsWith("chest-") ? "🎁 Open chest" : best.id.startsWith("petal") ? "🌙 Pick"
       : best.id.startsWith("pickup-") ? "✨ Gather" : best.id.startsWith("sign-") || best.id.startsWith("lore-") ? "🪧 Read"
       : best.id.startsWith("mend-") ? (S.mendUnlocked ? "✨ Mend" : "🌫️ Look") : "💬 Talk";
@@ -5152,7 +5332,7 @@ let elapsed = 0, promptTimer = 0, autosaveTimer = 0, boundToastAt = 0, camGround
 let lastStride = 0;
 function surfaceAt(x, z, waterState) {
   if (waterState && waterState !== "dry") return "water";
-  if (Math.hypot(x - INT.x, z - INT.z) < 12) return "wood";
+  if (inAnyInterior(x, z)) return "wood";
   if (Math.abs(x) < 3.2 && z > -38 && z < 22) return "path"; // village path
   for (let i = 0; i < ROUTE.length - 1; i++) { // east path polyline
     const [ax, az] = ROUTE[i], [bx, bz] = ROUTE[i + 1];
@@ -5222,7 +5402,7 @@ function animate() {
   if (!openingActive && S.started) {
     // lb00010: true world edge only — continuous clamp, never a teleport.
     // If she is somehow outside (old save), this gently returns her inside.
-    const inInterior = Math.hypot(player.position.x - INT.x, player.position.z - INT.z) < 12;
+    const inInterior = inAnyInterior(player.position.x, player.position.z);
     if (!inInterior) {
       const b = softBound(player.position.x, player.position.z);
       if (b.hit) {
@@ -5240,7 +5420,7 @@ function animate() {
   if (!openingActive) {
     const water = waterAt(player.position.x, player.position.z, S.fountainRepaired);
     window.__water = water;
-    const groundY = Math.hypot(player.position.x - INT.x, player.position.z - INT.z) < 12
+    const groundY = inAnyInterior(player.position.x, player.position.z)
       ? 0 : terrainHeightAt(player.position.x, player.position.z);
     window.__groundY = groundY;
     const targetY = water.state === "dry" ? groundY
@@ -5292,7 +5472,7 @@ function animate() {
   if (!openingActive && !uiOpen()) {
     const aheadX = player.position.x + Math.sin(player.rotation.y) * 7;
     const aheadZ = player.position.z + Math.cos(player.rotation.y) * 7;
-    const inInt = Math.hypot(player.position.x - INT.x, player.position.z - INT.z) < 12;
+    const inInt = inAnyInterior(player.position.x, player.position.z);
     const groundTarget = inInt ? 0
       : (window.__groundY || 0) * 0.4 + terrainHeightAt(aheadX, aheadZ) * 0.6;
     camGroundY = cameraGroundStep(camGroundY, groundTarget, dt);
@@ -5442,6 +5622,12 @@ function animate() {
       const np = nearest.pos();
       sparkleBurst(np.x, np.y + 0.6, np.z, 0xffd9ec, 4, 0.35); // Wick's glow-ping: possibility, not solution
     }
+    for (const k of Object.keys(ENTERABLE_HOUSES)) { // Wick pings welcome doors
+      const h = HOUSE_DEFS[+k];
+      if (h && Math.hypot(player.position.x - h.doorX, player.position.z - h.doorZ) < 18
+          && Math.random() < dt * 1.8)
+        sparkleBurst(h.doorX, terrainHeightAt(h.x, h.z) + 2.2, h.doorZ, 0xffd166, 5, 0.4);
+    }
     for (const def of CHEST_DEFS) {
       if (!def.opened() && Math.hypot(player.position.x - def.x, player.position.z - def.z) < 14
           && Math.random() < dt * 1.3)
@@ -5461,11 +5647,16 @@ function animate() {
         d.swing += (target - d.swing) * Math.min(1, dt * 5.5);
         d.pivot.rotation.y = d.swing;
       }
-      const mh = HOUSE_DEFS[MARIGOLD_HOUSE];
-      if (mh && mh.door.open && S.act2.m3 >= 2 &&
-          Math.hypot(player.position.x - mh.x, player.position.z - mh.z) < 1.5) enterInterior();
-      if (interiorRoom && interiorRoom.userData.exitDoor.open &&
-          Math.abs(player.position.x - INT.x) < 1.2 && player.position.z > INT.z + 6.6) exitInterior();
+      for (const k of Object.keys(ENTERABLE_HOUSES)) {
+        const i = +k, info = ENTERABLE_HOUSES[i], h = HOUSE_DEFS[i];
+        if (h && h.door.open &&
+            Math.hypot(player.position.x - h.x, player.position.z - h.z) < 1.5)
+          i === 0 ? enterInterior() : enterHouseInterior(i);
+        const it = window.__interiors && window.__interiors[i];
+        if (it && it.exitDoor.open &&
+            Math.abs(player.position.x - info.pad[0]) < 1.2 && player.position.z > info.pad[1] + 6.6)
+          exitHouseInterior(i);
+      }
     }
     { // Fern flees running feet; chimes sway; Heartglow orbs breathe
       const f = northRefs.fern;
@@ -5626,7 +5817,7 @@ function showHelp() {
     <li>🎁 <b>Chests:</b> walk up and press E, or tap the chest. 💧 <b>Water:</b> wade the shallows, swim the deep — she always crosses safely</li>
     <li>💬 <b>Talk:</b> walk up to someone, then E or the Talk button. Flowers and trees talk too! In a talk bubble: <b>Enter</b> continues, <b>1–6</b> choose (shops too), <b>Esc</b> closes — the camera holds still while you talk.</li>
     <li>🧚 <b>Ask Wick (Q):</b> your fairy guide notices possibilities — talkable folk, knockable doors, glinting treasure. She reveals, never solves.</li>
-    <li>🚪 <b>Doors:</b> approach a house — <b>E Knock</b>, or <b>E Open door</b> when you're welcome. The door swings; walk through the doorway. Walls and glowing windows always block. <b>E Close door</b> behind you. Same in and out.</li>
+    <li>🏡 <b>Enterable houses:</b> lit door lantern + welcome mat + bright warm windows = <b>E Open door</b>, walk through the doorway. Dim windows = locked or nobody home (<b>E Knock</b>). Walls and windows always block; <b>E Close door</b> behind you. Same in and out.</li>
     <li>🏮 <b>Knock:</b> dark houses want visitors. Listen to why before you light.</li>
     <li>🧺 <b>Market:</b> Tobin's shop sells honey cakes, lantern oil, carrots, seeds, jars.</li>
     <li>🌈 <b>Explore:</b> the land is wide in every direction — Rainbow Meadows south, Mushroom Hollow east past the stream, Mirror Lake south-east, the Silent Bell Tower west. Hills slow you uphill; water never harms.</li>
@@ -5661,5 +5852,5 @@ window.__lastBell = {
   nextDialogue: () => $("bubbleNext").click(),
   choose: i => document.querySelectorAll("#bubbleChoices button")[i]?.click(),
   dialogueText: () => dialogue ? $("bubbleName").textContent + ": " + $("bubbleText").textContent : null,
-  saveNow, northRefs, act3Stage, m8SuppliesReady, version: "lb00017", chests: CHEST_DEFS, openChest, creatures: CREATURE_TALK, signs: SIGNS, waterAt, get water() { return window.__water; }, aurelia, mendTargets, mendPlace, grantBracelet, objectiveText, terrainHeightAt, slopeSpeedFactor, softBound, whisperCount, canRevealName, hiddenCreatures, toggleGlasses, interactables, get openingPhase() { return openingPhase; }, tapBook: tapGlowingBook, enterWorld, showNameBox, openingWatchdogAction, uiOpen, dialogueKeyAction, get namePromptCount() { return namePromptCount; }, get enteringWorld() { return enteringWorld; },
+  saveNow, northRefs, act3Stage, m8SuppliesReady, version: "lb00018", chests: CHEST_DEFS, openChest, creatures: CREATURE_TALK, signs: SIGNS, waterAt, get water() { return window.__water; }, aurelia, mendTargets, mendPlace, grantBracelet, objectiveText, terrainHeightAt, slopeSpeedFactor, softBound, whisperCount, canRevealName, hiddenCreatures, toggleGlasses, interactables, get openingPhase() { return openingPhase; }, tapBook: tapGlowingBook, enterWorld, showNameBox, openingWatchdogAction, uiOpen, dialogueKeyAction, get namePromptCount() { return namePromptCount; }, get enteringWorld() { return enteringWorld; },
 };
