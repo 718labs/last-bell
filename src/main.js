@@ -2840,9 +2840,25 @@ function addStoryPage(title, text) {
   S.storyPages.push({ title, text }); markDirty();
   toast(`📖 Story Page added: “${title}”`);
 }
-function toast(msg, ms = 3400) {
+// lb00013: elegant queued toast — fades in/out, ~4s readable, pointer-events
+// none (CSS), never blocks input or dialogue. Quest/item/reward reuse it.
+const toastQueue = []; let toastShowing = false;
+function toast(msg, ms = 4200) { toastQueue.push({ msg, ms }); pumpToast(); }
+function pumpToast() {
+  if (toastShowing || !toastQueue.length) return;
+  toastShowing = true;
+  const { msg, ms } = toastQueue.shift();
   const el = $("toast"); el.innerHTML = msg; el.hidden = false;
-  clearTimeout(toast._t); toast._t = setTimeout(() => el.hidden = true, ms);
+  requestAnimationFrame(() => el.classList.add("show"));
+  setTimeout(() => {
+    el.classList.remove("show");
+    setTimeout(() => { el.hidden = true; toastShowing = false; pumpToast(); }, 480);
+  }, ms);
+}
+function questToast(kind, title, objective, reward) {
+  const kicker = kind === "complete" ? "✨ Quest complete" : "📜 New quest";
+  toast(`<div class="toast-kicker">${kicker}</div><div class="toast-title">${title}</div>` +
+    `<div class="toast-body">${objective}${reward ? "<br>" + reward : ""}</div>`, 4200);
 }
 const aureliaClueCount = () => Object.values(S.aureliaClues).filter(Boolean).length;
 const heardCount = () => Object.values(S.journey.heard).filter(Boolean).length;
@@ -3037,7 +3053,7 @@ function fairyDialogue() {
     { who: "Luma the Fairy", text: "Look at our fountain, " + name() + ". Grey and dry and silent. It used to sing while we danced. Everything is… fading. Even my wings feel sleepy." },
     { who: "Luma the Fairy", text: "Will you help us wake it? A small kindness can mend a small sadness. That's how the kingdom works — or how it used to.", choices: [
       { label: "Yes, I'll help! 💛", action: () => {
-          S.questStep = 1; markDirty(); refreshHud();
+          S.questStep = 1; markDirty(); refreshHud(); questToast("new", "The Dry Fountain", "Ask Poppy the flower and Old Oak about the fountain.");
           addStoryPage("The Fading", "Luma the fairy says the kingdom is fading — colors draining, songs going quiet. A small kindness can mend a small sadness.");
           return [
             { who: "Luma the Fairy", text: "Really?! Oh, thank you! First, ask Poppy the flower and Old Oak the tree — they remember things fairies forget. They're just over there, past the lanterns." },
@@ -3287,7 +3303,7 @@ function hootDialogue() {
           refreshHidden();
           addStoryPage("The Owl's Spectacles",
             "Madame Hoot stopped lending because nobody returned things. Then nobody could borrow. Then nobody came. I returned her spectacles, and she gave them to me: 'They should belong to someone who visits.'");
-          setTimeout(() => toast("🎉 Quest complete: The Owl's Spectacles!<br>👓 <b>Magic Glasses</b> are yours — press <b>G</b> or tap Glasses.<br>Hidden creatures are visible now. Go say hello.", 6800), 650);
+          setTimeout(() => questToast("complete", "The Owl\u2019s Spectacles", "Magic Glasses are yours — press G or tap Glasses. Hidden creatures are visible now.", "👓 Magic Glasses"), 650);
           AudioMagic.repairSwell(); markDirty(); refreshHud(); saveNow();
           return [{ who, text: "The library is open, the glasses are yours, and knowledge is moving again. That, reader, is a good day's listening." }];
         } },
@@ -3299,7 +3315,7 @@ function hootDialogue() {
   if (S.act2.m5 === 0 && S.act2.m3 >= 2) return [
     { who, text: `Hm. ${name()}. I have a confession, and librarians confess in order. I lent my magic spectacles to Old Morel of Mushroom Hollow, who lent them onward, and they never returned. So I stopped lending. Knowledge stopped moving. That is my piece of the fading, and I am ashamed of it.` },
     { who, text: "Will you follow the chain for me? Morel first — east across the wide land, past the stream, in the shaded Hollow. Ask where the spectacles wandered. Borrowed things should come home.", choices: [
-      { label: "I'll follow the chain 👓", action: () => { S.act2.m5 = 1; markDirty(); refreshHud();
+      { label: "I'll follow the chain 👓", action: () => { S.act2.m5 = 1; markDirty(); refreshHud(); questToast("new", "The Owl\u2019s Spectacles", "Follow the lending chain: Old Morel in Mushroom Hollow first.");
         return [{ who, text: "East, then. Meadow path to the stream crossing, over the water, into the Hollow. Tell Morel Hoot sent you, and that Hoot is sorry too. Librarians apologize in order as well." }]; } },
       { label: "Who is Old Morel?", lines: [{ who, text: "Elder of Mushroom Hollow. Speaks in recipes, remembers feasts. He borrowed the spectacles to read old menus. Ask him kindly — and answer if he asks you back." }] },
     ]}];
@@ -3536,7 +3552,7 @@ const interactables = [...HOUSE_DEFS.map(knockFor),
         S.inventory.gems += 25; S.inventory.starlightJar += 1; S.inventory.honeyCake += 3;
         setFountainRepaired(true); refreshPetals();
         addStoryPage("The Fountain Sings", "Three moonpetals, gathered where love still lingered, woke the fountain. Listening first, mending second — it works.");
-        setTimeout(() => toast("🎉 Quest complete: The Dry Fountain!<br>+25 gems 💎 · Starlight Jar 🏺 · 3 Honey Cakes 🍰", 5200), 700);
+        setTimeout(() => questToast("complete", "The Dry Fountain", "The fountain is singing again.", "+25 gems 💎 · Starlight Jar 🏺 · 3 Honey Cakes 🍰"), 700);
         markDirty(); refreshHud();
       } else if (S.fountainRepaired) {
         AudioMagic.bell(); sparkleBurst(0, 3.2, 0, 0xbfeaff, 40, 1.6);
@@ -3621,7 +3637,7 @@ function marigoldDialogue() {
   if (S.act2.m3 === 0) return [
     { who: "Elder Marigold", text: `${name()}. I forget names mid-sentence, but I remember what matters: five houses in this village sit dark. Each fairy stopped visiting someone. Knock, listen, relight their lanterns — one lantern at a time.` },
     { who: "Elder Marigold", text: "I rang the dusk bell as a girl. The last time, nobody came to listen, so I stopped going. Foolish old woman. Go on — five doors.", choices: [
-      { label: "I'll knock on all five. 🏮", action: () => { S.act2.m3 = 1; markDirty(); refreshHud(); return [{ who: "Elder Marigold", text: "Good. Wick will read the doors for you. And dear — ask each one why. The why is the whole quest." }]; } },
+      { label: "I'll knock on all five. 🏮", action: () => { S.act2.m3 = 1; markDirty(); refreshHud(); questToast("new", "One Lantern at a Time", "Knock on the five dark houses, listen, relight their lanterns."); return [{ who: "Elder Marigold", text: "Good. Wick will read the doors for you. And dear — ask each one why. The why is the whole quest." }]; } },
       { label: "Why did everyone stop visiting?", lines: [{ who: "Elder Marigold", text: "Nobody decided to. That's the sorrow of it. One missed visit, then two, then the path forgot their feet." }] },
     ]}];
   if (S.act2.m3 === 1) return [{ who: "Elder Marigold", text: `${S.act2.houses.length} of five lanterns lit, dear. ${5 - S.act2.houses.length} doors still waiting for a knock.` }];
@@ -3632,7 +3648,7 @@ function marigoldDialogue() {
     S.journey.questKnown = true; S.act2.m7 = 2; S.inventory.compass += 1;
     addStoryPage("Her Name Is Aurelia",
       "Her name is Aurelia. She was the first one who ever listened on purpose. Everyone remembers her a little. Nobody remembers the way. Elder Marigold kept the name like a lantern under a cloth, and now it is lit.");
-    setTimeout(() => toast("🤍✨ Quest complete: Whispers!<br>🦄 Her name is <b>Aurelia, the First Unicorn</b>.<br>🧭 +Compass of Wonder — it points to wonders, never to chores.", 7200), 700);
+    setTimeout(() => questToast("complete", "Whispers", "Her name is Aurelia, the First Unicorn.", "🧭 +Compass of Wonder"), 700);
     AudioMagic.groveSwell(); markDirty(); refreshHud(); saveNow();
     return [
       { who: "Elder Marigold", text: `Five whispers, and you answered every one back. Listening both ways. Sit down, ${name()}. Old Marigold will say it now, the way it should be said: slowly, and to someone who earned it.` },
@@ -3659,7 +3675,7 @@ function houseDialogue(i) {
           if (S.act2.houses.length >= 5) {
             S.act2.m3 = 2; S.inventory.gold += 40; S.inventory.lanternOil += 2;
             addStoryPage("One Lantern at a Time", "Every dark house had a reason. None of them was a good reason. All of them were real.");
-            setTimeout(() => toast("🎉 Quest complete: One Lantern at a Time!<br>+40 gold 🪙 · Lantern Oil ×2 🏮<br>Tobin at the market stall needs you…", 6000), 600);
+            setTimeout(() => questToast("complete", "One Lantern at a Time", "Five houses glow again. Tobin at the market stall needs you…", "+40 gold 🪙 · Lantern Oil ×2 🏮"), 600);
           } else setTimeout(() => toast(`🏮 Lantern lit! (${S.act2.houses.length}/5)`), 400);
           markDirty(); refreshHud();
           return [{ who, text: "Oh. Oh, look at that. It remembers how to glow. Thank you for knocking." }];
@@ -3672,7 +3688,7 @@ function tobinDialogue() {
   if (S.act2.m4 === 0) return [
     { who: "Tobin the Market Fairy", text: `${name()}! Five lanterns lit — the village is visiting again! But a market needs people. Invite them back for me: Poppy, Biscuit, the twins Wren & Willa, and Old Oak. Each one needs a reason.` },
     { who: "Tobin the Market Fairy", text: "A market is just people visiting with excuses. Give them excuses.", choices: [
-      { label: "I'll invite them all! 🧺", action: () => { S.act2.m4 = 1; markDirty(); refreshHud(); return [{ who: "Tobin the Market Fairy", text: "Poppy needs an escort past the hedge. Biscuit wants a carrot stall promised. The twins are hiding, obviously. Old Oak just needs asking — nobody asks a tree." }]; } },
+      { label: "I'll invite them all! 🧺", action: () => { S.act2.m4 = 1; markDirty(); refreshHud(); questToast("new", "The Market of Visiting", "Invite Poppy, Biscuit, Wren & Willa, and Old Oak back to market."); return [{ who: "Tobin the Market Fairy", text: "Poppy needs an escort past the hedge. Biscuit wants a carrot stall promised. The twins are hiding, obviously. Old Oak just needs asking — nobody asks a tree." }]; } },
     ]}];
   if (S.act2.m4 === 1) {
     const got = Object.keys(S.act2.invites).length;
@@ -3694,7 +3710,7 @@ function inviteCheck() {
   if (S.act2.m4 === 1 && Object.keys(S.act2.invites).length >= 4) {
     S.act2.m4 = 2; S.act2.marketOpen = true; S.inventory.gems += 30;
     addStoryPage("The Market of Visiting", "A market is just visiting with excuses. Tobin cried when everyone came. Then he sold them jars.");
-    setTimeout(() => toast("🎉 Quest complete: The Market of Visiting!<br>+30 gems 💎 · Tobin's shop is OPEN 🧺", 6000), 600);
+    setTimeout(() => questToast("complete", "The Market of Visiting", "Everyone came back. Tobin\u2019s shop is OPEN 🧺", "+30 gems 💎"), 600);
     AudioMagic.chestJingle();
   }
   markDirty(); refreshHud();
@@ -3884,7 +3900,7 @@ function pellaDialogue() {
   if (S.act2.m6 === 0 && S.act2.m4 >= 2) return [
     { who, text: `Oh! A visitor on my path. I'm Pella. I light the Hollow paths — or I did, when there was oil and walkers. Paths are only paths if someone walks them, ${name()}.` },
     { who, text: "Can I tell you a secret? From the Hollow Rise, east of here, I once saw something gold glinting far south, deep in the forest patches. Too far to name. Nobody believed me. Will you climb the rise and look? The sign says where. Look far south, past everything.", choices: [
-      { label: "I'll climb the rise and look ✨", action: () => { S.act2.m6 = 1; markDirty(); refreshHud();
+      { label: "I'll climb the rise and look ✨", action: () => { S.act2.m6 = 1; markDirty(); refreshHud(); questToast("new", "Something Glinting Far Away", "Climb the Hollow Rise and look far south.");
         return [{ who, text: "Really?! Follow the path east, past the unlit lanterns. Stand on the rise and look south. If it glints for you too… come tell me. Please come tell me." }]; } },
       { label: "What was it, do you think?", lines: [{ who, text: "I don't know. That's why it's a secret and not a story. Gold, far away, quiet. Climb the rise and see if it glints for you." }] },
     ]}];
@@ -3896,7 +3912,7 @@ function pellaDialogue() {
           S.act2.m6 = 3; S.act2.m7 = 1; S.inventory.gold += 35; S.inventory.mapFragment += 1;
           addStoryPage("Something Glinting Far Away",
             "Pella saw something gold, far away in the forest. She doesn't know what it was. Neither do I. Yet. So now I ask around — everyone holds a piece, and Elder Marigold comes last.");
-          setTimeout(() => toast("🎉 Quest complete: Something Glinting Far Away!<br>+35 gold 🪙 · Pella's Map Fragment 🗺️<br>🤍 New quest: Whispers — ask around (0/5), Elder Marigold last.", 6800), 650);
+          setTimeout(() => { questToast("complete", "Something Glinting Far Away", "It glinted for you too. It is real.", "+35 gold 🪙 · Pella\u2019s Map Fragment 🗺️"); questToast("new", "Whispers", "Ask around (0/5) — Elder Marigold last."); }, 650);
           AudioMagic.chestJingle(); markDirty(); refreshHud();
           return [{ who, text: "Ask gently, and answer when they ask you back. Listening goes both ways — that's the part everyone forgot." }];
         } },
@@ -5358,5 +5374,5 @@ window.__lastBell = {
   nextDialogue: () => $("bubbleNext").click(),
   choose: i => document.querySelectorAll("#bubbleChoices button")[i]?.click(),
   dialogueText: () => dialogue ? $("bubbleName").textContent + ": " + $("bubbleText").textContent : null,
-  saveNow, version: "lb00012", chests: CHEST_DEFS, openChest, creatures: CREATURE_TALK, signs: SIGNS, waterAt, get water() { return window.__water; }, aurelia, mendTargets, mendPlace, grantBracelet, objectiveText, terrainHeightAt, slopeSpeedFactor, softBound, whisperCount, canRevealName, hiddenCreatures, toggleGlasses, interactables, get openingPhase() { return openingPhase; }, tapBook: tapGlowingBook, enterWorld, showNameBox, openingWatchdogAction, uiOpen, dialogueKeyAction, get namePromptCount() { return namePromptCount; }, get enteringWorld() { return enteringWorld; },
+  saveNow, version: "lb00013", chests: CHEST_DEFS, openChest, creatures: CREATURE_TALK, signs: SIGNS, waterAt, get water() { return window.__water; }, aurelia, mendTargets, mendPlace, grantBracelet, objectiveText, terrainHeightAt, slopeSpeedFactor, softBound, whisperCount, canRevealName, hiddenCreatures, toggleGlasses, interactables, get openingPhase() { return openingPhase; }, tapBook: tapGlowingBook, enterWorld, showNameBox, openingWatchdogAction, uiOpen, dialogueKeyAction, get namePromptCount() { return namePromptCount; }, get enteringWorld() { return enteringWorld; },
 };
