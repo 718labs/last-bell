@@ -1,0 +1,10 @@
+import fs from "node:fs"; import assert from "node:assert";
+const src = fs.readFileSync(new URL("../src/main.js", import.meta.url), "utf8");
+const idx = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+let pass=0; const ok=(c,m)=>{assert(c,m);pass++;console.log("ok -",m);};
+ok(!/beard: true/.test(src) && !/look\.beard/.test(src), "no fairy beards");
+ok(/const beard = mesh/.test(src), "Morel (mushroom folk) beard kept");
+ok(/pointer:coarse/.test(src) && /promptLabel/.test(src), "touch detection + label strip");
+ok(/<button id="prompt"/.test(idx) && /\$\("prompt"\)\.onclick/.test(src), "prompt tappable");
+ok(/version: "lb00029"/.test(src), "version lb00029");
+console.log(`\nlb00029 harness: ${pass} passed`);

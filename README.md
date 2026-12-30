@@ -246,3 +246,8 @@ Verify: `node tests/lb00018-harness.mjs`.
 - Boom segment clamped at first wall: inside camera stays in room, outside
   never enters house volume; post-smoothing hard re-clamp; snap on threshold.
 - tests/boot-test.mjs run every version before calling live.
+
+## lb00029 — touch prompts, no fairy beards
+- Touch/iPad: prompts show "Open door" (tappable), no E; keyboard keeps E.
+- Fairy hosts: beards removed (hair/glasses/caps/size/color variety);
+  Old Morel (mushroom folk, non-fairy) keeps his.

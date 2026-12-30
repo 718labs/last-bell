@@ -27,5 +27,5 @@ const open = resolveCameraBoom(0, 100, 0, 110.5, null, houses);
 ok(open.t > 0.95, "open field full boom");
 ok(/hard guarantee after smoothing/.test(src), "post-smoothing hard clamp wired");
 ok(/padKey/.test(src), "snap on interior threshold");
-ok(/version: "lb00028"/.test(src), "version lb00028");
+ok(/version: "lb000(28|29)"/.test(src), "version");
 console.log(`\nlb00028 harness: ${pass} passed`);

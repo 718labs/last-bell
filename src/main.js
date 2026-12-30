@@ -1,4 +1,4 @@
-// The Last Bell of the Listening Kingdom — the long way to Aurelia (lb00028).
+// The Last Bell of the Listening Kingdom — the long way to Aurelia (lb00029).
 // Terra Engine: vendored Three.js + dual-slot SaveSystem (@terra/engine-state).
 // Clean game code; plain materials only (Desktop Safari lesson from Hell Creek).
 import * as THREE from "three";
@@ -328,15 +328,15 @@ const ENTERABLE_HOUSES = {
   0: { owner: "Elder Marigold", room: "Elder Marigold's cozy room", pad: [340, -340], exit: [-9.4, 6.5], host: "Elder Marigold", chest: "grannyRoom" },
   1: { owner: "Juniper", look: { dress: 0x74c0e8, hair: 0x6b4a36, scale: 1.12 }, room: "Juniper's house", pad: [400, -340], exit: [10, 7.4], host: "Juniper", chest: "juniperRoom", theme: "lanterns",
        wall: 0xe8f4ff, accent: 0x7a6fc9, line: "A visitor! An actual visitor, through my actual door. Sit, sit — the kettle has been practicing for this." },
-  2: { owner: "Sorrel", look: { dress: 0x4a9c8c, hair: 0xd8d8d8, beard: true, glasses: true, scale: 1.18 }, room: "Sorrel's house", pad: [460, -340], exit: [-12.3, -7.7], host: "Old Sorrel", chest: "sorrelRoom", theme: "garden",
+  2: { owner: "Sorrel", look: { dress: 0x4a9c8c, hair: 0xd8d8d8, glasses: true, scale: 1.18 }, room: "Sorrel's house", pad: [460, -340], exit: [-12.3, -7.7], host: "Old Sorrel", chest: "sorrelRoom", theme: "garden",
        wall: 0xffe8f0, accent: 0x4a9c8c, line: "You knocked AND came in. Nobody does both anymore. Mind the garden books — I keep the outside inside, in case." },
-  4: { owner: "Bram's Bakery", look: { dress: 0xe2725b, hair: 0x5d4630, beard: true, scale: 1.1 }, room: "Inside Bram's Bakery", pad: [340, -400], exit: [150.7, -76.8], host: "Moss, Bram's apprentice", chest: "bakeryRoom", theme: "bakery",
+  4: { owner: "Bram's Bakery", look: { dress: 0xe2725b, hair: 0x5d4630, scale: 1.1 }, room: "Inside Bram's Bakery", pad: [340, -400], exit: [150.7, -76.8], host: "Moss, Bram's apprentice", chest: "bakeryRoom", theme: "bakery",
        wall: 0xfff3e0, accent: 0xe2725b, line: "Warm, isn't it? Bram's outside, but the oven remembers visitors. Take a look around — flour on everything is normal." },
   5: { owner: "Pella", look: { dress: 0xc77dff, hair: 0x33241a, scale: 0.9 }, room: "Pella's house", pad: [400, -400], exit: [164.1, -78.6], host: "Pella's sister Wisp", chest: "pellaRoom", theme: "paths",
        wall: 0xf3e8ff, accent: 0xc77dff, line: "Pella's out walking her paths. I'm Wisp. Come in, come in — she leaves the lantern lit for exactly this." },
   3: { owner: "Tansy", look: { dress: 0xd9a441, hair: 0x33241a, cap: 0xe2725b, scale: 1.14 }, room: "Tansy's house", pad: [520, -340], exit: [12.5, -9.4], host: "Tansy the Quilt-Maker", chest: "tansyRoom", theme: "sewing",
        wall: 0xf3ffe8, accent: 0xd9a441, line: "Come in, come in — mind the quilts. Every square is a visit somebody paid me. Yours gets sewn in tonight, if you stay for tea." },
-  6: { owner: "Old Morel", look: { dress: 0x8a9a5b, hair: 0xffffff, beard: true, glasses: true, scale: 1.05 }, room: "Old Morel's house", pad: [460, -400], exit: [166.5, -64.2], host: "Old Morel's nephew Cap", chest: "morelRoom", theme: "feast",
+  6: { owner: "Old Morel", look: { dress: 0x8a9a5b, hair: 0xffffff, glasses: true, scale: 1.05 }, room: "Old Morel's house", pad: [460, -400], exit: [166.5, -64.2], host: "Old Morel's nephew Cap", chest: "morelRoom", theme: "feast",
        wall: 0xe8ffe8, accent: 0x4a9c8c, line: "Uncle Morel is out remembering feasts at people. Soup's on. Visiting is an ingredient, he says." },
   7: { owner: "Gilly", look: { dress: 0xffd166, hair: 0xe2725b, scale: 1.1 }, room: "Gilly's mushroom house", pad: [520, -400], exit: [149, -58.7], host: "Gilly the Glowcap Gardener", chest: "gillyRoom", theme: "garden",
        wall: 0xfff8e0, accent: 0xd9a441, line: "A visitor! The glowcaps told me — they lean toward good news. I tend every light in the Hollow. Sit, the soup is mostly mushrooms and entirely welcome." },
@@ -454,7 +454,7 @@ const inAnyInterior = (x, z) => Object.values(ENTERABLE_HOUSES)
   .some(h => Math.hypot(x - h.pad[0], z - h.pad[1]) < 12);
 const interiorPadAt = (x, z) => { const h = Object.values(ENTERABLE_HOUSES)
   .find(h => Math.hypot(x - h.pad[0], z - h.pad[1]) < 12); return h ? h.pad : null; };
-/* lb00028 camera/wall physics (engine core): the boom segment player->camera
+/* lb00029 camera/wall physics (engine core): the boom segment player->camera
    is clamped at the first wall it would cross. Inside a house the camera
    stays inside the room bounds; outside it never enters a house volume.
    No half-in/half-out pivot, ever. */
@@ -1538,14 +1538,13 @@ function makeFairy(look = {}) { // lb00023 varied hosts: old/young, men/women, b
   const smile = mesh(new THREE.TorusGeometry(0.06, 0.016, 8, 14, Math.PI), mat(0xb45a6e), 0, -0.07, 0.26, false);
   smile.rotation.z = Math.PI; headG.add(smile);
   headG.add(mesh(new THREE.SphereGeometry(0.13, 14, 10), hairM, 0, 0.3, -0.13)); // bun
-  if (look.beard) { const b = mesh(new THREE.SphereGeometry(0.2, 14, 10), hairM, 0, -0.22, 0.14, false); b.scale.set(0.95, 1.25, 0.7); headG.add(b); }
   if (look.glasses) [-1, 1].forEach(sd => {
     const lens = mesh(new THREE.TorusGeometry(0.085, 0.014, 8, 18), mat(0x6b4a36), sd * 0.09, 0.02, 0.27, false);
     headG.add(lens);
   });
   if (look.cap) { const c = mesh(new THREE.SphereGeometry(0.27, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat(look.cap), 0, 0.1, -0.02, false); c.scale.y = 0.75; headG.add(c); }
-  // flower crown (not for bearded/capped hosts)
-  for (let i = 0; i < (look.beard || look.cap ? 0 : 6); i++) {
+  // flower crown (not for capped hosts); fairies never bearded (lb00029)
+  for (let i = 0; i < (look.cap ? 0 : 6); i++) {
     const a = (i / 6) * Math.PI * 2;
     headG.add(mesh(new THREE.SphereGeometry(0.055, 10, 8), mat([0xff8fa3, 0xffffff, 0xffd166][i % 3]),
       Math.cos(a) * 0.22, 0.2, Math.sin(a) * 0.22, false));
@@ -5287,6 +5286,12 @@ interactables.push(
   })),
 );
 
+/* lb00029 touch prompts: iPad/touch shows just "Open door" (tappable),
+   keyboard devices keep the E prefix. */
+const isTouchDevice = () => matchMedia("(pointer:coarse)").matches ||
+  (navigator.maxTouchPoints > 0 && !matchMedia("(hover:hover)").matches);
+const promptLabel = label => isTouchDevice()
+  ? label.replace(/\bE\s+(?=[A-Z])/g, "").replace(/\s*\(E\)/g, "") : label;
 let nearest = null, poppyOpen = 0;
 function updatePrompt() {
   if (dialogue || !S.started || enteringWorld || !$("panel").hidden) { $("prompt").hidden = true; $("talkBtn").hidden = true; nearest = null; return; }
@@ -5309,10 +5314,10 @@ function updatePrompt() {
   nearest = best;
   const prompt = $("prompt");
   if (best) {
-    prompt.textContent = best.label() +
+    prompt.textContent = promptLabel(best.label()) +
       (matchMedia("(hover:hover)").matches && !best.id.startsWith("house-door") && !best.id.startsWith("interior-exit") ? "  (E)" : "");
     prompt.hidden = false; $("talkBtn").hidden = false;
-    $("talkBtn").textContent = best.id.startsWith("house-door") || best.id.startsWith("interior-exit") ? best.label()
+    $("talkBtn").textContent = best.id.startsWith("house-door") || best.id.startsWith("interior-exit") ? promptLabel(best.label())
       : best.id.startsWith("chest-") ? "🎁 Open chest" : best.id.startsWith("petal") ? "🌙 Pick"
       : best.id.startsWith("pickup-") ? "✨ Gather" : best.id.startsWith("sign-") || best.id.startsWith("lore-") ? "🪧 Read"
       : best.id.startsWith("mend-") ? (S.mendUnlocked ? "✨ Mend" : "🌫️ Look") : "💬 Talk";
@@ -5329,6 +5334,7 @@ function collectPetal(p) {
   } else toast(`🌙 Moonpetal gathered! (${S.petalsCollected.length}/3)`);
 }
 $("talkBtn").onclick = () => { if (nearest && !dialogue) nearest.act(); };
+$("prompt").onclick = () => { if (nearest && !dialogue) nearest.act(); }; // tappable prompt (touch)
 
 /* ---------------- Panels: journal / bag / help ---------------- */
 const ITEM_INFO = {
@@ -7145,5 +7151,5 @@ window.__lastBell = {
   nextDialogue: () => $("bubbleNext").click(),
   choose: i => document.querySelectorAll("#bubbleChoices button")[i]?.click(),
   dialogueText: () => dialogue ? $("bubbleName").textContent + ": " + $("bubbleText").textContent : null,
-  saveNow, wick, wickAnchor, wickFollowStep, resolveCameraBoom, interiorPadAt, placeWickAtShoulder, northRefs, act3Stage, m8SuppliesReady, version: "lb00028", chests: CHEST_DEFS, openChest, creatures: CREATURE_TALK, signs: SIGNS, waterAt, get water() { return window.__water; }, aurelia, mendTargets, mendPlace, grantBracelet, objectiveText, terrainHeightAt, slopeSpeedFactor, softBound, whisperCount, canRevealName, hiddenCreatures, toggleGlasses, interactables, get openingPhase() { return openingPhase; }, tapBook: tapGlowingBook, enterWorld, showNameBox, openingWatchdogAction, uiOpen, dialogueKeyAction, get namePromptCount() { return namePromptCount; }, get enteringWorld() { return enteringWorld; },
+  saveNow, wick, wickAnchor, wickFollowStep, resolveCameraBoom, interiorPadAt, promptLabel, isTouchDevice, placeWickAtShoulder, northRefs, act3Stage, m8SuppliesReady, version: "lb00029", chests: CHEST_DEFS, openChest, creatures: CREATURE_TALK, signs: SIGNS, waterAt, get water() { return window.__water; }, aurelia, mendTargets, mendPlace, grantBracelet, objectiveText, terrainHeightAt, slopeSpeedFactor, softBound, whisperCount, canRevealName, hiddenCreatures, toggleGlasses, interactables, get openingPhase() { return openingPhase; }, tapBook: tapGlowingBook, enterWorld, showNameBox, openingWatchdogAction, uiOpen, dialogueKeyAction, get namePromptCount() { return namePromptCount; }, get enteringWorld() { return enteringWorld; },
 };
