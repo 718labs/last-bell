@@ -1,4 +1,4 @@
-// The Last Bell of the Listening Kingdom — M14 First Mends + M15 Mother Sunflower (lb00033).
+// The Last Bell of the Listening Kingdom — M16 Relight the Hearth + M17 Restart the Waterfall (lb00034).
 // Terra Engine: vendored Three.js + dual-slot SaveSystem (@terra/engine-state).
 // Clean game code; plain materials only (Desktop Safari lesson from Hell Creek).
 import * as THREE from "three";
@@ -462,6 +462,15 @@ function questStates(S) {
       (S.act4 && S.act4.choir)
         ? "The daisy choir is singing in Rainbow Meadows. Mend the Mother Sunflower awake."
         : "Rainbow Meadows: ask Dai, Zia & Sy to sing the daisy choir, then Mend the Mother Sunflower."),
+    q("m16", "🍞 M16 · Relight the Hearth", a3.m14 >= 2, (S.act4 && S.act4.m16 >= 2),
+      S.act4 && S.act4.hearth ? "The hearth is lit! Pella in Mushroom Hollow has finished your binocular."
+        : S.act4 && S.act4.m16 === 1 ? `Mushroom Hollow: ${S.act4.feast ? "feast recipe remembered" : "ask Old Morel for the feast recipe"} · bring Bram 2 lantern oil (you have ${S.inventory.lanternOil}) and Mend the hearth awake.`
+        : "Mushroom Hollow: Bram's bakery hearth has been cold since the visiting stopped. Ask Bram."),
+    q("m17", "💧 M17 · Restart the Waterfall", a3.m14 >= 2, (S.act4 && S.act4.m17 >= 2),
+      S.act4 && S.act4.waterfall ? "The waterfall sings again. The River Spirit waits on Mirror Lake."
+        : S.act4 && S.act4.crew ? "Mirror Lake east shore: the frog crew is hauling roots. Mend the root-dam and restart the waterfall."
+        : S.act4 && S.act4.m17 === 1 ? "Ask Captain Froth at the stream crossing to bring his frog crew to the root-dam."
+        : "Mirror Lake: Heron remembers why the waterfall stopped. Ask Heron on the north shore."),
     q("side-houses", "🏡 Side · Every Door a Welcome", S.questStep >= 1,
       (side.houses || []).length >= 14,
       `Visit inside every house in the kingdom. (${(side.houses || []).length}/14)`, true),
@@ -693,7 +702,7 @@ const freshState = () => ({
   petalsCollected: [], fountainRepaired: false, chestOpened: false,
   inventory: { gems: 0, gold: 0, moonpetal: 0, honeyCake: 0, starlightJar: 0, bracelet: 0,
     magicGlasses: 0, dewdrop: 0, clover: 0, apple: 0, songBubble: 0, lostPage: 0, meadowMap: 0,
-    lanternOil: 0, wateringCan: 0, carrot: 0, seeds: 0, mapFragment: 0, compass: 0, questRibbon: 0, heartglow: 0 },
+    lanternOil: 0, binocular: 0, wateringCan: 0, carrot: 0, seeds: 0, mapFragment: 0, compass: 0, questRibbon: 0, heartglow: 0 },
   storyPages: [],
   // Aurelia arc: 0 locked,1 ask around/help/clues/journey,2 deep forest,
   // 3 talk Aurelia,4 bracelet/Mend (legacy),5 mend 3,6 return,7 done.
@@ -718,7 +727,7 @@ const freshState = () => ({
   // lb00016 Act III long road: M8 prepare, M9 first patch, M10 bells
   side: { houses: [], witch: false, fish: {}, housesReward: false, fishReward: false, seasonsSeen: {}, seasonsReward: false }, dayFloat: 0,
   pinnedQuest: "",
-  act4: { choir: false, sunflower: false, seedling: false, planted: [] },
+  act4: { choir: false, sunflower: false, seedling: false, planted: [], m16: 0, feast: false, hearth: false, binocular: false, m17: 0, crew: false, waterfall: false, dewdropSpell: false },
   act3: { m8: 0, supplies: false, hoot: false, ribbon: false,
     m9: 0, rune1: false, fern: false, m10: 0, rune2: false, chimes: false, m11: 0, prints: 0, rune3: false, m12: 0, glasses2: false, m13: 0, m14: 0, m15: 0 },
 });
@@ -771,7 +780,7 @@ if (typeof S.dayFloat !== "number") S.dayFloat = 0;
 if (!Array.isArray(S.side.houses)) S.side.houses = [];
 if (!S.side.fish || typeof S.side.fish !== "object") S.side.fish = {};
 if (typeof S.pinnedQuest !== "string") S.pinnedQuest = "";
-S.act4 = Object.assign({ choir: false, sunflower: false, seedling: false, planted: [] }, S.act4 || {});
+S.act4 = Object.assign({ choir: false, sunflower: false, seedling: false, planted: [], m16: 0, feast: false, hearth: false, binocular: false, m17: 0, crew: false, waterfall: false, dewdropSpell: false }, S.act4 || {});
 if (!Array.isArray(S.act4.planted)) S.act4.planted = [];
 let saveTimer = 0;
 function saveNow() {
@@ -3935,6 +3944,7 @@ function applyMendVisuals() { // lb00033 real visuals (overrides lb00014 stub)
   for (const t of mendTargets) t.apply(S.mended.includes(t.id));
   if (northRefs.motherSunflower) northRefs.motherSunflower.apply(!!(S.act4 && S.act4.sunflower));
   if (northRefs.daisyChoir) northRefs.daisyChoir.visible = !!(S.act4 && S.act4.choir);
+  if (typeof applyAct4Visuals === "function") applyAct4Visuals();
 }
 { // --- Mother Sunflower, asleep in Rainbow Meadows, face turned down ---
   const mx = -28, mz = -62, my = terrainHeightAt(mx, mz);
@@ -4021,6 +4031,150 @@ function applyMendVisuals() { // lb00033 real visuals (overrides lb00014 stub)
   northRefs.motherSunflower.apply(false);
 }
 applyMendVisuals();
+
+/* ================= lb00034: M16 hearth + M17 waterfall visuals ========== */
+function applyAct4Visuals() {
+  if (northRefs.hearth) northRefs.hearth.apply(!!(S.act4 && S.act4.hearth));
+  if (northRefs.waterfall) northRefs.waterfall.apply(!!(S.act4 && S.act4.waterfall));
+}
+{ // --- Bram's bakery hearth: cold stone -> warm oven, smoke, feast table ---
+  const bx = 148, bz = -80, by = terrainHeightAt(bx, bz);
+  const g = new THREE.Group(); g.position.set(bx + 3.4, by, bz + 2.6); g.rotation.y = 0.7; scene.add(g);
+  const stoneM = mat(0x9a8a7a);
+  g.add(mesh(new THREE.BoxGeometry(2.6, 2.2, 1.1), stoneM, 0, 1.1, 0, true, true));
+  g.add(mesh(new THREE.CylinderGeometry(0.34, 0.42, 2.6, 10), stoneM, 0.8, 3.2, -0.2));
+  const mouthM = mat(0x3a2f28, { emissive: 0x000000, emissiveIntensity: 0 });
+  const mouth = mesh(new THREE.CircleGeometry(0.78, 20), mouthM, 0, 1.05, 0.57, false);
+  g.add(mouth);
+  const flames = new THREE.Group(); flames.position.set(0, 0.62, 0.62); g.add(flames);
+  const flameMats = [0xff8a3c, 0xffc65c, 0xffe6a3].map(c =>
+    new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.92 }));
+  flameMats.forEach((m, i) => {
+    const f = mesh(new THREE.ConeGeometry(0.34 - i * 0.08, 1.05 - i * 0.18, 10), m, (i - 1) * 0.3, 0.45, 0, false);
+    flames.add(f);
+  });
+  flames.visible = false;
+  const fireLight = new THREE.PointLight(0xff9a4d, 0, 20, 1.7);
+  fireLight.position.set(0, 1.4, 1.4); g.add(fireLight);
+  const smoke = new THREE.Group(); g.add(smoke);
+  for (let k = 0; k < 4; k++) {
+    const puff = mesh(new THREE.SphereGeometry(0.3 + k * 0.16, 12, 10),
+      mat(0xf3ead9, { transparent: true, opacity: 0.5 - k * 0.09 }), 0.8 + k * 0.3, 4.8 + k * 0.62, -0.2, false);
+    smoke.add(puff);
+  }
+  smoke.visible = false;
+  addCollider(bx + 3.4, bz + 2.6, 1.5);
+  // feast table appears when hearth lit: Village + Hollow together again
+  const feast = new THREE.Group(); feast.position.set(154, terrainHeightAt(154, -72), -72);
+  feast.rotation.y = -0.4; scene.add(feast);
+  feast.add(mesh(new THREE.BoxGeometry(5.2, 0.22, 1.5), mat(0xa8764e), 0, 1.05, 0, true, true));
+  [[-2.3, -0.55], [2.3, -0.55], [-2.3, 0.55], [2.3, 0.55]].forEach(([px, pz]) =>
+    feast.add(mesh(new THREE.CylinderGeometry(0.09, 0.11, 1.05, 8), mat(0x7d4f33), px, 0.52, pz)));
+  const feastCols = [0xff8fa3, 0xffd166, 0x95d5b2, 0xc77dff, 0xffa26b, 0xffffff];
+  for (let i = 0; i < 6; i++) {
+    const cake = mesh(new THREE.CylinderGeometry(0.34, 0.38, 0.3, 14), mat(feastCols[i]), -2.1 + i * 0.85, 1.32, (i % 2 ? 0.3 : -0.3), false);
+    feast.add(cake);
+    feast.add(mesh(new THREE.SphereGeometry(0.11, 10, 8), mat(0xe23c5a), -2.1 + i * 0.85, 1.55, (i % 2 ? 0.3 : -0.3), false));
+  }
+  for (let i = 0; i < 5; i++) { // stools both sides, waiting for visitors
+    [-1.25, 1.25].forEach(pz => feast.add(mesh(new THREE.CylinderGeometry(0.34, 0.3, 0.55, 10),
+      mat(0x8a6248), -2 + i, 0.28, pz)));
+  }
+  feast.visible = false;
+  northRefs.hearth = { g, flames, smoke, feast, fireLight, x: bx + 3.4, z: bz + 2.6,
+    apply(on) {
+      flames.visible = on; smoke.visible = on; feast.visible = on;
+      mouthM.color.setHex(on ? 0xff7a2e : 0x3a2f28);
+      mouthM.emissive.setHex(on ? 0xff6a1e : 0x000000);
+      mouthM.emissiveIntensity = on ? 1.6 : 0;
+      fireLight.intensity = on ? 30 : 0;
+    } };
+  northRefs.hearth.apply(false);
+}
+{ // --- Mirror Lake waterfall + root-dam, east shore cliff ---
+  const wx = 238, wz = -142, wy = terrainHeightAt(wx, wz);
+  const g = new THREE.Group(); g.position.set(wx, wy, wz); g.rotation.y = -1.15; scene.add(g);
+  const rockM = mat(0x8d99a6), rockM2 = mat(0x74808e);
+  for (let i = 0; i < 9; i++) { // cliff of joined rounded rocks
+    const rock = mesh(new THREE.SphereGeometry(2.6 - (i % 3) * 0.5, 16, 12), i % 2 ? rockM : rockM2,
+      (i % 3 - 1) * 2.6, 1.6 + Math.floor(i / 3) * 2.5, -0.8 - (i % 2) * 0.7, true, true);
+    rock.scale.set(1.15, 0.95, 0.8); g.add(rock);
+  }
+  const rootM = mat(0x6b4a36), roots = new THREE.Group(); g.add(roots);
+  for (let i = 0; i < 7; i++) { // root-dam choking the fall
+    const root = mesh(new THREE.CylinderGeometry(0.16, 0.3, 4.6, 8), rootM,
+      -1.8 + i * 0.6, 4.4, 0.75);
+    root.rotation.z = (i - 3) * 0.24; root.rotation.x = 0.18; roots.add(root);
+    const knob = mesh(new THREE.SphereGeometry(0.34, 10, 8), rootM, -1.8 + i * 0.6, 2.4, 0.95);
+    roots.add(knob);
+  }
+  const fallM = new THREE.MeshBasicMaterial({ color: 0xbfeaff, transparent: true, opacity: 0,
+    blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+  const fall = mesh(new THREE.PlaneGeometry(3.1, 7.6, 1, 8), fallM, 0, 3.9, 0.85, false);
+  g.add(fall);
+  const streaks = [];
+  for (let i = 0; i < 6; i++) {
+    const st = mesh(new THREE.PlaneGeometry(0.32, 7.2),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0,
+        blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }),
+      -1.3 + i * 0.52, 3.9, 0.95, false);
+    g.add(st); streaks.push(st);
+  }
+  const foam = mesh(new THREE.CircleGeometry(2.5, 24),
+    new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false }),
+    0, 0.16, 1.7, false);
+  foam.rotation.x = -Math.PI / 2; foam.scale.set(1.25, 0.7, 1); g.add(foam);
+  const mistLight = new THREE.PointLight(0x9be7ff, 0, 20, 1.7);
+  mistLight.position.set(0, 3.4, 2.2); g.add(mistLight);
+  addCollider(wx, wz, 3.4);
+  // koi return: rainbow leapers in the plunge pool / lake edge
+  const koi = [];
+  const koiCols = [0xff8a3c, 0xffffff, 0xffd166, 0xff8fa3, 0xc77dff];
+  for (let i = 0; i < 5; i++) {
+    const kg = new THREE.Group(); scene.add(kg);
+    const body = mesh(new THREE.SphereGeometry(0.42, 14, 10), mat(koiCols[i],
+      { emissive: koiCols[i], emissiveIntensity: 0.25 }), 0, 0, 0, false);
+    body.scale.set(0.55, 0.5, 1.5); kg.add(body);
+    const tail = mesh(new THREE.ConeGeometry(0.3, 0.65, 8), mat(koiCols[i]), 0, 0, -0.85, false);
+    tail.rotation.x = -Math.PI / 2; tail.scale.z = 0.35; kg.add(tail);
+    kg.visible = false;
+    koi.push({ g: kg, tail, cx: 224 - i * 3, cz: -136 + (i % 3) * 5, r: 3 + i, phase: i * 1.7, speed: 0.5 + i * 0.09 });
+  }
+  // River Spirit: figure of moving light on the water
+  const spirit = new THREE.Group(); spirit.position.set(216, LAKE.surfaceY + 0.4, -124); scene.add(spirit);
+  const spiritM = new THREE.MeshBasicMaterial({ color: 0xbfeaff, transparent: true, opacity: 0.75,
+    blending: THREE.AdditiveBlending, depthWrite: false });
+  const robe = mesh(new THREE.ConeGeometry(0.85, 2.6, 16), spiritM, 0, 1.3, 0, false); spirit.add(robe);
+  spirit.add(mesh(new THREE.SphereGeometry(0.48, 16, 12), spiritM, 0, 2.95, 0, false));
+  const spiritHalo = mesh(new THREE.SphereGeometry(1.5, 16, 12),
+    new THREE.MeshBasicMaterial({ color: 0x9be7ff, transparent: true, opacity: 0.18,
+      blending: THREE.AdditiveBlending, depthWrite: false }), 0, 1.9, 0, false);
+  spirit.add(spiritHalo);
+  const spiritLight = new THREE.PointLight(0x9be7ff, 0, 18, 1.7);
+  spiritLight.position.set(0, 2.2, 0); spirit.add(spiritLight);
+  spirit.visible = false;
+  const sg = new THREE.Group(); sg.position.set(228, terrainHeightAt(228, -130), -130);
+  sg.rotation.y = 2.2; scene.add(sg);
+  sg.add(mesh(new THREE.CylinderGeometry(0.09, 0.13, 2.0, 9), mat(0x6b4a36), 0, 1.0, 0));
+  const board = makeSignBoard("waterfall", "💧 The Waterfall — roots grew while nobody watched",
+    { boardH: 1.0, maxBoardW: 5.8 });
+  board.position.set(0, 2.45, 0.24); sg.add(board); addCollider(228, -130, 0.4);
+  expanseSigns.push({ id: "sign-waterfall", x: 228, z: -130, y: terrainHeightAt(228, -130),
+    title: "🪧 The Waterfall Sign", text: "💧 The Waterfall — roots grew while nobody watched",
+    extra: "The waterfall did not break. Roots grew over it while nobody watched, and the River Spirit faded to a voice. Heron remembers. Frogs haul. Listening untangles." });
+  northRefs.waterfall = { g, roots, fall, fallM, streaks, foam, mistLight, koi, spirit, spiritLight, x: wx, z: wz,
+    apply(on) {
+      roots.visible = !on;
+      fallM.opacity = on ? 0.5 : 0;
+      streaks.forEach(st => st.material.opacity = on ? 0.55 : 0);
+      foam.material.opacity = on ? 0.65 : 0;
+      mistLight.intensity = on ? 22 : 0;
+      koi.forEach(k => k.g.visible = on);
+      spirit.visible = on; spiritLight.intensity = on ? 18 : 0;
+    } };
+  northRefs.waterfall.apply(false);
+}
+applyAct4Visuals();
 
 /* ---- Hollow + lake + meadow denizens (every creature talkable) ---- */
 function placeDenizen(g, x, z, rotY, hover = 0) {
@@ -5701,6 +5855,13 @@ function biscuitWhisper() {
 }
 function morelDialogue() {
   const who = "Old Morel";
+  if (S.act3.m14 >= 2 && S.act4.m16 === 1 && !S.act4.feast) return [
+    { who, text: `The feast recipe? Child, I have been simmering it for years. Recipe: one long table, Village and Hollow together, bread from a lit hearth, cups raised 'to the First Listener' — and everyone stays for one more story than they planned.` },
+    { who, text: "There. Now you carry it. Tell Bram: oil, recipe, Mend. And when the hearth wakes, I shall bring soup and pretend I am not crying into it.", choices: [
+      { label: "🍲 I carry the recipe", action: () => { S.act4.feast = true; markDirty(); refreshHud();
+        setTimeout(() => questToast("new", "The Feast Recipe Remembered", "Bring Bram 2 lantern oil, then Mend the hearth beside the bakery."), 650);
+        return [{ who, text: "Good seasoning, child. Go on — the Hollow is hungry for company." }]; } },
+    ]}];
   if (S.act2.m7 === 1 && !S.act2.whispers.morel) return whisperLines("morel", who,
     "Ah, the glint. Sit, sit. Recipe for remembering: take one full-moon feast, Village and Hollow together, add a toast. We raised our cups 'to the First Listener' — and everyone looked south, and nobody said more. A name unspoken is a lid on a pot, child. It keeps the steam in. It also keeps the soup from being served.",
     "Answer an old mushroom: what do you do with a name nobody will say?",
@@ -5723,6 +5884,13 @@ function morelDialogue() {
 }
 function frothDialogue() {
   const who = "Captain Froth the Frog";
+  if (S.act4.m17 === 1 && !S.act4.crew) return [
+    { who, text: `Halt! Who approaches — oh, the MYSTIC approaches. Heron sent you, didn't she. The root-dam. The waterfall. The crew. Captain Froth has been WAITING for a mission, ${name()}.` },
+    { who, text: "Say the word and every frog at this crossing hauls roots until the lake sings. We are small, we are many, we are extremely damp. That is a navy.", choices: [
+      { label: "🐸 Crew, haul roots!", action: () => { S.act4.crew = true; markDirty(); refreshHud();
+        setTimeout(() => questToast("new", "The Frog Crew Hauls", "Mirror Lake east shore: Mend the root-dam and restart the waterfall."), 650);
+        return [{ who, text: "CREW! ROOTS! EAST SHORE! …They are already hopping. Go Mend that dam, mystic. We shall hold the roots and the glory." }]; } },
+    ]}];
   if (S.act2.m5 === 2) return [
     { who, text: `Halt! Who approaches the crossing of Captain Froth — oh. Oh no. You're asking about the spectacles, aren't you. I can tell. You have asking-about-the-spectacles face, ${name()}.` },
     { who, text: "Old Morel lent them to me to spot boats. BOATS, reader. Nobody sails anymore — nobody has anywhere to visit. I leaned over the deep pool at the crossing to look for a boat that wasn't coming, and… plip. The stream has them. Right there, in the shallows of the deep part. They glint when the light is kind.", choices: [
@@ -5741,6 +5909,21 @@ function frothDialogue() {
 }
 function bramDialogue() {
   const who = "Bram the Beaver";
+  if (S.act3.m14 >= 2 && S.act4.m16 < 2) {
+    if (S.act4.hearth) return [{ who, text: "Smell that? Warm bread, warm Hollow, warm EVERYTHING. The hearth remembers visitors now. Pella finished your binocular, by the way — go see her, she is vibrating." }];
+    if (S.act4.m16 === 0) return [
+      { who, text: `Mystic! Look at you, violet and gold. Then you know, ${name()} — the hearth is the Hollow's heart-place, and it is cold. It cooled when the visiting stopped. A hearth needs three things: oil, a feast to cook for, and someone who listens with their hands.` },
+      { who, text: "Bring me 2 lantern oil, ask Old Morel for the feast recipe — he remembers every full moon — then Mend the hearth awake beside the bakery. Will you?", choices: [
+        { label: "🍞 Relight the hearth", action: () => { S.act4.m16 = 1; markDirty(); refreshHud();
+          setTimeout(() => questToast("new", "M16 · Relight the Hearth", "Ask Old Morel for the feast recipe. Bring Bram 2 lantern oil."), 650);
+          return [{ who, text: "Then we feast. Village and Hollow, one table, like the old moons. Morel first, oil second, Mend third. I shall practice standing up straight." }]; } },
+        { label: "What does a hearth remember?", lines: [{ who, text: "Every visitor who ever warmed their hands. That's why it went cold politely, one unvisited day at a time. Yours are the hands it is waiting for." }] },
+      ]}];
+    const ready = S.act4.feast && S.inventory.lanternOil >= 2;
+    return [{ who, text: ready
+      ? "Oil, recipe, and a mystic. That's the whole spell. The hearth is beside the bakery — Mend it awake, and stand back for the smell of visiting."
+      : `Nearly, mystic. ${S.act4.feast ? "Morel's recipe: remembered." : "Old Morel still holds the feast recipe — ask him."} Lantern oil: ${S.inventory.lanternOil}/2 — Tobin and I both sell it. Then Mend the hearth beside the bakery.` }];
+  }
   const shopChoices = () => [
     buy("honeyCake", 8, "🍰 Honey Cake"), buy("lanternOil", 12, "🏮 Lantern Oil"),
     { label: "What does the Hollow need?", lines: [{ who, text: "Visitors, first. Then a lit hearth, lit paths, and a feast with the Village like the old full moons. Old Morel remembers the recipes. Pella remembers the paths. I remember the taste. Come back often — that's the first ingredient." }] },
@@ -5762,6 +5945,19 @@ function bramDialogue() {
 }
 function pellaDialogue() {
   const who = "Pella the Path-Lighter";
+  if (S.act4.hearth && !S.act4.binocular) return [
+    { who, text: `THE HEARTH IS LIT. The paths glow, the feast table is out, Bram is crying into flour — and I finished it, ${name()}! Your binocular. To see far things properly — and it names what it sees.` },
+    { who, text: "Look through it from your Bag, anywhere. It will tell you the nearest wonder by name. Far things are just near things nobody visited yet.", choices: [
+      { label: "🔭 Take the binocular", action: () => {
+          S.act4.binocular = true; S.act4.m16 = 2; S.inventory.binocular = 1;
+          S.inventory.gems += 25; S.inventory.honeyCake += 2;
+          addStoryPage("The Hearth Remembers Visitors",
+            "Bram's hearth went cold one unvisited day at a time. Oil, Morel's feast recipe, and Mend woke it — and the feast table came out, Village and Hollow together. Pella gave me a binocular that names far things. Far things are just near things nobody visited yet.");
+          setTimeout(() => questToast("complete", "M16 · Relight the Hearth",
+            "The Hollow feasts again. Act IV heart-places wake in any order.", "+25 gems 💎 · 2 honey cakes 🍰 · Binocular 🔭"), 650);
+          AudioMagic.chestJingle(); markDirty(); refreshHud(); saveNow();
+          return [{ who, text: "Go see far things, mystic. Then go visit them. That is the whole map." }]; } },
+    ]}];
   if (S.act2.m6 === 0 && S.act2.m4 >= 2) return [
     { who, text: `Oh! A visitor on my path. I'm Pella. I light the Hollow paths — or I did, when there was oil and walkers. Paths are only paths if someone walks them, ${name()}.` },
     { who, text: "Can I tell you a secret? From the Hollow Rise, east of here, I once saw something gold glinting far south, deep in the forest patches. Too far to name. Nobody believed me. Will you climb the rise and look? The sign says where. Look far south, past everything.", choices: [
@@ -5791,6 +5987,19 @@ function pellaDialogue() {
 }
 function heronDialogue() {
   const who = "Heron the Patient";
+  if (S.act3.m14 >= 2 && S.act4.m17 < 2) {
+    if (S.act4.waterfall) return [{ who, text: "…Listen. The lake answers again. Koi leap, the River Spirit stands in her light, and an old heron is… pleased. Stand patient with me sometime. One leg is enough." }];
+    if (S.act4.m17 === 0) return [
+      { who, text: `…Mystic. You came back with listening in your hands. Then hear the lake's piece, ${name()}: the waterfall did not break. Roots grew over it while nobody watched. A song with no echo dries up — the River Spirit faded to a voice.` },
+      { who, text: "Untangle is a spell for later. Company is a spell for now: Captain Froth's frog crew can haul roots, if someone asks kindly. Then Mend the root-dam on the east shore. Will you?", choices: [
+        { label: "💧 Restart the waterfall", action: () => { S.act4.m17 = 1; markDirty(); refreshHud();
+          setTimeout(() => questToast("new", "M17 · Restart the Waterfall", "Ask Captain Froth for his frog crew."), 650);
+          return [{ who, text: "…Good. Froth keeps the stream crossing. Ask kindly. Frogs confess — and haul — beautifully when asked kindly." }]; } },
+      ]}];
+    return [{ who, text: S.act4.crew
+      ? "…The crew hauls, the roots loosen. East shore, mystic. Mend the root-dam, and let the lake hear itself again."
+      : "…Captain Froth, at the crossing. His crew, your Mend, the east-shore roots. In that order, patiently." }];
+  }
   if (S.act2.m7 === 1 && !S.act2.whispers.heron) return whisperLines("heron", who,
     "…You ask about the glint. I have stood here a long time, " + name() + ". I remember every fish, and I remember this: deep in the far forest, the birds go silent in a ring. Not scared-silent. Listening-silent. Something in the middle of that ring is worth a whole forest holding its breath.",
     "Answer a patient bird: can you be silent without being empty?",
@@ -5934,6 +6143,63 @@ interactables.push(
     pos: () => new THREE.Vector3(-28, terrainHeightAt(-28, -62) + 5.5, -62), r: 6.5,
     act: () => startDialogue(motherSunflowerDialogue(),
       new THREE.Vector3(-28, terrainHeightAt(-28, -62) + 8.2, -62)) },
+  { id: "hearth", label: () => S.act4.hearth ? "🍞 Warm your hands at the hearth"
+      : (S.act4.m16 === 1 && S.act4.feast && S.inventory.lanternOil >= 2) ? "✨ Mend the hearth awake"
+      : "🍞 Look at the cold hearth",
+    pos: () => new THREE.Vector3(151.4, terrainHeightAt(151.4, -77.4) + 1.4, -77.4), r: 4.2,
+    act: () => {
+      if (S.act4.hearth) { sparkleBurst(151.4, terrainHeightAt(151.4, -77.4) + 2, -77.4, 0xffa26b, 50, 1.6);
+        AudioMagic.sparkle(); toast("🍞 Warm bread, warm Hollow. The feast table waits for Village and Hollow together."); return; }
+      if (S.act4.m16 === 1 && S.act4.feast && S.inventory.lanternOil >= 2) {
+        S.inventory.lanternOil -= 2; S.act4.hearth = true; applyAct4Visuals();
+        AudioMagic.mendChime(); setTimeout(() => AudioMagic.bell(), 650);
+        sparkleBurst(151.4, terrainHeightAt(151.4, -77.4) + 2.2, -77.4, 0xffa26b, 110, 2.6);
+        setTimeout(() => questToast("new", "The Hearth Is Lit 🔥", "Pella has finished your binocular. Go see her in the Hollow."), 700);
+        markDirty(); refreshHud(); saveNow();
+        startDialogue([
+          { who: "Wicka “Wick”", text: "IT LIT. Smell that? Bread and visiting and a hundred full moons. The feast table is out, mystic — Village and Hollow, one table. Pella is vibrating about your binocular." },
+        ], new THREE.Vector3(151.4, terrainHeightAt(151.4, -77.4) + 3.4, -77.4));
+        return;
+      }
+      startDialogue([{ who: "Wicka “Wick”", text: S.act3.m14 >= 2
+        ? "Bram's hearth, cold as a stone that remembers. He knows the recipe for waking it: oil, a feast, and your Mend. Ask Bram."
+        : "A cold bakery hearth. It cooled when the visiting stopped. Some hearts wake later in the story, mystic-to-be." }],
+        new THREE.Vector3(151.4, terrainHeightAt(151.4, -77.4) + 3.4, -77.4));
+    } },
+  { id: "root-dam", label: () => S.act4.waterfall ? "💧 Listen to the waterfall"
+      : S.act4.crew ? "✨ Mend the root-dam" : "💧 Look at the root-dam",
+    pos: () => new THREE.Vector3(234, terrainHeightAt(234, -140) + 3.4, -140), r: 5.2,
+    act: () => {
+      if (S.act4.waterfall) { sparkleBurst(234, terrainHeightAt(234, -140) + 4, -140, 0x9be7ff, 60, 2);
+        AudioMagic.sparkle(); toast("💧 The waterfall sings, koi leap, and the lake answers itself again."); return; }
+      if (S.act4.crew) {
+        S.act4.waterfall = true; S.act4.m17 = 2; S.act4.dewdropSpell = true; applyAct4Visuals();
+        S.inventory.gems += 25;
+        addStoryPage("The Lake Answers Again",
+          "The waterfall did not break; roots grew while nobody watched. Heron remembered, Captain Froth's crew hauled, and my Mend untangled the rest. The River Spirit stands in her light again, koi leap, and she taught me Dewdrop: shape water, gently.");
+        AudioMagic.mendChime(); setTimeout(() => AudioMagic.bell(), 650);
+        sparkleBurst(234, terrainHeightAt(234, -140) + 4.5, -140, 0x9be7ff, 130, 3);
+        setTimeout(() => questToast("complete", "M17 · Restart the Waterfall",
+          "The River Spirit waits on Mirror Lake. Dewdrop learned.", "+25 gems 💎 · Dewdrop 💧"), 700);
+        markDirty(); refreshHud(); saveNow();
+        startDialogue([
+          { who: "Wicka “Wick”", text: "IT SINGS. Roots out, water down, koi UP — look at them leap! And there — on the lake — the River Spirit, standing in her own light. Go talk to her, mystic." },
+        ], new THREE.Vector3(234, terrainHeightAt(234, -140) + 5.4, -140));
+        return;
+      }
+      startDialogue([{ who: "Wicka “Wick”", text: S.act3.m14 >= 2
+        ? "Roots choking a waterfall. Heron on the north shore remembers why. Company first, Mend second — that's the order she taught us."
+        : "A root-dam where a waterfall used to sing. Roots grew while nobody watched. Later, mystic-to-be. Later." }],
+        new THREE.Vector3(234, terrainHeightAt(234, -140) + 5.4, -140));
+    } },
+  { id: "river-spirit", label: () => "💧 Talk to the River Spirit",
+    when: () => !!S.act4.waterfall,
+    pos: () => new THREE.Vector3(216, LAKE.surfaceY + 2.4, -124), r: 5.5,
+    act: () => startDialogue([
+      { who: "The River Spirit", text: `…${name()}. I sang to the lake, and the lake stopped answering, and a song with no echo dries up. You brought the echo back — heron, frogs, roots, hands. Listen: it answers.` },
+      { who: "The River Spirit", text: "Take Dewdrop, the water-shaping spell, from your Bag. Shape water gently, the way visiting shapes a village: a little, often, together. The koi thank you by leaping. So do I.", choices: [
+        { label: "💧 Thank you, River Spirit", lines: [{ who: "The River Spirit", text: "Come stand in my light whenever the asking gets heavy. Water remembers every visitor. So does a river." }] },
+      ]}], new THREE.Vector3(216, LAKE.surfaceY + 4.2, -124)) },
   { id: "glowcaps", label: () => "💬 Talk to the Glowcap Children",
     pos: () => new THREE.Vector3(157, terrainHeightAt(157, -71) + 1, -71), r: 3.6,
     act: () => startDialogue([
@@ -6124,6 +6390,8 @@ const ITEM_INFO = {
   compass: { icon: "🧭", name: "Compass of Wonder", desc: "Points to the nearest undiscovered wonder. Never to chores. Elder Marigold's gift.", usable: true },
   seedling: { icon: "🌱", name: "Seedling (spell)", desc: "Mother Sunflower's creating spell. Use to plant a named flower where you stand. Visit it sometimes!", usable: true },
   wateringCan: { icon: "🪣", name: "Bottomless Watering Can", desc: "Never empties, like visiting. For flowers you plant and friends you water.", usable: true },
+  binocular: { icon: "🔭", name: "Pella's Binocular", desc: "To see far things properly — and it names what it sees. Use anywhere.", usable: true },
+  dewdropSpell: { icon: "💧", name: "Dewdrop (spell)", desc: "The River Spirit's water-shaping spell. Use near water for a gentle fountain of sparkles.", usable: true },
   bracelet: { icon: "🔔", name: "Aurelia's Bracelet", desc: "Turns listening into mending. Walk up to a faded place and press E to Mend it.", usable: true },
 };
 function openPanel(title, html) {
@@ -6137,6 +6405,19 @@ $("panelClose").onclick = closePanel;
 $("panel").addEventListener("click", e => { if (e.target === $("panel")) closePanel(); });
 function useItem(key) {
   if (key === "seedling") { plantSeedling(); showBag(); return; }
+  if (key === "binocular") {
+    const wonders = MAP_REGIONS.map(r => [r.name, Math.hypot(player.position.x - r.x, player.position.z - r.z)])
+      .sort((a, b) => a[1] - b[1]);
+    const far = wonders[wonders.length - 1];
+    AudioMagic.sparkle();
+    toast(`🔭 Through Pella's binocular: you stand near ${wonders[0][0]}. Farthest named wonder: ${far[0]}, about ${Math.round(far[1])} steps. Far things are just near things nobody visited yet.`, 6000);
+    return;
+  }
+  if (key === "dewdropSpell") {
+    sparkleBurst(player.position.x, 2.6, player.position.z, 0x9be7ff, 90, 2.2);
+    AudioMagic.sparkle(); toast("💧 Dewdrop! Water rises, shapes itself into a heart, and settles gently. Visiting, in water form.");
+    return;
+  }
   if (key === "wateringCan") {
     sparkleBurst(player.position.x, 2.0, player.position.z, 0x9be7ff, 60, 2);
     AudioMagic.sparkle(); toast("🪣 Water everywhere, and the can stays full. Visiting is like that."); return;
@@ -6171,7 +6452,7 @@ function useItem(key) {
 }
 function showBag() {
   const items = Object.entries(ITEM_INFO).filter(([k]) =>
-    k === "seedling" ? S.act4.seedling : S.inventory[k] > 0);
+    k === "seedling" ? S.act4.seedling : k === "dewdropSpell" ? S.act4.dewdropSpell : S.inventory[k] > 0);
   openPanel("🎒 " + name() + "'s Bag",
     items.length ? `<div class="bag-grid">${items.map(([k, info]) => `
       <div class="bag-item"><div class="ic">${info.icon}</div><div class="nm">${info.name}</div>
@@ -7718,6 +7999,25 @@ function animate() {
             }
             if (northRefs.daisyChoir && northRefs.daisyChoir.visible)
               northRefs.daisyChoir.rotation.y = Math.sin(t * 1.4) * 0.04;
+            if (northRefs.hearth && S.act4.hearth) {
+              northRefs.hearth.flames.scale.set(1, 1 + Math.sin(t * 11) * 0.14, 1);
+              northRefs.hearth.fireLight.intensity = 28 + Math.sin(t * 9.3) * 5;
+              northRefs.hearth.smoke.position.y = Math.sin(t * 0.7) * 0.18;
+            }
+            if (northRefs.waterfall && S.act4.waterfall) {
+              const W = northRefs.waterfall;
+              W.streaks.forEach((st, i) => { st.position.y = 3.9 - ((t * 2.6 + i * 0.37) % 1) * 0.9; });
+              W.foam.scale.set(1.25 + Math.sin(t * 3.1) * 0.1, 0.7 + Math.cos(t * 2.7) * 0.06, 1);
+              for (const k of W.koi) {
+                const a = t * k.speed + k.phase;
+                const leap = Math.max(0, Math.sin(t * 1.4 + k.phase * 2));
+                k.g.position.set(k.cx + Math.cos(a) * k.r, LAKE.surfaceY + 0.15 + leap * leap * 1.5, k.cz + Math.sin(a) * k.r);
+                k.g.rotation.y = -a; k.g.rotation.x = -leap * 0.7;
+                k.tail.rotation.y = Math.sin(t * 9 + k.phase) * 0.6;
+              }
+              W.spirit.position.y = LAKE.surfaceY + 0.4 + Math.sin(t * 1.1) * 0.16;
+              W.spirit.rotation.y = Math.sin(t * 0.4) * 0.3;
+            }
             if (northRefs.forestLantern && S.mended.includes("lantern"))
               northRefs.forestLantern.halo.material.opacity = 0.28 + Math.sin(t * 2.2) * 0.07;
           }
@@ -7844,7 +8144,14 @@ function objectiveTextMain() {
       if (a.m15 < 2) return S.act4.choir
         ? "🌻 The daisy choir sings around the Mother Sunflower in Rainbow Meadows. Mend her awake."
         : "🌻 Wake the Mother Sunflower: ask Dai, Zia & Sy in Rainbow Meadows to sing the daisy choir, then Mend her.";
-      return "💛 Act IV: heart-places in any order. Mother Sunflower awake, Seedling in your Bag — plant named flowers, visit everyone, and watch the Kingdom Heart grow.";
+      if (S.act4.m16 < 2 && S.act4.m17 < 2) return "💛 Act IV, any order: M16 Relight the Hearth (ask Bram in Mushroom Hollow) · M17 Restart the Waterfall (ask Heron at Mirror Lake).";
+      if (S.act4.m16 < 2) return S.act4.hearth
+        ? "🔭 The hearth is lit! Pella in Mushroom Hollow has your binocular."
+        : "🍞 M16 Relight the Hearth: Bram, Old Morel's feast recipe, 2 lantern oil, Mend beside the bakery.";
+      if (S.act4.m17 < 2) return S.act4.crew
+        ? "💧 M17: the frog crew hauls — Mend the root-dam on Mirror Lake's east shore."
+        : "💧 M17 Restart the Waterfall: Heron at Mirror Lake, then Captain Froth's frog crew.";
+      return "💛 Act IV: Mother Sunflower, the Hollow hearth and the waterfall all awake. More heart-places sleep — the old forest, the frozen garden, the shore, the cave, the canopy.";
     }
   }
 }
@@ -7882,9 +8189,10 @@ function showJournal() {
   const act4 = S.act3.m14 >= 2; // lb00033: Kingdom Heart full display in Act IV
   const heartMax = act4 ? 10 : 7;
   const heart = Math.min(heartMax, heartBase + (act4
-    ? (S.act3.m13 >= 2 ? 1 : 0) + 1 + (S.act3.m15 >= 2 ? 1 : 0) : 0));
+    ? (S.act3.m13 >= 2 ? 1 : 0) + 1 + (S.act3.m15 >= 2 ? 1 : 0)
+      + (S.act4.m16 >= 2 ? 1 : 0) + (S.act4.m17 >= 2 ? 1 : 0) : 0));
   const heartNote = act4
-    ? `Act IV — heart-places in any order. Aurelia 💛 · First Mends 💛 · Mother Sunflower ${S.act3.m15 >= 2 ? "💛" : "🤍"} · more regions still sleep, waiting to be visited.`
+    ? `Act IV — heart-places in any order. Aurelia 💛 · First Mends 💛 · Mother Sunflower ${S.act3.m15 >= 2 ? "💛" : "🤍"} · Hollow Hearth ${S.act4.m16 >= 2 ? "💛" : "🤍"} · Waterfall ${S.act4.m17 >= 2 ? "💛" : "🤍"} · more regions still sleep.`
     : "the near kingdom is waking. Far regions still sleep.";
   openPanel("📖 " + name() + "'s Journal",
     `<h3>Quests</h3>${quests.join("")}<h3>Story Pages</h3>${pages}
@@ -8002,5 +8310,5 @@ window.__lastBell = {
   nextDialogue: () => $("bubbleNext").click(),
   choose: i => document.querySelectorAll("#bubbleChoices button")[i]?.click(),
   dialogueText: () => dialogue ? $("bubbleName").textContent + ": " + $("bubbleText").textContent : null,
-  saveNow, wick, wickAnchor, wickFollowStep, resolveCameraBoom, interiorPadAt, promptLabel, isTouchDevice, placeWickAtShoulder, northRefs, act3Stage, m8SuppliesReady, version: "lb00033", chests: CHEST_DEFS, openChest, creatures: CREATURE_TALK, signs: SIGNS, waterAt, get water() { return window.__water; }, aurelia, groveGroup, refreshGroveGate, applyMendVisuals, plantSeedling, wakeMotherSunflower, motherSunflowerDialogue, groveUnlocked, inGrove, wickWaitsAtGap, GROVE, mendTargets, mendPlace, grantBracelet, objectiveText, terrainHeightAt, slopeSpeedFactor, softBound, whisperCount, canRevealName, hiddenCreatures, toggleGlasses, interactables, get openingPhase() { return openingPhase; }, tapBook: tapGlowingBook, enterWorld, showNameBox, openingWatchdogAction, uiOpen, dialogueKeyAction, get namePromptCount() { return namePromptCount; }, get enteringWorld() { return enteringWorld; },
+  saveNow, wick, wickAnchor, wickFollowStep, resolveCameraBoom, interiorPadAt, promptLabel, isTouchDevice, placeWickAtShoulder, northRefs, act3Stage, m8SuppliesReady, version: "lb00034", chests: CHEST_DEFS, openChest, creatures: CREATURE_TALK, signs: SIGNS, waterAt, get water() { return window.__water; }, aurelia, groveGroup, refreshGroveGate, applyMendVisuals, plantSeedling, wakeMotherSunflower, motherSunflowerDialogue, groveUnlocked, inGrove, wickWaitsAtGap, GROVE, mendTargets, mendPlace, grantBracelet, objectiveText, terrainHeightAt, slopeSpeedFactor, softBound, whisperCount, canRevealName, hiddenCreatures, toggleGlasses, interactables, get openingPhase() { return openingPhase; }, tapBook: tapGlowingBook, enterWorld, showNameBox, openingWatchdogAction, uiOpen, dialogueKeyAction, get namePromptCount() { return namePromptCount; }, get enteringWorld() { return enteringWorld; },
 };

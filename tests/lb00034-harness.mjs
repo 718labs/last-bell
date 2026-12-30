@@ -1,0 +1,21 @@
+// lb00034 M16 Relight the Hearth + M17 Restart the Waterfall harness.
+import fs from "node:fs"; import assert from "node:assert";
+const src = fs.readFileSync(new URL("../src/main.js", import.meta.url), "utf8");
+let pass = 0; const ok = (c, m) => { assert(c, m); pass++; console.log("ok -", m); };
+ok(/m16: 0, feast: false, hearth: false, binocular: false/.test(src), "save fields M16");
+ok(/m17: 0, crew: false, waterfall: false, dewdropSpell: false/.test(src), "save fields M17");
+ok(/M16 · Relight the Hearth/.test(src) && /M17 · Restart the Waterfall/.test(src), "journal quests M16/M17");
+ok(/S\.act4\.m16 = 1/.test(src) && /S\.act4\.feast = true/.test(src), "Bram asks, Morel feast recipe");
+ok(/S\.inventory\.lanternOil -= 2; S\.act4\.hearth = true/.test(src), "2 oil + Mend relights hearth");
+ok(/flames\.visible = on; smoke\.visible = on; feast\.visible = on/.test(src), "hearth flames/smoke/feast table visible");
+ok(/S\.act4\.binocular = true; S\.act4\.m16 = 2/.test(src) && /names what it sees/.test(src), "Pella binocular reward completes M16");
+ok(/key === "binocular"/.test(src) && /Farthest named wonder/.test(src), "binocular usable, names wonders");
+ok(/S\.act4\.m17 = 1/.test(src) && /S\.act4\.crew = true/.test(src), "Heron asks, frog crew hauls");
+ok(/S\.act4\.waterfall = true; S\.act4\.m17 = 2; S\.act4\.dewdropSpell = true/.test(src), "Mend root-dam restarts waterfall, Dewdrop");
+ok(/roots\.visible = !on/.test(src) && /fallM\.opacity = on/.test(src) && /koi\.forEach/.test(src), "roots gone, fall flows, koi return");
+ok(/river-spirit/.test(src) && /The River Spirit/.test(src), "River Spirit talkable");
+ok(/sign-waterfall/.test(src), "waterfall in-world sign");
+ok(src.includes("The Hearth Remembers Visitors") && src.includes("The Lake Answers Again"), "Story Pages M16/M17");
+ok(/applyAct4Visuals/.test(src), "visuals restore on load/slot switch");
+ok(/version: "lb00034"/.test(src), "version lb00034");
+console.log(`\nlb00034 harness: ${pass} passed`);

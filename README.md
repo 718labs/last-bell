@@ -299,3 +299,15 @@ Verify: `node tests/lb00018-harness.mjs`.
   M14/M15; regions open in any order after Act IV.
 - Harness tests/lb00033-harness.mjs (22) + boot-test (23). Visual feel
   unproven headless. Close/reopen to update.
+
+## lb00034 — M16 Relight the Hearth + M17 Restart the Waterfall
+- M16: Bram asks (Act IV) -> Old Morel's feast recipe -> 2 lantern oil ->
+  Mend hearth beside bakery: flames, smoke, feast table (Village+Hollow),
+  warm light. Pella gives binocular (usable, names nearest/farthest
+  wonder), +25 gems, 2 honey cakes, Story Page.
+- M17: Heron asks -> Captain Froth's frog crew hauls -> Mend root-dam on
+  Mirror Lake east shore (cliff, roots, sign): waterfall flows (streaks,
+  foam, mist light), koi leap, River Spirit talkable, Dewdrop spell
+  (usable), +25 gems, Story Page. Any order vs M15/M16.
+- Journal/objective/Kingdom Heart track M16/M17; visuals restore on
+  load/slot switch. Harness tests/lb00034-harness.mjs (16) + boot (23).
