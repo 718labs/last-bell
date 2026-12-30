@@ -11,11 +11,11 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="src/style.css?v=20261230-lb00018">
+<link rel="stylesheet" href="src/style.css?v=20261230-lb00019">
 <script type="importmap">
 {"imports":{
-  "three":"./vendor/three.module.min.js?v=20261230-lb00018",
-  "@terra/engine-state":"./vendor/terra/engine-state/index.js?v=20261230-lb00018"
+  "three":"./vendor/three.module.min.js?v=20261230-lb00019",
+  "@terra/engine-state":"./vendor/terra/engine-state/index.js?v=20261230-lb00019"
 }}
 </script>
 </head>
@@ -52,6 +52,7 @@
   <div id="statusPill"><span id="hudName"></span><span class="dot">·</span><span>💎 <b id="hudGems">0</b></span><span>🪙 <b id="hudGold">0</b></span><span id="hudBracelet" hidden title="Aurelia's bracelet — Mend faded places with E"> · 🔔 Mend</span></div>
   <div id="objective" hidden></div>
   <div id="hudButtons">
+    <button id="mapBtn" type="button" title="Map (M)">🗺️<span>Map</span></button>
     <button id="journalBtn" type="button" title="Journal & quests (J)">📖<span>Journal</span></button>
     <button id="bagBtn" type="button" title="Bag (B)">🎒<span>Bag</span></button>
     <button id="runBtn" type="button" title="Toggle Running/Walking (R)" aria-pressed="false">🚶<span>Walking</span></button>
@@ -95,6 +96,6 @@
     addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
   }
 </script>
-<script type="module" src="src/main.js?v=20261230-lb00018"></script>
+<script type="module" src="src/main.js?v=20261230-lb00019"></script>
 </body>
 </html>

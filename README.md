@@ -155,3 +155,12 @@ lantern + welcome mat + stone path + bright warm windows, generous prompt
 radius, Wick gold-pings the door. The other houses are clearly locked /
 nobody home (dim windows, no lantern/mat, prompt says so).
 Verify: `node tests/lb00018-harness.mjs`.
+
+## lb00019 (Dec 30, 2026 playtest batch)
+- Every house enterable (11/11: village, Mushroom Hollow, Briar, witch); refusal rare/story only (Silent Bell Tower, windmill note). Owner sign by each door, themed interiors, hosts with stories.
+- Mother Bramble the Witch: crooked house deep in Witchwood (-96,-150), potions shop, clue (ask who has not been visited longest). Bible/graph updated.
+- Fish: goldfish/minnow schools, random wandering, tail wag, jumps/ripples; Goldie + Mina talkable.
+- Every building windows (glowing/solid) + door + garden incl. windmill/tower/bakery; distinct regional architecture.
+- Feet exactly on terrain mesh (bilinear grid height, no dry-land lag); wade only in water. Rainbow/old-road barrier removed; colliders match visuals (pines/hedges solid, no invisible blockers).
+- Signs player-language only. Run button pinned always-visible bottom-right + R. Parchment map (Map button/M): visited labeled, unvisited fogged, houses/lanterns/player facing, no Aurelia spoiler.
+- Harness: tests/lb00019-harness.mjs (107 assertions).

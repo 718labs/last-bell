@@ -1,4 +1,4 @@
-// The Last Bell of the Listening Kingdom — the long way to Aurelia (lb00018).
+// The Last Bell of the Listening Kingdom — the long way to Aurelia (lb00019).
 // Terra Engine: vendored Three.js + dual-slot SaveSystem (@terra/engine-state).
 // Clean game code; plain materials only (Desktop Safari lesson from Hell Creek).
 import * as THREE from "three";
@@ -278,18 +278,78 @@ const doorPromptLabel = state => state === "open" ? "🚪 E Close door"
    Index = HOUSE_DEFS order: 0-3 village fairy, 4-8 mushroom Hollow, 9 fifth. */
 const ENTERABLE_HOUSES = {
   0: { owner: "Elder Marigold", room: "Elder Marigold's cozy room", pad: [340, -340], exit: [-8.6, 10.6], host: "Elder Marigold", chest: "grannyRoom" },
-  1: { owner: "Juniper", room: "Juniper's house", pad: [400, -340], exit: [8.6, 10.6], host: "Juniper", chest: "juniperRoom",
+  1: { owner: "Juniper", room: "Juniper's house", pad: [400, -340], exit: [8.6, 10.6], host: "Juniper", chest: "juniperRoom", theme: "lanterns",
        wall: 0xe8f4ff, accent: 0x7a6fc9, line: "A visitor! An actual visitor, through my actual door. Sit, sit — the kettle has been practicing for this." },
-  2: { owner: "Sorrel", room: "Sorrel's house", pad: [460, -340], exit: [-10.3, -6.8], host: "Sorrel", chest: "sorrelRoom",
+  2: { owner: "Sorrel", room: "Sorrel's house", pad: [460, -340], exit: [-10.3, -6.8], host: "Sorrel", chest: "sorrelRoom", theme: "garden",
        wall: 0xffe8f0, accent: 0x4a9c8c, line: "You knocked AND came in. Nobody does both anymore. Mind the garden books — I keep the outside inside, in case." },
-  4: { owner: "Bram's Bakery", room: "Inside Bram's Bakery", pad: [340, -400], exit: [150.7, -76.8], host: "Moss, Bram's apprentice", chest: "bakeryRoom",
+  4: { owner: "Bram's Bakery", room: "Inside Bram's Bakery", pad: [340, -400], exit: [150.7, -76.8], host: "Moss, Bram's apprentice", chest: "bakeryRoom", theme: "bakery",
        wall: 0xfff3e0, accent: 0xe2725b, line: "Warm, isn't it? Bram's outside, but the oven remembers visitors. Take a look around — flour on everything is normal." },
-  5: { owner: "Pella", room: "Pella's house", pad: [400, -400], exit: [164.1, -78.6], host: "Pella's sister Wisp", chest: "pellaRoom",
+  5: { owner: "Pella", room: "Pella's house", pad: [400, -400], exit: [164.1, -78.6], host: "Pella's sister Wisp", chest: "pellaRoom", theme: "paths",
        wall: 0xf3e8ff, accent: 0xc77dff, line: "Pella's out walking her paths. I'm Wisp. Come in, come in — she leaves the lantern lit for exactly this." },
-  6: { owner: "Old Morel", room: "Old Morel's house", pad: [460, -400], exit: [166.5, -64.2], host: "Old Morel's nephew Cap", chest: "morelRoom",
+  3: { owner: "Tansy", room: "Tansy's house", pad: [520, -340], exit: [10.6, -8.7], host: "Tansy", chest: "tansyRoom", theme: "sewing",
+       wall: 0xf3ffe8, accent: 0xd9a441, line: "Come in, come in — mind the quilts. Every square is a visit somebody paid me. Yours gets sewn in tonight, if you stay for tea." },
+  6: { owner: "Old Morel", room: "Old Morel's house", pad: [460, -400], exit: [166.5, -64.2], host: "Old Morel's nephew Cap", chest: "morelRoom", theme: "feast",
        wall: 0xe8ffe8, accent: 0x4a9c8c, line: "Uncle Morel is out remembering feasts at people. Soup's on. Visiting is an ingredient, he says." },
+  7: { owner: "Gilly", room: "Gilly's mushroom house", pad: [520, -400], exit: [149, -58.7], host: "Gilly the Glowcap Gardener", chest: "gillyRoom", theme: "garden",
+       wall: 0xfff8e0, accent: 0xd9a441, line: "A visitor! The glowcaps told me — they lean toward good news. I tend every light in the Hollow. Sit, the soup is mostly mushrooms and entirely welcome." },
+  8: { owner: "Fenwick", room: "Fenwick's mushroom house", pad: [580, -400], exit: [160.6, -85], host: "Fenwick the Toadstool Postman", chest: "fenwickRoom", theme: "post",
+       wall: 0xffe8f0, accent: 0xff8fa3, line: "Post! Oh — a person, even better. I carried letters between every region, once. Now I sort them and wait. Yours is the first knock in ages, and it counts as mail." },
+  9: { owner: "Mother Bramble", room: "Mother Bramble's crooked house", pad: [580, -340], exit: [-92.5, -146.5], host: "Mother Bramble the Witch", chest: "witchRoom", theme: "potions",
+       wall: 0xe8e0f4, accent: 0x7a6fc9, line: "Mind the crooked step, reader. The house leans because it is listening. Sit. Potions, or questions? Both cost the same: a little of your story." },
+  10: { owner: "Briar", room: "Briar's house", pad: [640, -340], exit: [-15.5, 14.9], host: "Briar", chest: "briarRoom", theme: "music",
+       wall: 0xfff6e0, accent: 0x7a6fc9, line: "You came in! Nobody comes in. I keep the village songs in jars so they don't fade — listen, this one is almost still humming." },
 };
-const LOCKED_HOUSES = { 3: "locked", 7: "nobody", 8: "locked", 9: "nobody" };
+const LOCKED_HOUSES = {}; // lb00019: every house welcome; refusal is rare + story-reasoned (tower/windmill only)
+/* lb00019 feet exactly on the ground: the terrain mesh is a 235-seg grid
+   over 1250u (5.3u cells) at height-0.07, so analytic height floats/sinks
+   vs the visible mesh on banks. Bilinear over the same grid vertices =
+   the mesh surface itself. Village disc (y=0) wins inside its radius. */
+const TERRAIN_GRID = { size: 1250, seg: 235, ox: 35, oz: -150, lift: -0.07 };
+function meshGroundY(x, z) {
+  const step = TERRAIN_GRID.size / TERRAIN_GRID.seg;
+  const gx = clamp((x - (TERRAIN_GRID.ox - TERRAIN_GRID.size / 2)) / step, 0, TERRAIN_GRID.seg - 0.001);
+  const gz = clamp((z - (TERRAIN_GRID.oz - TERRAIN_GRID.size / 2)) / step, 0, TERRAIN_GRID.seg - 0.001);
+  const ix = Math.floor(gx), iz = Math.floor(gz), fx = gx - ix, fz = gz - iz;
+  const vx = i => TERRAIN_GRID.ox - TERRAIN_GRID.size / 2 + i * step;
+  const vz = i => TERRAIN_GRID.oz - TERRAIN_GRID.size / 2 + i * step;
+  const h00 = terrainHeightAt(vx(ix), vz(iz)), h10 = terrainHeightAt(vx(ix + 1), vz(iz));
+  const h01 = terrainHeightAt(vx(ix), vz(iz + 1)), h11 = terrainHeightAt(vx(ix + 1), vz(iz + 1));
+  const meshY = lerp(lerp(h00, h10, fx), lerp(h01, h11, fx), fz) + TERRAIN_GRID.lift;
+  return Math.hypot(x, z) < 56 ? Math.max(meshY, 0) : meshY; // village ground disc
+}
+/* lb00019 fish: goldfish/minnows wander randomly (Akito), steer home when
+   they stray past their water's edge. Pure step for the harness. */
+function fishStep(f, dt, rnd) {
+  f.heading += (rnd() - 0.5) * 2.4 * dt; // random wandering, never a fixed circle
+  const dx = f.x - f.cx, dz = f.z - f.cz, d = Math.hypot(dx, dz);
+  if (d > f.r) { // turn back toward home water
+    const home = Math.atan2(-dx, -dz);
+    let diff = home - f.heading;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    f.heading += clamp(diff, -2.2 * dt, 2.2 * dt);
+  }
+  f.x += Math.sin(f.heading) * f.speed * dt;
+  f.z += Math.cos(f.heading) * f.speed * dt;
+  return f;
+}
+/* lb00019 map regions: visited = discovered by walking there; unvisited
+   stay fogged. No hidden-forest/Aurelia label ever (no spoiler). */
+const MAP_REGIONS = [
+  { id: "village", name: "Lantern Village", x: 0, z: 0, r: 42 },
+  { id: "meadows", name: "Rainbow Meadows", x: 0, z: -68, r: 40 },
+  { id: "hollow", name: "Mushroom Hollow", x: 158, z: -72, r: 34 },
+  { id: "lake", name: "Mirror Lake", x: 192, z: -128, r: 46 },
+  { id: "rise", name: "Hollow Rise", x: 190, z: -52, r: 26 },
+  { id: "tower", name: "Silent Bell Tower", x: -140, z: 42, r: 34 },
+  { id: "witchwood", name: "The Witchwood", x: -96, z: -150, r: 34 },
+  { id: "longroad", name: "The Long Road", x: 0, z: -240, r: 60 },
+  { id: "firstpatch", name: "First Forest Patch", x: -6, z: -285, r: 45 },
+  { id: "northstream", name: "North Stream", x: 0, z: -362, r: 55 },
+  { id: "bells", name: "Clearing of Bells", x: 8, z: -438, r: 45 },
+  { id: "arch", name: "The Misty Arch", x: -6, z: -505, r: 40 },
+];
+const regionAt = (x, z) => MAP_REGIONS.find(r => Math.hypot(x - r.x, z - r.z) < r.r) || null;
 const inAnyInterior = (x, z) => Object.values(ENTERABLE_HOUSES)
   .some(h => Math.hypot(x - h.pad[0], z - h.pad[1]) < 12);
 // Does this house wall block (x,z)? Only the open doorway corridor passes.
@@ -1540,26 +1600,27 @@ const bees = [];
       arm.add(mesh(new THREE.BoxGeometry(1.05, 0.14, 0.08), mat(0xe2725b), 0.62, 3.42, 0.05, false));
     }
     windmillBlades.add(mesh(new THREE.SphereGeometry(0.34, 16, 12), mat(0xf2c14e, { metalness: 0.5, roughness: 0.35 }), 0, 0, 0.12));
+    houseGarden(wm, 3.1); // every building: windows + door + garden (lb00019)
     addCollider(21, -71, 2.5);
   }
 
   // boundary: a fallen great tree across the old road + hedge + sign.
   // Beyond it, forest patches in the distance — a promise for a later piece.
   {
-    const trunk = mesh(new THREE.CylinderGeometry(0.85, 1.05, 17, 14), mat(0x8a6248), 2, 0.95, -91, true, true);
-    trunk.rotation.z = Math.PI / 2; trunk.rotation.y = 0.06; scene.add(trunk);
+    // lb00019: NO artificial barrier by the rainbow — the old road is open;
+    // the fallen tree lies beside it, colliders match the visual exactly.
+    const trunk = mesh(new THREE.CylinderGeometry(0.85, 1.05, 17, 14), mat(0x8a6248), -16, 0.95, -93, true, true);
+    trunk.rotation.z = Math.PI / 2; trunk.rotation.y = 0.5; scene.add(trunk);
+    for (let k = -3; k <= 3; k++) addCollider(-16 + k * 2.2, -93 - k * 1.2, 1.0);
     for (let i = 0; i < 7; i++) {
       const blob = mesh(new THREE.SphereGeometry(rand(1.1, 1.7), 16, 12),
-        mat([0x478f5e, 0x57b86b, 0x3f9c57][i % 3]), -5 + i * 2.4, rand(1.9, 2.7), -91.4 + rand(-0.5, 0.5));
+        mat([0x478f5e, 0x57b86b, 0x3f9c57][i % 3]), -22 + i * 2.0, rand(1.9, 2.7), -94.5 + rand(-0.5, 0.5));
       blob.scale.y = 0.75; scene.add(blob);
     }
-    for (let x = -88; x <= 68; x += 3.1) {
-      if (Math.abs(x - 2) > 8.5) {
-        const hedge = mesh(new THREE.SphereGeometry(rand(1.5, 2.1), 16, 12),
-          mat([0x3f9c57, 0x478f5e, 0x35784a][Math.abs(x * 7 | 0) % 3]), x, 1.0, -91.5);
-        hedge.scale.y = 0.8; scene.add(hedge);
-      }
-      addCollider(x, -91.5, 1.7);
+    // scattered bushes flank the road, each solid exactly where it stands
+    for (const bx of [-72, -52, -34, 26, 44, 62]) {
+      const bush = mesh(new THREE.SphereGeometry(1.8, 16, 12), mat(0x478f5e), bx, 1.0, -91.5);
+      bush.scale.y = 0.8; scene.add(bush); addCollider(bx, -91.5, 1.7);
     }
     // distant forest patches south of the boundary (seen, not reached)
     for (let i = 0; i < 26; i++) {
@@ -1571,10 +1632,11 @@ const bees = [];
           mat([0x2f7d4f, 0x35784a, 0x478f5e][k % 3]), 0, (2.6 + k * 1.5) * s, 0, false);
         pine.add(cone);
       }
+      addCollider(x, z, 0.55 * s);
     }
     const sign = new THREE.Group(); sign.position.set(7.5, 0, -88.5); sign.rotation.y = 0.35; scene.add(sign);
     sign.add(mesh(new THREE.CylinderGeometry(0.09, 0.13, 2.6, 9), mat(0x6b4a36), 0, 1.3, 0));
-    const board = makeSignBoard("old-road", "🌲 The Old Road — not yet, brave reader", { boardH: 1.05, maxBoardW: 4.9 });
+    const board = makeSignBoard("old-road", "🌲 The Old Road — the forest is listening", { boardH: 1.05, maxBoardW: 4.9 });
     board.position.set(0, 2.3, 0.22) // lb00011 post behind board; sign.add(board);
     addCollider(7.5, -88.5, 0.4);
   }
@@ -1586,7 +1648,7 @@ const bees = [];
       const bx = x + rand(-1.5, 1.5), bz = z + rand(-1.6, 1.6);
       const hedge = mesh(new THREE.SphereGeometry(rand(1.4, 2.0), 16, 12),
         mat([0x478f5e, 0x57b86b, 0x3f9c57][Math.abs(z * 3 | 0) % 3]), bx, terrainHeightAt(bx, bz) + 0.85, bz);
-      hedge.scale.y = 0.85; scene.add(hedge);
+      hedge.scale.y = 0.85; scene.add(hedge); addCollider(bx, bz, 1.55);
     });
   }
   makeTreasureChest(24.5, -58, -0.7, "meadowEast");
@@ -2184,11 +2246,12 @@ const ROUTE = [[26, -62], [48, -58], [70, -62], [streamCenterX(-64), -64],
       mat(0xf2c14e, { metalness: 0.6, roughness: 0.3, emissive: 0x8a5f10, emissiveIntensity: 0.25 }), 0, 14.6, 0));
     const door = mesh(new THREE.CylinderGeometry(0.8, 0.8, 2.4, 14), mat(0x6b4a36), 0, 1.2, 2.85);
     door.scale.z = 0.35; tower.add(door);
-    [[-1.6, 6, 2.2], [1.7, 9, 1.9]].forEach(([wx, wy, wz]) => {
+    [[-1.6, 6, 2.2], [1.7, 9, 1.9], [0, 3.4, 2.95]].forEach(([wx, wy, wz]) => {
       const win = mesh(new THREE.CircleGeometry(0.55, 16),
-        mat(0x4a5a6a, { emissive: 0x2a3a4a, emissiveIntensity: 0.4 }), wx, wy, wz, false);
+        mat(0xffdf8e, { emissive: 0xffb84d, emissiveIntensity: 1.15 }), wx, wy, wz, false);
       win.rotation.y = Math.atan2(wx, wz); tower.add(win);
     });
+    houseGarden(tower, 4.1);
     addCollider(tx, tz, 3.4);
   }
 
@@ -2249,6 +2312,60 @@ const ROUTE = [[26, -62], [48, -58], [70, -62], [streamCenterX(-64), -64],
      Welcome dressing: bright warm windows, a lit lantern beside the door,
      a welcome mat and a clear stone path. Locked/nobody houses: dim
      windows, no lantern, no mat — readable from across the village. */
+  /* lb00019 witch house: crooked, deep in the Witchwood west, away from
+     the village. Distinct architecture: leaning walls, bent chimney,
+     purple shingles, potion-green windows, herb garden. Index 9. */
+  {
+    const wx = -96, wz = -150, wrot = 0.85;
+    const def = { kind: "witch", x: wx, z: wz, rotY: wrot, r: 2.3,
+      doorX: wx + Math.sin(wrot) * 2.9, doorZ: wz + Math.cos(wrot) * 2.9, windowMats: [] };
+    HOUSE_DEFS.push(def);
+    const g = new THREE.Group(); g.position.set(wx, terrainHeightAt(wx, wz), wz); g.rotation.y = wrot; scene.add(g);
+    const walls = mesh(new THREE.CylinderGeometry(1.85, 2.15, 3.1, 9), mat(0xe6dcc8), 0, 1.55, 0, true, true);
+    walls.rotation.z = 0.055; g.add(walls); // the lean: it is listening
+    const roof = mesh(new THREE.ConeGeometry(2.9, 2.5, 9), mat(0x5a4a8c), 0.18, 4.25, 0);
+    roof.rotation.z = 0.09; g.add(roof);
+    const chim = mesh(new THREE.CylinderGeometry(0.24, 0.34, 1.7, 8), mat(0x9a8a7a), 1.25, 4.7, -0.4);
+    chim.rotation.z = -0.32; g.add(chim);
+    for (let k = 0; k < 3; k++) { // curling smoke rings
+      const puff = mesh(new THREE.SphereGeometry(0.3 + k * 0.14, 12, 10),
+        mat(0xd8c8f0, { transparent: true, opacity: 0.55 - k * 0.13 }), 1.75 + k * 0.35, 5.7 + k * 0.55, -0.4, false);
+      g.add(puff);
+    }
+    const door = new THREE.Group(); door.position.set(-0.55, 0, 1.95); g.add(door);
+    const panel = mesh(new THREE.CylinderGeometry(0.55, 0.55, 1.7, 14), mat(0x5a3a6c), 0.55, 0.85, 0);
+    panel.scale.z = 0.32; door.add(panel);
+    const dTop = mesh(new THREE.SphereGeometry(0.55, 14, 10), mat(0x5a3a6c), 0.55, 1.7, 0);
+    dTop.scale.set(1, 0.8, 0.32); door.add(dTop);
+    door.add(mesh(new THREE.SphereGeometry(0.09, 10, 8), mat(0x9be7ff), 0.9, 0.9, 0.2));
+    const doorway = mesh(new THREE.CylinderGeometry(0.53, 0.53, 1.75, 14), mat(0x2a1a33), 0, 0.88, 1.9, false);
+    doorway.scale.z = 0.3; g.add(doorway);
+    const doorEntry = { pivot: door, open: false, swing: 0, house: def };
+    def.door = doorEntry; DOORS.push(doorEntry);
+    [[-1.25, 1.9, 1.5, -0.75], [1.3, 2.25, 1.42, 0.8], [0.2, 3.1, 1.62, 0.12]].forEach(([px, py, pz, ry]) => {
+      const win = new THREE.Group(); win.position.set(px, py, pz); win.rotation.y = ry; g.add(win);
+      win.add(mesh(new THREE.TorusGeometry(0.44, 0.09, 10, 20), mat(0x5a3a6c)));
+      const glassM = mat(0xb8ffd9, { emissive: 0x4ad8a8, emissiveIntensity: 1.5 });
+      def.windowMats.push(glassM);
+      win.add(mesh(new THREE.CircleGeometry(0.44, 20), glassM, 0, 0, 0.01, false));
+    });
+    // potion bottles on the sill + herb garden + crooked fence
+    [-0.5, 0, 0.5].forEach((dx, k) =>
+      g.add(mesh(new THREE.SphereGeometry(0.17, 12, 10),
+        mat([0xc77dff, 0x4ad8a8, 0xff8fa3][k], { emissive: [0x8c4ad8, 0x2a9c74, 0xd85a74][k], emissiveIntensity: 0.9 }),
+        dx, 0.32, 2.25, false)));
+    houseGarden(g, 2.9);
+    for (let k = 0; k < 6; k++) {
+      const a = -2.4 + k * 0.42;
+      const post = mesh(new THREE.BoxGeometry(0.12, 0.95, 0.12), mat(0x7d5a40),
+        Math.sin(a) * 3.6, 0.45, Math.cos(a) * 3.6);
+      post.rotation.z = (k % 2 ? 0.14 : -0.1); g.add(post);
+    }
+    def.g = g;
+    addCollider(wx, wz, 2.3, (px, pz) => doorWallBlocks(def, px, pz, def.door.open));
+    // a few leaning pines around her clearing, solid where they stand
+    [[-104, -142], [-88, -158], [-103, -160], [-87, -141]].forEach(([tx2, tz2]) => makeTree(tx2, tz2, 1.7, 0, false, false, { deep: true }));
+  }
   const INTERIORS = {}; // houseIndex -> {room, exitDoor, host}
   window.__interiors = INTERIORS;
   const decorateHouseDoor = i => {
@@ -2256,7 +2373,7 @@ const ROUTE = [[26, -62], [48, -58], [70, -62], [streamCenterX(-64), -64],
     const welcome = !!ENTERABLE_HOUSES[i];
     h.windowMats.forEach(m => { m.emissiveIntensity = welcome ? 1.7 : 0.18; });
     if (!welcome) return;
-    const g = h.g, front = h.kind === "fairy" ? 1.95 : 1.78;
+    const g = h.g, front = h.kind === "fairy" ? 1.95 : h.kind === "witch" ? 2.05 : 1.78;
     // welcome mat right at the threshold
     const matMesh = mesh(new THREE.BoxGeometry(1.5, 0.07, 0.95), mat(0xc75146), 0, 0.05, front + 0.55, false, true);
     g.add(matMesh);
@@ -2279,6 +2396,14 @@ const ROUTE = [[26, -62], [48, -58], [70, -62], [streamCenterX(-64), -64],
       0.52, 2.18, front + 0.25, false);
     halo.renderOrder = 20; g.add(halo);
     h.doorLantern = bulb;
+    // owner sign by the door: every house belongs to somebody (lb00019)
+    const info = ENTERABLE_HOUSES[i];
+    if (info) {
+      const signG = new THREE.Group(); signG.position.set(-1.35, 0, front + 0.9); g.add(signG);
+      signG.add(mesh(new THREE.CylinderGeometry(0.06, 0.08, 1.5, 8), mat(0x6b4a3a), 0, 0.75, 0));
+      const board = makeSignBoard("owner-" + i, "🏡 " + info.owner, { boardH: 0.55, maxBoardW: 2.6 });
+      board.position.set(0, 1.62, 0.14); signG.add(board);
+    }
   };
   window.__decorateHouseDoor = decorateHouseDoor;
   HOUSE_DEFS.forEach((h, i) => decorateHouseDoor(i));
@@ -2369,10 +2494,41 @@ const ROUTE = [[26, -62], [48, -58], [70, -62], [streamCenterX(-64), -64],
     const host = makeFairy();
     host.g.position.set(cx - 2.6, 1.9, cz - 2.2); host.g.rotation.y = 0.8; scene.add(host.g);
     makeTreasureChest(cx + 5.9, cz + 4.3, -2.2, info.chest);
+    // theme props: the room reflects its owner + region (lb00019)
+    const theme = info.theme || "";
+    if (theme === "potions" || theme === "bakery" || theme === "feast") {
+      const cauldron = mesh(new THREE.SphereGeometry(0.72, 18, 12), mat(0x3a3a4a), 3.2, 0.62, 1.8);
+      cauldron.scale.y = 0.78; room.add(cauldron); addCollider(cx + 3.2, cz + 1.8, 0.85);
+      room.add(mesh(new THREE.CircleGeometry(0.58, 18),
+        mat(theme === "potions" ? 0x4ad8a8 : 0xffa26b, { emissive: theme === "potions" ? 0x2a9c74 : 0xe2725b, emissiveIntensity: 1.2 }),
+        3.2, 1.08, 1.8, false)).children;
+      room.children[room.children.length - 1].rotation.x = -Math.PI / 2;
+      for (let k = 0; k < 6; k++)
+        room.add(mesh(new THREE.SphereGeometry(0.2, 12, 10),
+          mat([0xc77dff, 0x4ad8a8, 0xff8fa3, 0xffd166][k % 4], { emissive: 0x6a4a9c, emissiveIntensity: 0.7 }),
+          5.6 + (k % 3) * 0.55, 1.6 + Math.floor(k / 3) * 0.75, -5.35, false));
+    } else if (theme === "garden" || theme === "paths") {
+      for (let k = 0; k < 7; k++) {
+        const px = -6.3 + k * 0.9;
+        room.add(mesh(new THREE.CylinderGeometry(0.3, 0.38, 0.55, 12), mat(0xc75146), px, 0.28, 4.6));
+        const blob = mesh(new THREE.SphereGeometry(0.42, 14, 10), mat([0x57b86b, 0xff8fa3, 0xffd166][k % 3]), px, 0.85, 4.6, false);
+        blob.scale.y = 0.8; room.add(blob);
+      }
+    } else if (theme === "sewing" || theme === "music" || theme === "lanterns" || theme === "post") {
+      for (let k = 0; k < 5; k++) {
+        const px = -6.2 + k * 1.15;
+        room.add(mesh(new THREE.BoxGeometry(0.95, theme === "post" ? 0.7 : 1.25, 0.7),
+          mat([0xffd166, 0xff8fa3, 0x95d5b2, 0xc77dff, 0x74c0e8][k]), px, theme === "post" ? 0.35 : 0.62, 4.7, false, true));
+      }
+      if (theme === "lanterns" || theme === "music")
+        for (let k = 0; k < 4; k++)
+          room.add(mesh(new THREE.SphereGeometry(0.3, 14, 10),
+            mat(0xffe6a3, { emissive: 0xffc65c, emissiveIntensity: 1.8 }), -4.5 + k * 3, 4.9, 0.5, false));
+    }
     INTERIORS[i] = { room, exitDoor: exitEntry, host, fire };
     return INTERIORS[i];
   };
-  [1, 2, 4, 5, 6].forEach(makeInteriorRoom);
+  [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].forEach(makeInteriorRoom);
   INTERIORS[0] = { room: interiorRoom, exitDoor: interiorRoom.userData.exitDoor, host: granny };
 
   // glowcap ring: small glowing mushrooms the Hollow children tend
@@ -2773,7 +2929,7 @@ const NORTH_ROUTE = [[0, -140], [-8, -186], [7, -226], [-14, -262], [2, -286],
     "🪧 The Stream Sign", "Wade the shallows or hop the stones. The water never harms a listener.");
   northSign("bells", 14, -426, 2.6, "🔔 The Clearing of Bells — listen",
     "🪧 The Bells Sign", "Wind-chimes hang silent here. Made things that were loved can be talked to, if you whisper kindly.");
-  northSign("hidden-arch", 1.5, -492, 2.95, "🌫️ The Hidden Forest — not yet",
+  northSign("hidden-arch", 1.5, -492, 2.95, "🌫️ The Hidden Forest — the road is listening",
     "🪧 The Arch Sign", "The forest hides what it loves and shows it to listeners. The way in is a thing you learn, not a door you force.");
 }
 
@@ -3626,6 +3782,9 @@ const CHEST_REWARDS = {
   juniperRoom: { gold: 30, gems: 8, honeyCake: 1 }, sorrelRoom: { gold: 30, gems: 8, seeds: 1 },
   bakeryRoom: { gold: 35, gems: 8, honeyCake: 2 }, pellaRoom: { gold: 30, gems: 10, lanternOil: 1 },
   morelRoom: { gold: 35, gems: 10, starlightJar: 1 },
+  tansyRoom: { gold: 30, gems: 8, honeyCake: 1 }, gillyRoom: { gold: 30, gems: 10, seeds: 2 },
+  fenwickRoom: { gold: 35, gems: 8, starlightJar: 1 }, witchRoom: { gold: 40, gems: 12, dewdrop: 1 },
+  briarRoom: { gold: 30, gems: 10, songBubble: 1 },
   hollowBakery: { gold: 50, gems: 10, honeyCake: 2 },
   towerWest: { gold: 60, gems: 14, lanternOil: 1 },
   lakeShore: { gold: 45, gems: 12, starlightJar: 1 },
@@ -3825,7 +3984,8 @@ const wick = makeFairy(); wick.g.scale.setScalar(0.5); // lb00015 Tinkerbell siz
 }
 const wren = makeFairy(); wren.g.scale.setScalar(0.68); wren.g.position.set(-16, 1.8, 12); scene.add(wren.g);
 const willa = makeFairy(); willa.g.scale.setScalar(0.68); willa.g.position.set(17, 1.8, -14); scene.add(willa.g);
-makeHouse(-19, 16, 1.9, 0xfff6e0, 0x7a6fc9); // fifth house for M3
+makeHouse(-19, 16, 1.9, 0xfff6e0, 0x7a6fc9); // fifth house for M3 (index 10)
+if (window.__decorateHouseDoor) window.__decorateHouseDoor(10); // lb00019: built after decorate pass
 interactables.push(knockFor(HOUSE_DEFS[HOUSE_DEFS.length - 1], HOUSE_DEFS.length - 1));
 if (window.__decorateHouseDoor) window.__decorateHouseDoor(HOUSE_DEFS.length - 1);
 const houseLanterns = [...darkLanterns,
@@ -4149,13 +4309,46 @@ interactables.push(
         swingDoor(e, !e.open);
         toast(e.open ? "🚪 The door swings open. Walk through, back outside 🌤️" : "🚪 Door closed, gently.", 3000); } };
   }),
-  ...[1, 2, 4, 5, 6].map(i => { const info = ENTERABLE_HOUSES[i];
+  ...[1, 2, 3, 4, 5, 6, 7, 8, 10].map(i => { const info = ENTERABLE_HOUSES[i];
     return { id: "host-" + i, label: () => "💬 Talk to " + info.host,
       pos: () => window.__interiors[i].host.g.position.clone().add(new THREE.Vector3(0, 1.0, 0)), r: 3.8,
       act: () => startDialogue([{ who: info.host, text: info.line },
         { who: info.host, text: "Visiting is the whole spell. Everything else is just… lighting." }],
         window.__interiors[i].host.g.position.clone().add(new THREE.Vector3(0, 1.2, 0))) };
   }),
+  { id: "witch", label: () => "💬 Talk to Mother Bramble the Witch",
+    pos: () => window.__interiors[9].host.g.position.clone().add(new THREE.Vector3(0, 1.0, 0)), r: 4.0,
+    act: () => { const who = "Mother Bramble the Witch";
+      const shop = () => [
+        ...[["dewdrop", 10, "💧 Dewdrop Potion"], ["clover", 8, "🍀 Lucky Clover Tonic"], ["songBubble", 14, "🫧 Song Bubble Brew"]].map(([item, price, label]) => ({
+          label: `${label} — ${price} gold`,
+          action: () => { const ok = buyItem(item, price, label);
+            return [{ who, text: ok ? `There. Brewed while listening, which is the only way anything works. You have ${S.inventory.gold} gold.` : `Not enough gold, reader — you have ${S.inventory.gold}. Kind deeds and chests, that's the currency under the currency.`, choices: shop() }]; } })),
+        { label: "What do you know about the quiet?", lines: [
+          { who, text: "I know the kingdom did not break, reader. It stopped answering. A bell, a song, a visit — all the same shape: one voice, waiting for another." },
+          { who, text: "So here is a witch's clue, free because you knocked: when you do not know where to go next, ask who has not been visited longest. The road to every answer in this kingdom is a person. Even the far ones. Especially the far ones." }] },
+        { label: "Just visiting 🧙", lines: [{ who, text: "Just visiting. Hm. The house leans a little less already. Come back whenever the forest feels too quiet — I keep the kettle argumentative." }] },
+      ];
+      startDialogue([{ who, text: ENTERABLE_HOUSES[9].line, choices: shop() }],
+        window.__interiors[9].host.g.position.clone().add(new THREE.Vector3(0, 1.2, 0))); } },
+  { id: "windmill-door", label: () => "🚪 E Knock — the Windmill (Miller Wren's)",
+    pos: () => new THREE.Vector3(19.9, 1.4, -69), r: 4.2,
+    act: () => { AudioMagic.knock(); startDialogue([{ who: "🌾 Miller Wren's note", text: "Knock, knock… a note flutters on the windmill door: “Gone to Tobin's market — flour's in the sacks, help yourself to the view. Back when the visiting is regular. — Wren.” The sails turn, patient as ever." }], new THREE.Vector3(19.9, 3, -69)); } },
+  { id: "tower-door", label: () => "🔒 E Knock — the Silent Bell Tower",
+    pos: () => new THREE.Vector3(-140, terrainHeightAt(-140, 42) + 1.4, 45.6), r: 4.4,
+    act: () => { AudioMagic.knock(); startDialogue([{ who: "🔔 The Silent Bell Tower", text: "Knock, knock… the great door does not move. Above you the bell hangs silent. This door opens when the kingdom is ready to listen together — not before, and not alone. The garden, though, is glad you came." }], new THREE.Vector3(-140, terrainHeightAt(-140, 42) + 3.2, 45.6)); } },
+  { id: "goldie", label: () => "🐠 Talk to Goldie the Goldfish",
+    pos: () => new THREE.Vector3(-11.5, 0.6, -20), r: 3.6,
+    act: () => startDialogue([
+      { who: "Goldie the Goldfish", text: `Blub. Oh! A listener at the pond edge. I'm Goldie. We goldfish remember everything said near water, ${name()} — ponds are just slow ears.` },
+      { who: "Goldie the Goldfish", text: "The fountain used to sing us the village news. When it went quiet, we swam in circles. Now look at us — wandering anywhere. That's what visiting does, even underwater." }],
+      new THREE.Vector3(-11.5, 2.2, -20)) },
+  { id: "mina", label: () => "🐟 Talk to Mina the Minnow",
+    pos: () => new THREE.Vector3(163, 0.8, -112), r: 4.0,
+    act: () => startDialogue([
+      { who: "Mina the Minnow", text: "Tiny fish, big lake, no complaints. I'm Mina. The heron pretends not to know me. We have an arrangement: I am too small and too beloved." },
+      { who: "Mina the Minnow", text: "Mirror Lake shows the sky its face, and shows us the clouds swimming. If you ever feel small, reader, come watch minnows. Small is just a school that hasn't gathered yet." }],
+      new THREE.Vector3(163, 2.4, -112)) },
   { id: "granny", label: () => "💬 Talk to Elder Marigold", pos: () => granny.g.position, r: 3.6,
     act: () => startDialogue([{ who: "Elder Marigold", text: "You came inside. Do you know how long since someone came inside? Sit. The kettle remembers how." },
       { who: "Elder Marigold", text: "Visiting is the whole spell, dear. Everything else is just… lighting." }],
@@ -4548,6 +4741,57 @@ function showHelpOld() {
     <li>💾 Your story saves itself. Come back any time.</li>
     <li>💛 There is no way to lose. Listen, help, mend.</li></ul>`);
 }
+function showMap() {
+  openPanel("🗺️ The Listening Kingdom", `
+    <canvas id="mapCanvas" width="620" height="560" style="width:100%;border-radius:14px;border:3px solid #c9a689"></canvas>
+    <p class="empty-note">Parchment from Tobin, drawn as you walk. Fog hides where you have not visited yet. 🏡 houses, 🏮 lit lanterns, ▲ you.</p>`);
+  const cv = $("mapCanvas"); if (!cv) return;
+  const ctx = cv.getContext("2d");
+  const X = x => (x + 280) / 640 * 620, Y = z => (z + 560) / 640 * 560;
+  ctx.fillStyle = "#f3e2b8"; ctx.fillRect(0, 0, 620, 560);
+  ctx.fillStyle = "#b8d9a8"; ctx.fillRect(8, 8, 604, 544);
+  // water
+  ctx.fillStyle = "#8fd0e8";
+  [[LAKE.x, LAKE.z, 40], [NORTH.lake.x, NORTH.lake.z, 34], [-16, -85, 9], [-16, -20, 6]].forEach(([x, z, r]) => {
+    ctx.beginPath(); ctx.ellipse(X(x), Y(z), r, r * 0.62, 0, 0, 7); ctx.fill();
+  });
+  ctx.strokeStyle = "#8fd0e8"; ctx.lineWidth = 5; ctx.beginPath();
+  for (let z = 20; z >= -130; z -= 10) { const px = X(streamCenterX(z)), py = Y(z); z === 20 ? ctx.moveTo(px, py) : ctx.lineTo(px, py); }
+  ctx.stroke();
+  // regions: visited labeled, unvisited fogged
+  for (const r of MAP_REGIONS) {
+    const seen = !!S.journey.areas[r.id] || r.id === "village";
+    if (!seen) {
+      ctx.fillStyle = "rgba(240,238,230,0.92)";
+      ctx.beginPath(); ctx.ellipse(X(r.x), Y(r.z), r.r * 0.95, r.r * 0.8, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = "#9a8a7a"; ctx.font = "bold 20px Georgia"; ctx.textAlign = "center";
+      ctx.fillText("?", X(r.x), Y(r.z) + 7);
+      continue;
+    }
+    ctx.fillStyle = "#4a3226"; ctx.font = "bold 13px Georgia"; ctx.textAlign = "center";
+    ctx.fillText(r.name, X(r.x), Y(r.z));
+  }
+  // houses + lit lanterns in visited regions
+  ctx.font = "13px Georgia";
+  HOUSE_DEFS.forEach((h, i) => {
+    const rg = regionAt(h.x, h.z);
+    if (rg && !S.journey.areas[rg.id] && rg.id !== "village") return;
+    ctx.fillText("🏡", X(h.x), Y(h.z));
+    if (ENTERABLE_HOUSES[i]) { ctx.fillStyle = "#7a4a2a"; ctx.font = "10px Georgia";
+      ctx.fillText(ENTERABLE_HOUSES[i].owner, X(h.x), Y(h.z) + 12); ctx.font = "13px Georgia"; }
+  });
+  houseLanterns.forEach((l, i) => { if (S.act2.houses.includes(i)) ctx.fillText("🏮", X(l.x), Y(l.z)); });
+  // player marker + facing
+  const px = X(player.position.x), py = Y(player.position.z), fa = Math.atan2(Math.sin(player.rotation.y), -Math.cos(player.rotation.y));
+  ctx.save(); ctx.translate(px, py); ctx.rotate(fa);
+  ctx.fillStyle = "#c75146"; ctx.beginPath();
+  ctx.moveTo(0, -11); ctx.lineTo(7, 8); ctx.lineTo(-7, 8); ctx.closePath(); ctx.fill();
+  ctx.restore();
+  ctx.fillStyle = "#4a3226"; ctx.font = "bold 12px Georgia"; ctx.textAlign = "center";
+  ctx.fillText(name() || "You", px, py + 22);
+  ctx.font = "bold 15px Georgia"; ctx.fillText("N ↑ (story-north)", 70, 26);
+}
+$("mapBtn").onclick = showMap;
 $("journalBtn").onclick = showJournal;
 $("bagBtn").onclick = showBag;
 $("helpBtn").onclick = showHelp;
@@ -4589,7 +4833,7 @@ addEventListener("keydown", e => {
     return;
   }
   if (!$("panel").hidden) {
-    if (e.key === "Escape" || ["j", "b", "h"].includes(k)) closePanel();
+    if (e.key === "Escape" || ["j", "b", "h", "m"].includes(k)) closePanel();
     if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(k)) e.preventDefault();
     return;
   }
@@ -4599,6 +4843,7 @@ addEventListener("keydown", e => {
   if (k === "q" && S.act2.wickJoined) wickHints();
   if (k === "g" && !e.repeat) toggleGlasses();
   if (k === "j") showJournal();
+  if (k === "m") showMap();
   if (k === "b") showBag();
   if (k === "h") showHelp();
   if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(k)) e.preventDefault();
@@ -5409,7 +5654,7 @@ function animate() {
         player.position.x = b.x; player.position.z = b.z;
         if (elapsed > boundToastAt) {
           boundToastAt = elapsed + 9;
-          toast("🧚 Wick: “That's the edge of the land, for now. The kingdom keeps going in the story — we'll earn the rest together.”", 5200);
+          toast("🧚 Wick: “The road ends here for now, reader. The kingdom keeps going — we'll earn the rest together.”", 5200);
         }
       }
     }
@@ -5421,12 +5666,15 @@ function animate() {
     const water = waterAt(player.position.x, player.position.z, S.fountainRepaired);
     window.__water = water;
     const groundY = inAnyInterior(player.position.x, player.position.z)
-      ? 0 : terrainHeightAt(player.position.x, player.position.z);
+      ? 0 : meshGroundY(player.position.x, player.position.z); // lb00019 mesh-exact
     window.__groundY = groundY;
     const targetY = water.state === "dry" ? groundY
       : water.state === "wade" ? Math.max(water.targetY, groundY - 0.18)
       : Math.max(water.targetY, groundY - 0.25);
-    waterSinkY += (targetY - waterSinkY) * (1 - Math.pow(0.002, dt));
+    // dry land: feet exactly on terrain every frame, no lag sink/float.
+    // water only: gentle settle into wade/swim depth.
+    if (water.state === "dry") waterSinkY = targetY;
+    else waterSinkY += (targetY - waterSinkY) * (1 - Math.pow(0.0005, dt));
     if (water.state === "swim") {
       // swim: body lowered + leaned, alternating stroke, gentle bob — head
       // always above water, never drown, always able to cross and exit
@@ -5551,7 +5799,13 @@ function animate() {
     Math.atan2(player.position.x + 5.2, player.position.z - 6.8), 1 - Math.pow(0.05, dt));
 
   /* ambient life */
+  if (windmillBlades) windmillBlades.rotation.z += dt * 0.22; // sails turn (was never animated)
   canopySway.forEach(c => { c.g.rotation.z = Math.sin(t * 0.8 + c.phase) * c.amp; c.g.rotation.x = Math.cos(t * 0.63 + c.phase) * c.amp * 0.7; });
+  if (!openingActive) updateFish(dt, t);
+  { // map discovery: walking somewhere visits it (fog lifts there)
+    const rg = !openingActive && S.started ? regionAt(player.position.x, player.position.z) : null;
+    if (rg && !S.journey.areas[rg.id]) { S.journey.areas[rg.id] = true; markDirty(); }
+  }
   clouds.forEach((c, i) => { c.position.x += dt * (0.35 + i * 0.05); if (c.position.x > 330) c.position.x = -300; });
   lanternGlows.forEach(l => { if (l.lit) l.mat.emissiveIntensity = 1.25 + Math.sin(t * 7 + l.phase) * 0.22; });
   { // drifting fireflies
@@ -5797,8 +6051,8 @@ function showJournal() {
   if (S.act2.m6 >= 3 || S.act2.m7 > 0) quests.push(`<div class="quest ${S.act2.m7 >= 2 ? "done" : ""}"><b>🤍 M7 · Whispers</b><span class="st">${S.act2.m7 >= 2 ? "✅ Done" : "⭐ Active"}</span><p>${S.act2.m7 >= 2 ? "Her name is Aurelia, the First Unicorn. The long road comes later; the Compass of Wonder is yours." : objectiveText()}</p><p>Whispers: ${[["oak","Old Oak"],["biscuit","Biscuit"],["morel","Old Morel"],["daisies","Dai, Zia & Sy"],["heron","Heron"]].map(([k,n]) => `${S.act2.whispers[k] ? "💛" : "🤍"} ${n}`).join(" · ")} · Elder Marigold last</p></div>`);
   if (S.act2.m7 >= 2) quests.push(`<div class="quest ${S.act3.m8 >= 2 ? "done" : ""}"><b>🎀 M8 · The Way North</b><span class="st">${S.act3.m8 >= 2 ? "✅ Done" : "⭐ Active"}</span><p>${S.act3.m8 >= 2 ? "Supplies, research, ribbon. The long road is open, mile by earned mile." : objectiveText()}</p></div>`);
   if (S.act3.m8 >= 2) quests.push(`<div class="quest ${S.act3.m9 >= 2 ? "done" : ""}"><b>🌲 M9 · The First Forest Patch</b><span class="st">${S.act3.m9 >= 2 ? "✅ Done" : "⭐ Active"}</span><p>${S.act3.m9 >= 2 ? "Rune-stone 1 hummed; Fern trusted slow feet; fireflies returned." : objectiveText()}</p></div>`);
-  if (S.act3.m9 >= 2) quests.push(`<div class="quest ${S.act3.m10 >= 2 ? "done" : ""}"><b>🔔 M10 · The Clearing of Bells</b><span class="st">${S.act3.m10 >= 2 ? "✅ Done" : "⭐ Active"}</span><p>${S.act3.m10 >= 2 ? "The chimes ring; Heartglow shows feelings as soft color. The arch beyond is a promise, not yet." : objectiveText()}</p></div>`);
-  if (S.bracelet) quests.push(`<div class="quest done"><b>🔔 A bracelet from far away</b><span class="st">✅ Kept</span><p>You carry a bracelet from an earlier telling. The road to its giver is long, and not yet built — nothing earned is ever taken away.</p></div>`);
+  if (S.act3.m9 >= 2) quests.push(`<div class="quest ${S.act3.m10 >= 2 ? "done" : ""}"><b>🔔 M10 · The Clearing of Bells</b><span class="st">${S.act3.m10 >= 2 ? "✅ Done" : "⭐ Active"}</span><p>${S.act3.m10 >= 2 ? "The chimes ring; Heartglow shows feelings as soft color. The arch beyond keeps its secret a while longer." : objectiveText()}</p></div>`);
+  if (S.bracelet) quests.push(`<div class="quest done"><b>🔔 A bracelet from far away</b><span class="st">✅ Kept</span><p>You carry a bracelet from an earlier telling. The road to its giver is long, and still being earned — nothing earned is ever taken away.</p></div>`);
   const pages = S.storyPages.length
     ? S.storyPages.map(p => `<div class="story-page"><b>${p.title}</b><br>${p.text}</div>`).join("")
     : `<p class="empty-note">Story Pages you discover by listening will be written here.</p>`;
@@ -5817,15 +6071,73 @@ function showHelp() {
     <li>🎁 <b>Chests:</b> walk up and press E, or tap the chest. 💧 <b>Water:</b> wade the shallows, swim the deep — she always crosses safely</li>
     <li>💬 <b>Talk:</b> walk up to someone, then E or the Talk button. Flowers and trees talk too! In a talk bubble: <b>Enter</b> continues, <b>1–6</b> choose (shops too), <b>Esc</b> closes — the camera holds still while you talk.</li>
     <li>🧚 <b>Ask Wick (Q):</b> your fairy guide notices possibilities — talkable folk, knockable doors, glinting treasure. She reveals, never solves.</li>
-    <li>🏡 <b>Enterable houses:</b> lit door lantern + welcome mat + bright warm windows = <b>E Open door</b>, walk through the doorway. Dim windows = locked or nobody home (<b>E Knock</b>). Walls and windows always block; <b>E Close door</b> behind you. Same in and out.</li>
+    <li>🏡 <b>Houses:</b> nearly every house welcomes you — owner sign by the door, lit lantern, welcome mat, bright windows. <b>E Open door</b>, walk through. Only the Silent Bell Tower and the windmill (Miller Wren is at market) refuse, and both tell you why. Walls and windows always block.</li>
+    <li>🐠 <b>Fish:</b> goldfish and minnows wander every pond, lake and stream. Goldie and Mina will talk at the shore.</li>
     <li>🏮 <b>Knock:</b> dark houses want visitors. Listen to why before you light.</li>
     <li>🧺 <b>Market:</b> Tobin's shop sells honey cakes, lantern oil, carrots, seeds, jars.</li>
     <li>🌈 <b>Explore:</b> the land is wide in every direction — Rainbow Meadows south, Mushroom Hollow east past the stream, Mirror Lake south-east, the Silent Bell Tower west. Hills slow you uphill; water never harms.</li>
     <li>👓 <b>Magic Glasses (G):</b> once Madame Hoot gives them to you, toggle them to see hidden creatures — moon rabbits, fox spirits, tree spirits. Talk to them!</li>
-    <li>📖 <b>Journal (J)</b> · 🎒 <b>Bag (B)</b> · 🔊 <b>Sound</b> needs a tap on Safari</li>
+    <li>🗺️ <b>Map (M)</b> · 📖 <b>Journal (J)</b> · 🎒 <b>Bag (B)</b> · 🔊 <b>Sound</b> needs a tap on Safari</li>
     <li>💾 Your story saves itself. 💛 There is no way to lose. Listen, help, mend.</li></ul>`);
 }
 
+/* lb00019 fish: goldfish + minnow schools in every water, random
+   wandering paths, tails wagging, occasional jumps + ripples. */
+const FISH = [];
+{
+  const waters = [
+    { cx: -16, cz: -20, r: 3.6, y: 0.04, n: 8 },        // village pond
+    { cx: -16, cz: -85, r: 6.5, y: 0.04, n: 10 },       // mirror pond
+    { cx: LAKE.x, cz: LAKE.z, r: 26, y: LAKE.surfaceY, n: 14 }, // Mirror Lake
+    { cx: NORTH.lake.x, cz: NORTH.lake.z, r: 22, y: NORTH.lake.surfaceY, n: 12 },
+    { cx: streamCenterX(-40), cz: -40, r: 3.2, y: streamBedY(-40) + 0.82, n: 7 },
+    { cx: streamCenterX(8), cz: 8, r: 3.2, y: streamBedY(8) + 0.82, n: 7 },
+    { cx: 0, cz: northStreamZ(0), r: 9, y: -0.32, n: 9 },
+  ];
+  const cols = [0xff9f43, 0xffd166, 0xffffff, 0xff6b6b, 0xffb26b, 0xffe8a3];
+  for (const w of waters) for (let k = 0; k < w.n; k++) {
+    const big = k % 3 === 0, sc = big ? 1 : 0.55; // goldfish + minnows
+    const g = new THREE.Group(); scene.add(g);
+    const body = mesh(new THREE.SphereGeometry(0.34, 14, 10),
+      mat(cols[k % cols.length], { emissive: cols[k % cols.length], emissiveIntensity: 0.35 }), 0, 0, 0, false);
+    body.scale.set(0.55, 0.75, 1.5); g.add(body);
+    const tail = new THREE.Group(); tail.position.set(0, 0, -0.48); g.add(tail);
+    const fin = mesh(new THREE.ConeGeometry(0.3, 0.55, 10),
+      mat(cols[(k + 2) % cols.length], { emissive: cols[(k + 2) % cols.length], emissiveIntensity: 0.3 }), 0, 0, -0.24, false);
+    fin.rotation.x = -Math.PI / 2; fin.scale.x = 0.3; tail.add(fin);
+    [-1, 1].forEach(sd => {
+      const eye = mesh(new THREE.SphereGeometry(0.055, 8, 8), mat(0x2a2a3a), sd * 0.14, 0.1, 0.4, false);
+      g.add(eye);
+    });
+    g.scale.setScalar(sc);
+    const a = rand(0, Math.PI * 2), rr = rand(0, w.r * 0.7);
+    FISH.push({ g, tail, cx: w.cx, cz: w.cz, r: w.r, y: w.y,
+      x: w.cx + Math.cos(a) * rr, z: w.cz + Math.sin(a) * rr,
+      heading: rand(0, Math.PI * 2), speed: rand(0.7, 1.5), phase: rand(0, 6.28),
+      jumpT: rand(4, 16), jump: 0 });
+  }
+  window.__fish = FISH;
+}
+function updateFish(dt, t) {
+  for (const f of FISH) {
+    fishStep(f, dt, Math.random);
+    let y = f.y - 0.22 + Math.sin(t * 1.7 + f.phase) * 0.07; // just under the surface, visible
+    if (f.jump > 0) { // occasional leap in an arc, then a ripple
+      f.jump -= dt;
+      const p = 1 - Math.max(f.jump, 0) / 0.7;
+      y = f.y - 0.1 + Math.sin(p * Math.PI) * 0.85;
+      f.g.rotation.x = -Math.cos(p * Math.PI) * 0.7;
+      if (f.jump <= 0) spawnRipple(f.x, f.y + 0.03, f.z);
+    } else {
+      f.g.rotation.x = 0;
+      f.jumpT -= dt;
+      if (f.jumpT <= 0) { f.jump = 0.7; f.jumpT = rand(5, 18); spawnRipple(f.x, f.y + 0.03, f.z); }
+    }
+    f.g.position.set(f.x, y, f.z);
+    f.g.rotation.y = f.heading;
+    f.tail.rotation.y = Math.sin(t * 9 + f.phase) * 0.65; // tail wagging
+  }
+}
 /* Heartglow (M10): feelings/needs as soft color above denizens */
 const heartglowOrbs = new THREE.Group(); scene.add(heartglowOrbs);
 {
