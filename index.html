@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>The Last Bell of the Listening Kingdom</title>
+<meta name="description" content="A gentle magical world for Alyssa. Open the book, walk Lantern Village, talk to fairies, flowers, trees and rabbits, and help the kingdom remember its song.">
+<meta name="theme-color" content="#7ec8e3">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='46' fill='%23bfe8ff'/%3E%3Cpath d='M50 18a8 8 0 0 1 8 8c10 4 14 12 14 24l4 14H24l4-14c0-12 4-20 14-24a8 8 0 0 1 8-8z' fill='%23f2b544'/%3E%3Ccircle cx='50' cy='74' r='8' fill='%23e2725b'/%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="stylesheet" href="src/style.css?v=20261230-lb00001">
+<script type="importmap">
+{"imports":{
+  "three":"./vendor/three.module.min.js?v=20261230-lb00001",
+  "@terra/engine-state":"./vendor/terra/engine-state/index.js?v=20261230-lb00001"
+}}
+</script>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="rotateOverlay" role="alert"><div class="rotate-icon">⟳</div>
+<p>Turn your phone sideways<br><span>The Listening Kingdom plays in landscape</span></p></div>
+
+<!-- Bookstore opening -->
+<div id="opening">
+  <div class="shelves" aria-hidden="true"></div>
+  <div class="lamp-glow" aria-hidden="true"></div>
+  <div class="opening-card">
+    <p class="shop-sign">✦ The Corner Bookshop ✦</p>
+    <p class="opening-text">On a quiet shelf, one book is glowing softly.<br>Its cover has your name on it… almost.</p>
+    <button id="bookBtn" type="button" aria-label="Open the book">
+      <span class="book-spine"></span>
+      <span class="book-cover">
+        <span class="book-bell">🔔</span>
+        <span class="book-title">The Last Bell<br>of the<br>Listening Kingdom</span>
+        <span class="book-sub">tap to open</span>
+      </span>
+      <span class="book-pages"></span>
+    </button>
+    <div id="nameBox" hidden>
+      <label for="nameInput">What is your name, brave reader?</label>
+      <input id="nameInput" maxlength="14" autocomplete="off" placeholder="Your name">
+      <div class="name-row">
+        <button id="beginBtn" type="button">Step into the story ✨</button>
+        <button id="continueBtn" type="button" hidden>Continue my story</button>
+      </div>
+      <p class="tiny">Everyone in the kingdom will call you by this name.</p>
+    </div>
+  </div>
+</div>
+<div id="fadeWhite"></div>
+
+<!-- HUD -->
+<div id="hud" hidden>
+  <div id="statusPill"><span id="hudName"></span><span class="dot">·</span><span>💎 <b id="hudGems">0</b></span><span>🪙 <b id="hudGold">0</b></span></div>
+  <div id="objective" hidden></div>
+  <div id="hudButtons">
+    <button id="journalBtn" type="button" title="Journal & quests (J)">📖<span>Journal</span></button>
+    <button id="bagBtn" type="button" title="Bag (B)">🎒<span>Bag</span></button>
+    <button id="runBtn" type="button" title="Run / walk (R)">🏃<span>Run</span></button>
+    <button id="soundBtn" type="button" title="Sound on/off">🔇<span>Sound</span></button>
+    <button id="helpBtn" type="button" title="How to play (H)">❓<span>Help</span></button>
+  </div>
+  <div id="prompt" hidden></div>
+  <div id="toast" hidden></div>
+  <div id="joystick"><div id="joyKnob"></div></div>
+  <button id="talkBtn" type="button" hidden>💬 Talk</button>
+</div>
+
+<!-- Talk bubble (not a modal) -->
+<div id="bubble" hidden>
+  <div id="bubbleName"></div>
+  <div id="bubbleText"></div>
+  <div id="bubbleChoices"></div>
+  <button id="bubbleNext" type="button">Next ▸</button>
+</div>
+
+<!-- Panels -->
+<div id="panel" hidden>
+  <div class="panel-card">
+    <button id="panelClose" type="button" aria-label="Close">✕</button>
+    <h2 id="panelTitle"></h2>
+    <div id="panelBody"></div>
+  </div>
+</div>
+
+<div id="bootStatus" role="status">Opening the book…</div>
+<script>
+  window.__boot=(s,err)=>{const el=document.getElementById('bootStatus');
+    if(s==='ready'){el.hidden=true;return;}
+    if(s==='error'){el.hidden=false;el.textContent='The book could not open on this device ('+(err&&err.message||err)+'). Try reloading.';return;}
+    el.hidden=false;el.textContent=s+'…';};
+  addEventListener('unhandledrejection',e=>window.__boot('error',e.reason));
+  if('serviceWorker' in navigator && location.protocol.startsWith('http')){
+    addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+  }
+</script>
+<script type="module" src="src/main.js?v=20261230-lb00001"></script>
+</body>
+</html>
