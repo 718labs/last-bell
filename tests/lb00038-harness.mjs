@@ -1,0 +1,20 @@
+// lb00038 harness: M22 Canopy Village.
+import { readFileSync } from "node:fs";
+const main = readFileSync(new URL("../src/main.js", import.meta.url), "utf8");
+let pass = 0, fail = 0;
+const ck = (n, c) => { if (c) pass++; else { fail++; console.log("FAIL", n); } };
+ck("version", main.includes('version: "lb00038"'));
+ck("map region", main.includes('"Canopy Village"'));
+ck("state", main.includes("m22: 0, canopyLanterns: false, lift: false, leafGlider: false"));
+ck("houses 22", main.includes("length >= 22"));
+ck("stilt cottages", main.includes("canopyCottage(286, -246") && main.includes("canopyCottage(314, -246"));
+ck("enterable skyroot breeze", main.includes('owner: "Skyroot"') && main.includes('owner: "Breeze"'));
+ck("skyroot asks", main.includes("Relight the canopy lanterns") && main.includes("together or not at all"));
+ck("mend rewards", main.includes("S.act4.lift = true") && main.includes("S.act4.leafGlider = true"));
+ck("story page", main.includes("Together, Or Not At All"));
+ck("bridges lift", main.includes("rope-lift") && main.includes("bridge(0, 0, -21, -13"));
+ck("signs", main.includes("leaf-path") && main.includes("canopy-village"));
+ck("items usable", main.includes('key === "lift"') && main.includes('key === "leafGlider"'));
+ck("restore", main.includes("applyAct4Visuals5();"));
+console.log(`lb00038-harness: ${pass}/${pass + fail} passed`);
+process.exit(fail ? 1 : 0);

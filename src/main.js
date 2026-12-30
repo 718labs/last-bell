@@ -1,4 +1,4 @@
-// The Last Bell of the Listening Kingdom — M21 Return the Fallen Stars (lb00037).
+// The Last Bell of the Listening Kingdom — M22 Relight the Canopy Lanterns (lb00038).
 // Terra Engine: vendored Three.js + dual-slot SaveSystem (@terra/engine-state).
 // Clean game code; plain materials only (Desktop Safari lesson from Hell Creek).
 import * as THREE from "three";
@@ -374,6 +374,10 @@ const ENTERABLE_HOUSES = {
        wall: 0xe0f7fa, accent: 0x2a9d8f, line: "A visitor on the twilight shore! Mind the shells, they gossip. Tea tastes of sea air here — in a good way. Knock any time." },
   19: { owner: "Coral", look: { dress: 0xff8fa3, hair: 0x7a2a4a, cap: 0xffe6a3, scale: 0.85 }, room: "Coral's shell cottage", pad: [1180, -340], exit: [318, 22], host: "Coral the Shell-Collector", chest: "coralRoom", theme: "garden",
        wall: 0xfff0f3, accent: 0xff8fa3, line: "You knocked! On THIS shore! I collect shells that remember songs. Come in — the star-shards hum if you hold them right." },
+  20: { owner: "Skyroot", look: { dress: 0x57b86b, hair: 0xf3ead9, glasses: true, scale: 1.12 }, room: "Elder Skyroot's canopy cottage", pad: [1240, -340], exit: [282, -238], host: "Elder Skyroot", chest: "skyrootRoom", theme: "lanterns",
+       wall: 0xf3ead9, accent: 0x57b86b, line: "A visitor under the great trees! Come in — leaf tea, branch biscuits, and the whole canopy gossip. Knock any time, mystic." },
+  21: { owner: "Breeze", look: { dress: 0xffd166, hair: 0x4a3226, cap: 0x57b86b, scale: 0.85 }, room: "Breeze's canopy cottage", pad: [1300, -340], exit: [318, -238], host: "Breeze the Lantern-Keeper", chest: "breezeRoom", theme: "music",
+       wall: 0xfff8e0, accent: 0xffd166, line: "You knocked! Under MY tree! I keep the canopy lanterns — or I did, when they lit. Come in, come in, mind the leaf-glider by the door." },
   10: { owner: "Briar", look: { dress: 0x95d5b2, hair: 0x8a5a3c, cap: 0x7a6fc9, scale: 0.82 }, room: "Briar's house", pad: [640, -340], exit: [-18.6, 14.2], host: "Briar the Song-Keeper Boy", chest: "briarRoom", theme: "music",
        wall: 0xfff6e0, accent: 0x7a6fc9, line: "You came in! Nobody comes in. I keep the village songs in jars so they don't fade — listen, this one is almost still humming." },
 };
@@ -435,6 +439,7 @@ const MAP_REGIONS = [
   { id: "oldestoak", name: "The Oldest Oak", x: 18, z: -880, r: 36 },
   { id: "frozengarden", name: "Frozen Garden", x: -285, z: -430, r: 56 },
   { id: "starlitshore", name: "Starlit Shore", x: 292, z: 42, r: 54 },
+  { id: "canopy", name: "Canopy Village", x: 300, z: -262, r: 56 },
 ];
 const regionAt = (x, z) => MAP_REGIONS.find(r => Math.hypot(x - r.x, z - r.z) < r.r) || null;
 /* lb00020 multiple quests active at once: main + side run in parallel,
@@ -500,9 +505,12 @@ function questStates(S) {
     q("m21", "⭐ M21 · Return the Fallen Stars", a3.m14 >= 2, (S.act4 && S.act4.m21 >= 2),
       S.act4 && S.act4.m21 === 1 ? `Starlit Shore, southeast twilight: find the 5 fallen star-shards (${(S.act4.shards || []).length}/5), then bring them to the Moon Lady.`
         : "Southeast past Mirror Lake: the Starlit Shore, where twilight stays and stars fell. The Moon Lady waits. Follow the shell signs."),
+    q("m22", "🏮 M22 · Relight the Canopy Lanterns", a3.m14 >= 2, (S.act4 && S.act4.m22 >= 2),
+      S.act4 && S.act4.m22 === 1 ? "Canopy Village, east old-growth: Mend Elder Skyroot's lantern-heart. Every branch lantern relights together."
+        : "East old-growth past Mushroom Hollow: Canopy Village, lanterns dark in the great trees. Elder Skyroot waits. Follow the leaf signs."),
     q("side-houses", "🏡 Side · Every Door a Welcome", S.questStep >= 1,
-      (side.houses || []).length >= 20,
-      `Visit inside every house in the kingdom. (${(side.houses || []).length}/20)`, true),
+      (side.houses || []).length >= 22,
+      `Visit inside every house in the kingdom. (${(side.houses || []).length}/22)`, true),
     q("side-witch", "🧙 Side · The Witch in the Witchwood", S.questStep >= 4,
       !!side.witch, "Find Mother Bramble's crooked house deep in the western woods.", true),
     q("side-seasons", "🍂 Side · Four Seasons", true,
@@ -756,7 +764,7 @@ const freshState = () => ({
   // lb00016 Act III long road: M8 prepare, M9 first patch, M10 bells
   side: { houses: [], witch: false, fish: {}, housesReward: false, fishReward: false, seasonsSeen: {}, seasonsReward: false }, dayFloat: 0,
   pinnedQuest: "",
-  act4: { choir: false, sunflower: false, seedling: false, planted: [], m16: 0, feast: false, hearth: false, binocular: false, m17: 0, crew: false, waterfall: false, dewdropSpell: false, m18: 0, oldestOak: false, untangle: false, m19: 0, ember: false, heartCrystal: false, m20: 0, frozenGarden: false, kindling: false, sunbeam: false, m21: 0, shards: [], starsReturned: false, fireflyLantern: false },
+  act4: { choir: false, sunflower: false, seedling: false, planted: [], m16: 0, feast: false, hearth: false, binocular: false, m17: 0, crew: false, waterfall: false, dewdropSpell: false, m18: 0, oldestOak: false, untangle: false, m19: 0, ember: false, heartCrystal: false, m20: 0, frozenGarden: false, kindling: false, sunbeam: false, m21: 0, shards: [], starsReturned: false, fireflyLantern: false, m22: 0, canopyLanterns: false, lift: false, leafGlider: false },
   act3: { m8: 0, supplies: false, hoot: false, ribbon: false,
     m9: 0, rune1: false, fern: false, m10: 0, rune2: false, chimes: false, m11: 0, prints: 0, rune3: false, m12: 0, glasses2: false, m13: 0, m14: 0, m15: 0 },
 });
@@ -809,7 +817,7 @@ if (typeof S.dayFloat !== "number") S.dayFloat = 0;
 if (!Array.isArray(S.side.houses)) S.side.houses = [];
 if (!S.side.fish || typeof S.side.fish !== "object") S.side.fish = {};
 if (typeof S.pinnedQuest !== "string") S.pinnedQuest = "";
-S.act4 = Object.assign({ choir: false, sunflower: false, seedling: false, planted: [], m16: 0, feast: false, hearth: false, binocular: false, m17: 0, crew: false, waterfall: false, dewdropSpell: false, m18: 0, oldestOak: false, untangle: false, m19: 0, ember: false, heartCrystal: false, m20: 0, frozenGarden: false, kindling: false, sunbeam: false, m21: 0, shards: [], starsReturned: false, fireflyLantern: false }, S.act4 || {});
+S.act4 = Object.assign({ choir: false, sunflower: false, seedling: false, planted: [], m16: 0, feast: false, hearth: false, binocular: false, m17: 0, crew: false, waterfall: false, dewdropSpell: false, m18: 0, oldestOak: false, untangle: false, m19: 0, ember: false, heartCrystal: false, m20: 0, frozenGarden: false, kindling: false, sunbeam: false, m21: 0, shards: [], starsReturned: false, fireflyLantern: false, m22: 0, canopyLanterns: false, lift: false, leafGlider: false }, S.act4 || {});
 if (!Array.isArray(S.act4.planted)) S.act4.planted = [];
 let saveTimer = 0;
 function saveNow() {
@@ -3977,6 +3985,7 @@ function applyMendVisuals() { // lb00033 real visuals (overrides lb00014 stub)
   if (typeof applyAct4Visuals2 === "function") applyAct4Visuals2();
   if (typeof applyAct4Visuals3 === "function") applyAct4Visuals3();
   if (typeof applyAct4Visuals4 === "function") applyAct4Visuals4();
+  if (typeof applyAct4Visuals5 === "function") applyAct4Visuals5();
 }
 { // --- Mother Sunflower, asleep in Rainbow Meadows, face turned down ---
   const mx = -28, mz = -62, my = terrainHeightAt(mx, mz);
@@ -4586,6 +4595,124 @@ function applyAct4Visuals4() {
 }
 applyAct4Visuals4();
 
+/* ================= lb00038: M22 Canopy Village ========================= */
+function applyAct4Visuals5() {
+  if (northRefs.canopyVillage) northRefs.canopyVillage.apply(!!(S.act4 && S.act4.canopyLanterns));
+}
+{
+  expanseSign("leaf-path", 238, -210, -1.4, "🌳 Canopy Village → east, follow the leaf lanterns",
+    "🪧 The Leaf Path Sign", "East into the old-growth. Great trees, stilt cottages, rope bridges, and lanterns dark in the branches. Elder Skyroot and Breeze keep the village.");
+  expanseSign("canopy-village", 300, -224, -3.1, "🌳 Canopy Village — Elder Skyroot & Breeze",
+    "🪧 The Canopy Village Sign", "Knock on the stilt cottages. The canopy lanterns relight together, or not at all — that was always the rule, and the problem.");
+  const vx = 300, vz = -262, vy = terrainHeightAt(vx, vz);
+  const g = new THREE.Group(); g.position.set(vx, vy, vz); scene.add(g);
+  const trunkM = mat(0x6b4a36), leafM = mat(0x3f8e57), leafM2 = mat(0x57b86b);
+  const lanternMats = [], lanternBulbs = [];
+  const greatTree = (dx, dz, h, r) => {
+    const t = new THREE.Group(); t.position.set(dx, 0, dz); g.add(t);
+    const pts = [];
+    for (let i = 0; i <= 7; i++) { const k = i / 7; pts.push(new THREE.Vector2(r * (1 - k * 0.55), k * h)); }
+    t.add(mesh(new THREE.LatheGeometry(pts, 16), trunkM, 0, 0, 0, true, true));
+    for (let i = 0; i < 6; i++) { // roots
+      const a = i / 6 * Math.PI * 2;
+      const root = mesh(new THREE.CylinderGeometry(0.22, 0.45, 3.4, 8), trunkM,
+        Math.cos(a) * (r + 0.9), 0.5, Math.sin(a) * (r + 0.9));
+      root.rotation.z = Math.cos(a) * 1.1; root.rotation.x = -Math.sin(a) * 1.1; t.add(root);
+    }
+    for (let i = 0; i < 7; i++) { // branches + canopy blobs
+      const a = i / 7 * Math.PI * 2;
+      const br = mesh(new THREE.CylinderGeometry(0.18, 0.4, 6.8, 8), trunkM,
+        Math.cos(a) * 3.1, h + 1.3, Math.sin(a) * 3.1);
+      br.rotation.z = Math.cos(a) * 0.82; br.rotation.x = -Math.sin(a) * 0.82; t.add(br);
+      const blob = mesh(new THREE.SphereGeometry(3.1, 18, 14), i % 2 ? leafM : leafM2,
+        Math.cos(a) * 6.2, h + 3.6 + (i % 3) * 0.8, Math.sin(a) * 6.2);
+      blob.scale.y = 0.78; t.add(blob);
+      // branch lantern: dark -> lit together
+      const lm = mat(0x8a93a8, { emissive: 0x222633, emissiveIntensity: 0.2 });
+      lanternMats.push(lm);
+      const bulb = mesh(new THREE.SphereGeometry(0.42, 14, 12), lm,
+        Math.cos(a) * 5.2, h + 0.9, Math.sin(a) * 5.2, false);
+      bulb.scale.y = 1.25; t.add(bulb); lanternBulbs.push(bulb);
+      const cap = mesh(new THREE.ConeGeometry(0.55, 0.45, 10), mat(0x4a7a8c),
+        Math.cos(a) * 5.2, h + 1.62, Math.sin(a) * 5.2, false);
+      t.add(cap);
+      const rope = mesh(new THREE.CylinderGeometry(0.035, 0.035, 1.5, 6), mat(0x8a6a4a),
+        Math.cos(a) * 5.2, h + 2.2, Math.sin(a) * 5.2, false);
+      t.add(rope);
+    }
+    const crown = mesh(new THREE.SphereGeometry(4.2, 20, 16), leafM, 0, h + 5.4, 0);
+    crown.scale.y = 0.8; t.add(crown);
+    addCollider(vx + dx, vz + dz, r + 0.3);
+    return t;
+  };
+  greatTree(0, 0, 15, 2.3);       // Elder Skyroot's tree, centre
+  greatTree(-21, -13, 12.5, 1.9);
+  greatTree(21, -13, 13.5, 2.0);
+  greatTree(-19, 15, 11.5, 1.8);
+  greatTree(19, 15, 12, 1.8);
+  // rope bridges between crowns (visual, high above)
+  const bridge = (x1, z1, x2, z2, y) => {
+    const len = Math.hypot(x2 - x1, z2 - z1);
+    const bg = new THREE.Group();
+    bg.position.set((x1 + x2) / 2, y, (z1 + z2) / 2);
+    bg.rotation.y = Math.atan2(x2 - x1, z2 - z1) + Math.PI / 2;
+    g.add(bg);
+    for (let i = 0; i < 12; i++) {
+      const plank = mesh(new THREE.BoxGeometry(len / 12 - 0.14, 0.14, 1.5), mat(0xa67c52),
+        -len / 2 + (i + 0.5) * len / 12, -Math.sin(i / 11 * Math.PI) * 0.8, 0, false);
+      bg.add(plank);
+    }
+    [-0.72, 0.72].forEach(dz => {
+      const rail = mesh(new THREE.CylinderGeometry(0.05, 0.05, len, 6), mat(0x8a6a4a), 0, 0.85, dz, false);
+      rail.rotation.z = Math.PI / 2; bg.add(rail);
+    });
+  };
+  bridge(0, 0, -21, -13, 16.4); bridge(0, 0, 21, -13, 17.2);
+  bridge(0, 0, -19, 15, 15.6); bridge(0, 0, 19, 15, 15.9);
+  // lantern-heart at Skyroot's roots
+  const heartM = mat(0x8a93a8, { emissive: 0x222633, emissiveIntensity: 0.2 });
+  const heart = mesh(new THREE.SphereGeometry(0.85, 18, 14), heartM, 0, 2.6, 3.4, false);
+  heart.scale.y = 1.3; g.add(heart);
+  const heartCap = mesh(new THREE.ConeGeometry(1.05, 0.8, 12), mat(0x4a7a8c), 0, 3.95, 3.4);
+  g.add(heartCap);
+  const canopyLight = new THREE.PointLight(0xffc98a, 0, 52, 1.6);
+  canopyLight.position.set(0, 13, 0); g.add(canopyLight);
+  const heartLight = new THREE.PointLight(0xffc98a, 0, 20, 1.7);
+  heartLight.position.set(0, 3, 4.4); g.add(heartLight);
+  addCollider(vx, vz + 3.4, 0.9);
+  // rope lift visual: basket + ropes up Skyroot's tree
+  const liftG = new THREE.Group(); liftG.position.set(4.6, 0, 2.2); g.add(liftG);
+  liftG.add(mesh(new THREE.CylinderGeometry(1.05, 0.85, 0.9, 12, 1, true),
+    mat(0xa67c52, { side: THREE.DoubleSide }), 0, 0.75, 0));
+  liftG.add(mesh(new THREE.CylinderGeometry(1.0, 1.0, 0.16, 12), mat(0x8a6a4a), 0, 0.34, 0, false, true));
+  for (let i = 0; i < 3; i++) {
+    const a = i / 3 * Math.PI * 2;
+    const rope = mesh(new THREE.CylinderGeometry(0.04, 0.04, 13, 6), mat(0x8a6a4a),
+      Math.cos(a) * 0.9, 7.2, Math.sin(a) * 0.9, false);
+    liftG.add(rope);
+  }
+  addCollider(vx + 4.6, vz + 2.2, 1.25);
+  makeTreasureChest(vx - 24, vz + 4, 0.8, "canopyChest");
+  northRefs.canopyVillage = { g, lanternMats, lanternBulbs, heartM, heart, canopyLight, heartLight,
+    liftG, x: vx, z: vz,
+    apply(on) {
+      lanternMats.forEach(m => {
+        m.color.setHex(on ? 0xffe6a3 : 0x8a93a8);
+        m.emissive.setHex(on ? 0xffb84d : 0x222633);
+        m.emissiveIntensity = on ? 1.6 : 0.2;
+      });
+      heartM.color.setHex(on ? 0xffe6a3 : 0x8a93a8);
+      heartM.emissive.setHex(on ? 0xffb84d : 0x222633);
+      heartM.emissiveIntensity = on ? 1.8 : 0.2;
+      canopyLight.intensity = on ? 60 : 0;
+      heartLight.intensity = on ? 24 : 0;
+      leafM.emissive = new THREE.Color(on ? 0x1e5e38 : 0x000000);
+      leafM.emissiveIntensity = on ? 0.35 : 0;
+    } };
+  northRefs.canopyVillage.apply(false);
+}
+applyAct4Visuals5();
+
 /* ---- Hollow + lake + meadow denizens (every creature talkable) ---- */
 function placeDenizen(g, x, z, rotY, hover = 0) {
   g.position.set(x, terrainHeightAt(x, z) + hover, z); g.rotation.y = rotY; scene.add(g);
@@ -4905,11 +5032,11 @@ function noteFishTalk(k) {
 function noteHouseVisit(i) {
   if (!S.side.houses.includes(i)) {
     S.side.houses.push(i);
-    if (S.side.houses.length >= 20 && !S.side.housesReward) {
+    if (S.side.houses.length >= 22 && !S.side.housesReward) {
       S.side.housesReward = true; S.inventory.gold += 50;
       setTimeout(() => toast("🏡 Side quest done: Every Door a Welcome! +50 🪙 gold. Every house in the kingdom knows your knock now.", 5600), 900);
     } else if (S.side.houses.length > 1)
-      setTimeout(() => toast(`🏡 Houses visited: ${S.side.houses.length}/20 — Every Door a Welcome`, 3200), 900);
+      setTimeout(() => toast(`🏡 Houses visited: ${S.side.houses.length}/22 — Every Door a Welcome`, 3200), 900);
     markDirty(); refreshHud();
   }
 }
@@ -5495,7 +5622,7 @@ const CHEST_REWARDS = {
   briarRoom: { gold: 30, gems: 10, songBubble: 1 }, sableRoom: { gold: 40, gems: 12, lanternOil: 1 },
   vetchRoom: { gold: 35, gems: 12, seeds: 2 }, nettleRoom: { gold: 35, gems: 10, honeyCake: 2 },
   silverShore: { gold: 55, gems: 14 }, hollowEast: { gold: 60, gems: 16, starlightJar: 1 },
-  hollowBakery: { gold: 50, gems: 10, honeyCake: 2 }, prismRoom: { gold: 35, gems: 12 }, facetRoom: { gold: 30, gems: 14 }, caveChest: { gold: 60, gems: 20 }, frostRoom: { gold: 35, gems: 12 }, hollyRoom: { gold: 30, gems: 10, honeyCake: 1 }, gardenChest: { gold: 55, gems: 18 }, marinaRoom: { gold: 35, gems: 12 }, coralRoom: { gold: 30, gems: 14 }, shoreChest: { gold: 55, gems: 20 },
+  hollowBakery: { gold: 50, gems: 10, honeyCake: 2 }, prismRoom: { gold: 35, gems: 12 }, facetRoom: { gold: 30, gems: 14 }, caveChest: { gold: 60, gems: 20 }, frostRoom: { gold: 35, gems: 12 }, hollyRoom: { gold: 30, gems: 10, honeyCake: 1 }, gardenChest: { gold: 55, gems: 18 }, marinaRoom: { gold: 35, gems: 12 }, coralRoom: { gold: 30, gems: 14 }, shoreChest: { gold: 55, gems: 20 }, skyrootRoom: { gold: 40, gems: 14 }, breezeRoom: { gold: 30, gems: 12, honeyCake: 1 }, canopyChest: { gold: 60, gems: 18 },
   towerWest: { gold: 60, gems: 14, lanternOil: 1 },
   lakeShore: { gold: 45, gems: 12, starlightJar: 1 },
   expanseHill: { gold: 40, gems: 8, honeyCake: 1 },
@@ -5915,6 +6042,63 @@ if (window.__decorateHouseDoor) window.__decorateHouseDoor(HOUSE_DEFS.length - 1
           : "Star-shards hum if you hold them right. Five in the sand, glowing gold. The Moon Lady will know what to do.", choices: [
           { label: "🐚 Shells remember songs?", lines: [{ who: "Coral the Shell-Collector", text: "Hold one to your ear. That's not the sea, that's the kingdom remembering. Everything here is listening practice." }] },
         ]}], coral.g.position.clone().add(new THREE.Vector3(0, 2.2, 0))) },
+  );
+  // lb00038 canopy stilt cottages (indices 20-21)
+  const canopyCottage = (x, z, rotY, wall, roof) => {
+    const before = HOUSE_DEFS.length;
+    makeHouse(x, z, rotY, wall, roof);
+    const def = HOUSE_DEFS[before];
+    [[-2.5, -2.1], [2.5, -2.1], [-2.5, 2.1], [2.5, 2.1]].forEach(([px, pz]) => {
+      const stilt = mesh(new THREE.CylinderGeometry(0.2, 0.28, 2.6, 8), mat(0x6b4a36), px, -0.6, pz);
+      def.g.add(stilt);
+    });
+    const leafRoof = mesh(new THREE.SphereGeometry(3.4, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2),
+      mat(0x57b86b, { emissive: 0x2e7d4f, emissiveIntensity: 0.25 }), 0, 5.7, 0, false);
+    leafRoof.scale.set(1.15, 0.55, 1); def.g.add(leafRoof);
+    interactables.push(knockFor(def, before));
+    if (window.__decorateHouseDoor) window.__decorateHouseDoor(before);
+    return def;
+  };
+  canopyCottage(286, -246, 2.7, 0xf3ead9, 0x57b86b); // Elder Skyroot (20)
+  canopyCottage(314, -246, -2.7, 0xfff8e0, 0xffd166); // Breeze (21)
+  makeLantern(300, -240, true);
+  const skyroot = makeFairy(); skyroot.g.scale.setScalar(1.15);
+  skyroot.g.position.set(294, terrainHeightAt(294, -254) + 1.9, -254); scene.add(skyroot.g);
+  denizenIdle.push({ g: skyroot.g, baseY: skyroot.g.position.y, phase: 0.4, hover: 1.9 });
+  addCollider(294, -254, 0.7);
+  const breeze = makeFairy(); breeze.g.scale.setScalar(0.82);
+  breeze.g.position.set(308, terrainHeightAt(308, -252) + 1.6, -252); scene.add(breeze.g);
+  denizenIdle.push({ g: breeze.g, baseY: breeze.g.position.y, phase: 3.8, hover: 1.6 });
+  addCollider(308, -252, 0.6);
+  interactables.push(
+    { id: "skyroot", label: () => "💬 Talk to Elder Skyroot",
+      pos: () => skyroot.g.position.clone().add(new THREE.Vector3(0, 1.4, 0)), r: 3.8,
+      act: () => {
+        if (S.act4.canopyLanterns) { startDialogue([
+          { who: "Elder Skyroot", text: `Look up, ${name()}. Every lantern, every branch, together. Lift is yours, and Breeze's leaf-glider too. The canopy remembers its rule — and now its reason.` },
+        ], skyroot.g.position.clone().add(new THREE.Vector3(0, 2.8, 0))); return; }
+        if (S.act3.m14 >= 2 && S.act4.m22 === 0) { startDialogue([
+          { who: "Elder Skyroot", text: `A mystic, under the great trees. Elder Skyroot, ${name()}. Our canopy lanterns relight together or not at all — that was the rule, so nobody lit theirs alone, so nobody lit theirs at all. A rule can starve a village kindly.` },
+          { who: "Elder Skyroot", text: "The lantern-heart at my tree's roots holds the first light. Mend it, and every branch answers. Will you?", choices: [
+            { label: "🏮 Relight the canopy lanterns", action: () => { S.act4.m22 = 1; markDirty(); refreshHud();
+              setTimeout(() => questToast("new", "M22 · Relight the Canopy Lanterns",
+                "Mend the lantern-heart at Elder Skyroot's tree."), 650);
+              return [{ who: "Elder Skyroot", text: "The heart lantern, at the roots. Together, mystic — that's the whole spell, and it always was." }]; } },
+          ]}], skyroot.g.position.clone().add(new THREE.Vector3(0, 2.8, 0))); return; }
+        startDialogue([{ who: "Elder Skyroot", text: S.act4.m22 === 1
+          ? "The lantern-heart, at my tree's roots. Mend it, and watch the branches answer together."
+          : `Elder Skyroot, of the canopy. Knock on my stilt cottage, drink leaf tea, ${name()}. This heart wakes later in the story.` }],
+          skyroot.g.position.clone().add(new THREE.Vector3(0, 2.8, 0)));
+      } },
+    { id: "breeze", label: () => "💬 Talk to Breeze the Lantern-Keeper",
+      pos: () => breeze.g.position.clone().add(new THREE.Vector3(0, 1.0, 0)), r: 3.6,
+      act: () => startDialogue([
+        { who: "Breeze the Lantern-Keeper", text: `Breeze! Lantern-keeper, rope-bridge runner, leaf-glider enthusiast. Knock on my cottage, ${name()} — it's the one with the glider by the door.` },
+        { who: "Breeze the Lantern-Keeper", text: S.act4.canopyLanterns
+          ? "EVERY LANTERN. LIT. TOGETHER. I ran all four bridges twice. The leaf-glider is yours — glide kindly, land softly."
+          : "Elder Skyroot knows the first light. Mend the lantern-heart and I will personally scream with joy on every bridge.", choices: [
+          { label: "🍃 Leaf-glider?", lines: [{ who: "Breeze the Lantern-Keeper", text: "A leaf big as a sail, light as a promise. When the lanterns relight, it's yours. Canopy rules: gifts follow light." }] },
+        ]}], breeze.g.position.clone().add(new THREE.Vector3(0, 2.2, 0))) },
   );
   interactables.push(
     { id: "prism", label: () => "💬 Talk to Prism the Crystal-Tuner",
@@ -6935,6 +7119,39 @@ interactables.push(
       startDialogue([{ who: "The Moon Lady", text: `Small reader. Twilight keeps here, and fallen stars wait in the sand. This heart wakes later in your story, ${name()}. Walk the shore, listen to the shells.` }],
         new THREE.Vector3(288, terrainHeightAt(288, 56) + 5.4, 56));
     } },
+  { id: "lantern-heart", label: () => S.act4.canopyLanterns ? "🏮 Bask under the canopy lanterns"
+      : S.act4.m22 === 1 ? "✨ Mend the lantern-heart" : "🏮 Look at the dark lantern-heart",
+    pos: () => new THREE.Vector3(300, terrainHeightAt(300, -262) + 2.8, -258.6), r: 4.4,
+    act: () => {
+      if (S.act4.canopyLanterns) { sparkleBurst(300, terrainHeightAt(300, -262) + 8, -262, 0xffc98a, 80, 3);
+        AudioMagic.sparkle(); toast("🏮 Every branch lantern glows together. Breeze is running the bridges again."); return; }
+      if (S.act4.m22 === 1) {
+        S.act4.canopyLanterns = true; S.act4.m22 = 2; S.act4.lift = true; S.act4.leafGlider = true;
+        applyAct4Visuals5();
+        S.inventory.gems += 30;
+        addStoryPage("Together, Or Not At All",
+          "The canopy lanterns relight together or not at all — so nobody lit theirs alone, so nobody lit theirs at all. I mended the lantern-heart at Elder Skyroot's roots and every branch answered at once. Lift and Breeze's leaf-glider are mine. A rule can starve a village kindly; visiting feeds it.");
+        AudioMagic.mendChime(); setTimeout(() => AudioMagic.bell(), 650);
+        sparkleBurst(300, terrainHeightAt(300, -262) + 10, -262, 0xffc98a, 170, 4);
+        setTimeout(() => questToast("complete", "M22 · Relight the Canopy Lanterns",
+          "Every branch lit together. Lift + leaf-glider yours.", "+30 gems 💎 · Lift 🛗 · Leaf-Glider 🍃"), 700);
+        markDirty(); refreshHud(); saveNow();
+        startDialogue([
+          { who: "Wicka “Wick”", text: "LOOK UP. Every lantern, every branch, ALL AT ONCE. Breeze is screaming happily on a rope bridge. Lift and leaf-glider, mystic — canopy rules: gifts follow light." },
+        ], new THREE.Vector3(300, terrainHeightAt(300, -262) + 5, -258.6));
+        return;
+      }
+      startDialogue([{ who: "Wicka “Wick”", text: S.act3.m14 >= 2
+        ? "The lantern-heart, dark. Elder Skyroot first — first light is a taught thing."
+        : "A dark lantern under great trees. Later, mystic-to-be." }],
+        new THREE.Vector3(300, terrainHeightAt(300, -262) + 5, -258.6));
+    } },
+  { id: "rope-lift", label: () => "🛗 Look at the rope lift",
+    pos: () => new THREE.Vector3(304.6, terrainHeightAt(300, -262) + 1.4, -259.8), r: 3.6,
+    act: () => { AudioMagic.sparkle();
+      toast(S.act4.canopyLanterns
+        ? "🛗 The rope lift creaks happily, basket swaying toward the lit branches. Breeze waves from a bridge."
+        : "🛗 A rope lift, basket waiting. It rises when the canopy lanterns relight — canopy rules."); } },
   { id: "glowcaps", label: () => "💬 Talk to the Glowcap Children",
     pos: () => new THREE.Vector3(157, terrainHeightAt(157, -71) + 1, -71), r: 3.6,
     act: () => startDialogue([
@@ -7125,6 +7342,8 @@ const ITEM_INFO = {
   compass: { icon: "🧭", name: "Compass of Wonder", desc: "Points to the nearest undiscovered wonder. Never to chores. Elder Marigold's gift.", usable: true },
   seedling: { icon: "🌱", name: "Seedling (spell)", desc: "Mother Sunflower's creating spell. Use to plant a named flower where you stand. Visit it sometimes!", usable: true },
   wateringCan: { icon: "🪣", name: "Bottomless Watering Can", desc: "Never empties, like visiting. For flowers you plant and friends you water.", usable: true },
+  lift: { icon: "🛗", name: "Lift (spell)", desc: "Elder Skyroot's rising spell. Together, or not at all. Use for a gentle rise of sparkles.", usable: true },
+  leafGlider: { icon: "🍃", name: "Leaf-Glider", desc: "Breeze's gift: a leaf big as a sail, light as a promise. Use to glide on sparkles.", usable: true },
   fireflyLantern: { icon: "🏮", name: "Firefly Lantern", desc: "The Moon Lady's gift. Light that follows kindness. Use for a swirl of fireflies.", usable: true },
   sunbeam: { icon: "☀️", name: "Sunbeam (spell)", desc: "Gardener Frost's gentle sun. Melts what hurry would crack. Use anywhere for warmth.", usable: true },
   kindling: { icon: "🌱", name: "Kindling (spell)", desc: "Make something small and alive, and name it kindly. Use to kindle a tiny sprout friend.", usable: true },
@@ -7144,6 +7363,16 @@ $("panelClose").onclick = closePanel;
 $("panel").addEventListener("click", e => { if (e.target === $("panel")) closePanel(); });
 function useItem(key) {
   if (key === "seedling") { plantSeedling(); showBag(); return; }
+  if (key === "lift") {
+    sparkleBurst(player.position.x, 3.4, player.position.z, 0xffc98a, 90, 2);
+    AudioMagic.sparkle(); toast("🛗 Lift! Sparkles rise around you like a kind elevator. Together, or not at all.");
+    return;
+  }
+  if (key === "leafGlider") {
+    sparkleBurst(player.position.x, 2.8, player.position.z, 0x95d5b2, 90, 2.4);
+    AudioMagic.sparkle(); toast("🍃 Leaf-Glider! A great leaf unfurls and you glide on sparkles, landing softly.");
+    return;
+  }
   if (key === "fireflyLantern") {
     sparkleBurst(player.position.x, 2.6, player.position.z, 0xcdd8ff, 100, 2.4);
     AudioMagic.sparkle(); toast("🏮 Firefly Lantern! Fireflies swirl up and light the way, following kindness.");
@@ -7211,7 +7440,7 @@ function useItem(key) {
 }
 function showBag() {
   const items = Object.entries(ITEM_INFO).filter(([k]) =>
-    k === "seedling" ? S.act4.seedling : k === "dewdropSpell" ? S.act4.dewdropSpell : k === "untangle" ? S.act4.untangle : k === "sunbeam" ? S.act4.sunbeam : k === "kindling" ? S.act4.kindling : k === "fireflyLantern" ? S.act4.fireflyLantern : S.inventory[k] > 0);
+    k === "seedling" ? S.act4.seedling : k === "dewdropSpell" ? S.act4.dewdropSpell : k === "untangle" ? S.act4.untangle : k === "sunbeam" ? S.act4.sunbeam : k === "kindling" ? S.act4.kindling : k === "fireflyLantern" ? S.act4.fireflyLantern : k === "lift" ? S.act4.lift : k === "leafGlider" ? S.act4.leafGlider : S.inventory[k] > 0);
   openPanel("🎒 " + name() + "'s Bag",
     items.length ? `<div class="bag-grid">${items.map(([k, info]) => `
       <div class="bag-item"><div class="ic">${info.icon}</div><div class="nm">${info.name}</div>
@@ -8817,6 +9046,14 @@ function animate() {
               northRefs.starlitShore.starM.opacity =
                 (S.act4.starsReturned ? 0.9 : 0.5) + Math.sin(t * 2.3) * 0.1;
             }
+            if (northRefs.canopyVillage) {
+              const C = northRefs.canopyVillage;
+              C.heart.position.y = 2.6 + Math.sin(t * 1.2) * 0.1;
+              if (S.act4.canopyLanterns) {
+                C.canopyLight.intensity = 56 + Math.sin(t * 1.7) * 7;
+                C.liftG.position.y = Math.sin(t * 0.45) * 1.6 + 1.6;
+              }
+            }
             if (northRefs.forestLantern && S.mended.includes("lantern"))
               northRefs.forestLantern.halo.material.opacity = 0.28 + Math.sin(t * 2.2) * 0.07;
           }
@@ -8955,7 +9192,8 @@ function objectiveTextMain() {
       if (S.act4.m19 < 2) return "🐉 M19: Crystal Cave far west — tell Ember a story, Mend the heart-crystal.";
       if (S.act4.m20 < 2) return "❄️ M20: Frozen Garden far northwest — Gardener Frost, then Mend the sundial.";
       if (S.act4.m21 < 2) return `⭐ M21: Starlit Shore southeast — star-shards ${S.act4.shards.length}/5 for the Moon Lady.`;
-      return "💛 Act IV: Sunflower, hearth, waterfall, Oak, Ember, garden and stars all awake. The canopy still sleeps.";
+      if (S.act4.m22 < 2) return "🏮 M22: Canopy Village east — Elder Skyroot, then Mend the lantern-heart.";
+      return "💛 Act IV heart-places awake. The Great Lantern and the birds' tune remain.";
     }
   }
 }
@@ -8994,9 +9232,9 @@ function showJournal() {
   const heartMax = act4 ? 10 : 7;
   const heart = Math.min(heartMax, heartBase + (act4
     ? (S.act3.m13 >= 2 ? 1 : 0) + 1 + (S.act3.m15 >= 2 ? 1 : 0)
-      + (S.act4.m16 >= 2 ? 1 : 0) + (S.act4.m17 >= 2 ? 1 : 0) + (S.act4.m18 >= 2 ? 1 : 0) + (S.act4.m19 >= 2 ? 1 : 0) + (S.act4.m20 >= 2 ? 1 : 0) + (S.act4.m21 >= 2 ? 1 : 0) : 0));
+      + (S.act4.m16 >= 2 ? 1 : 0) + (S.act4.m17 >= 2 ? 1 : 0) + (S.act4.m18 >= 2 ? 1 : 0) + (S.act4.m19 >= 2 ? 1 : 0) + (S.act4.m20 >= 2 ? 1 : 0) + (S.act4.m21 >= 2 ? 1 : 0) + (S.act4.m22 >= 2 ? 1 : 0) : 0));
   const heartNote = act4
-    ? `Act IV — heart-places in any order. Aurelia 💛 · First Mends 💛 · Mother Sunflower ${S.act3.m15 >= 2 ? "💛" : "🤍"} · Hollow Hearth ${S.act4.m16 >= 2 ? "💛" : "🤍"} · Waterfall ${S.act4.m17 >= 2 ? "💛" : "🤍"} · Oldest Oak ${S.act4.m18 >= 2 ? "💛" : "🤍"} · Ember ${S.act4.m19 >= 2 ? "💛" : "🤍"} · Frozen Garden ${S.act4.m20 >= 2 ? "💛" : "🤍"} · Stars ${S.act4.m21 >= 2 ? "💛" : "🤍"} · the canopy still sleeps.`
+    ? `Act IV — heart-places in any order. Aurelia 💛 · First Mends 💛 · Mother Sunflower ${S.act3.m15 >= 2 ? "💛" : "🤍"} · Hollow Hearth ${S.act4.m16 >= 2 ? "💛" : "🤍"} · Waterfall ${S.act4.m17 >= 2 ? "💛" : "🤍"} · Oldest Oak ${S.act4.m18 >= 2 ? "💛" : "🤍"} · Ember ${S.act4.m19 >= 2 ? "💛" : "🤍"} · Frozen Garden ${S.act4.m20 >= 2 ? "💛" : "🤍"} · Stars ${S.act4.m21 >= 2 ? "💛" : "🤍"} · Canopy ${S.act4.m22 >= 2 ? "💛" : "🤍"}.`
     : "the near kingdom is waking. Far regions still sleep.";
   openPanel("📖 " + name() + "'s Journal",
     `<h3>Quests</h3>${quests.join("")}<h3>Story Pages</h3>${pages}
@@ -9114,5 +9352,5 @@ window.__lastBell = {
   nextDialogue: () => $("bubbleNext").click(),
   choose: i => document.querySelectorAll("#bubbleChoices button")[i]?.click(),
   dialogueText: () => dialogue ? $("bubbleName").textContent + ": " + $("bubbleText").textContent : null,
-  saveNow, wick, wickAnchor, wickFollowStep, resolveCameraBoom, interiorPadAt, promptLabel, isTouchDevice, placeWickAtShoulder, northRefs, act3Stage, m8SuppliesReady, version: "lb00037", chests: CHEST_DEFS, openChest, creatures: CREATURE_TALK, signs: SIGNS, waterAt, get water() { return window.__water; }, aurelia, groveGroup, refreshGroveGate, applyMendVisuals, plantSeedling, wakeMotherSunflower, motherSunflowerDialogue, groveUnlocked, inGrove, wickWaitsAtGap, GROVE, mendTargets, mendPlace, grantBracelet, objectiveText, terrainHeightAt, slopeSpeedFactor, softBound, whisperCount, canRevealName, hiddenCreatures, toggleGlasses, interactables, get openingPhase() { return openingPhase; }, tapBook: tapGlowingBook, enterWorld, showNameBox, openingWatchdogAction, uiOpen, dialogueKeyAction, get namePromptCount() { return namePromptCount; }, get enteringWorld() { return enteringWorld; },
+  saveNow, wick, wickAnchor, wickFollowStep, resolveCameraBoom, interiorPadAt, promptLabel, isTouchDevice, placeWickAtShoulder, northRefs, act3Stage, m8SuppliesReady, version: "lb00038", chests: CHEST_DEFS, openChest, creatures: CREATURE_TALK, signs: SIGNS, waterAt, get water() { return window.__water; }, aurelia, groveGroup, refreshGroveGate, applyMendVisuals, plantSeedling, wakeMotherSunflower, motherSunflowerDialogue, groveUnlocked, inGrove, wickWaitsAtGap, GROVE, mendTargets, mendPlace, grantBracelet, objectiveText, terrainHeightAt, slopeSpeedFactor, softBound, whisperCount, canRevealName, hiddenCreatures, toggleGlasses, interactables, get openingPhase() { return openingPhase; }, tapBook: tapGlowingBook, enterWorld, showNameBox, openingWatchdogAction, uiOpen, dialogueKeyAction, get namePromptCount() { return namePromptCount; }, get enteringWorld() { return enteringWorld; },
 };
