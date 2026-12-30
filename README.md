@@ -361,3 +361,12 @@ her on appropriate outdoor land, persist in the save (legacy Seedling
 flowers migrate in), sway/wander/hop, talk back with visit counts, and are
 recorded in the journal's Book of Creations. S30/S31/S32 complete through
 real creations (S32: 10 designed flowers in one region).
+
+## lb00046 — Desktop Safari boot fix
+Blue screen stuck on "Drawing Lantern Village…": ~90 runtime PointLights
+(one per fairy, one per interior fireplace, quest lights) are baked into
+every Three.js shader, hanging Safari/Metal first-frame compilation.
+Fairies/interiors now glow emissively; zero-intensity lights are hidden
+(not compiled); Desktop Safari / `?plain=1` gets plain mode (no shadows,
+no MSAA, pixel ratio ≤1.25, no preserveDrawingBuffer). On-screen error
+diagnostic + 15s watchdog auto-retry in plain mode.

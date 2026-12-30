@@ -1,10 +1,22 @@
-// The Last Bell of the Listening Kingdom — freeform creation system (lb00045).
+// The Last Bell of the Listening Kingdom — Safari boot fix (lb00046).
 // Terra Engine: vendored Three.js + dual-slot SaveSystem (@terra/engine-state).
 // Clean game code; plain materials only (Desktop Safari lesson from Hell Creek).
 import * as THREE from "three";
 import { SaveSystem } from "@terra/engine-state";
 
 const boot = (s, e) => { try { window.__boot?.(s, e); } catch {} };
+/* lb00046 Desktop Safari fix. Root cause of the blue screen: ~90 runtime
+   PointLights (one per fairy + one per interior fireplace + quest lights).
+   Three.js bakes the light count into every shader; Safari/Metal shader
+   compilation then hangs on the first frame, before boot("ready").
+   Fixes: fairies/interiors use emissive glow, not lights; zero-intensity
+   lights are invisible (not compiled); Desktop Safari (and ?plain=1) gets
+   plain mode — no shadows, no MSAA, capped pixel ratio, no
+   preserveDrawingBuffer (Hell Creek hc00018 lesson). */
+const PLAIN = /[?&]plain=1/.test(location.search)
+  || (/Macintosh/.test(navigator.userAgent) && /Safari\//.test(navigator.userAgent)
+      && !/Chrome|Chromium|Edg\//.test(navigator.userAgent));
+window.__plain = PLAIN;
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -1276,12 +1288,17 @@ const canvas = $("game");
    shadows limited to a near-field map that follows the player, FPS +
    draw-call reporting every version (window.__perf, P key chip). */
 const PERF_BUDGET = { targetFps: 60, minFps: 30, maxDrawCalls: 900,
-  shadowMap: 1024, shadowRadius: 56, cullDistance: 320,
-  pixelRatioTiers: [1.75, 1.35, 1.1, 0.85] };
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  shadowMap: PLAIN ? 512 : 1024, shadowRadius: 56, cullDistance: 320,
+  pixelRatioTiers: PLAIN ? [1.25, 1.1, 0.9, 0.75] : [1.75, 1.35, 1.1, 0.85] };
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: !PLAIN, preserveDrawingBuffer: false });
+} catch (e) { boot("error", e); throw e; }
+canvas.addEventListener("webglcontextlost", e => { e.preventDefault();
+  boot("error", new Error("WebGL context lost — reload with ?plain=1")); });
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, PERF_BUDGET.pixelRatioTiers[0]));
+renderer.shadowMap.enabled = !PLAIN;
+renderer.shadowMap.type = PLAIN ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9fd9f2);
 scene.fog = new THREE.Fog(0xbfe6f5, VIEW.fogNear, VIEW.fogFar);
@@ -1289,7 +1306,7 @@ const camera = new THREE.PerspectiveCamera(55, 1, 0.5, VIEW.cameraFar); // lb000
 
 const hemi = new THREE.HemisphereLight(0xcfefff, 0x8fbf7a, 0.95); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff2cf, 1.9);
-sun.position.set(28, 42, 18); sun.castShadow = true;
+sun.position.set(28, 42, 18); sun.castShadow = !PLAIN;
 sun.shadow.mapSize.set(PERF_BUDGET.shadowMap, PERF_BUDGET.shadowMap);
 sun.shadow.camera.left = -56; sun.shadow.camera.right = 56;
 sun.shadow.camera.top = 56; sun.shadow.camera.bottom = -56; sun.shadow.camera.far = 160;
@@ -1956,7 +1973,7 @@ function makeFairy(look = {}) { // lb00023 varied hosts: old/young, men/women, b
     return pivot;
   };
   const wings = [mkWing(-1, true), mkWing(1, true), mkWing(-1, false), mkWing(1, false)];
-  const glow = new THREE.PointLight(0xffd9ec, 6, 9, 1.8); glow.position.y = 0.2; g.add(glow);
+  if (look.light) { const glow = new THREE.PointLight(0xffd9ec, 6, 9, 1.8); glow.position.y = 0.2; g.add(glow); } // lb00046: emissive wings/halo carry the glow; a light per fairy hung Safari
   if (look.teacup) { // cup + saucer + steam in her right hand
     const cup = new THREE.Group(); cup.position.set(0.1, -0.52, 0.14); armR.add(cup);
     cup.add(mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.03, 14), mat(0xffffff), 0, -0.06, 0, false));
@@ -2537,8 +2554,7 @@ const granny = makeFairy({ dress: 0xe2725b, hair: 0xe8e8f0, glasses: true, teacu
   const fire = mesh(new THREE.ConeGeometry(0.5, 1.15, 14),
     mat(0xffa26b, { transparent: true, opacity: 0.9, emissive: 0xe2725b, emissiveIntensity: 1.6 }), 0, 0.95, 0.62, false);
   fp.add(fire); room.userData.fire = fire;
-  const fireLight = new THREE.PointLight(0xffc98a, 14, 13, 1.8);
-  fireLight.position.set(4.6, 1.6, -4.2); room.add(fireLight);
+  // lb00046: no per-room PointLight (22 rooms hung Safari shader compile); emissive fire + window carry it
   // table + chairs + teapot + honey cakes
   const table = new THREE.Group(); table.position.set(-1.2, 0, -0.6); room.add(table);
   table.add(mesh(new THREE.CylinderGeometry(1.35, 1.35, 0.14, 22), wood, 0, 1.12, 0, true, true));
@@ -3102,8 +3118,7 @@ const ROUTE = [[26, -62], [48, -58], [70, -62], [streamCenterX(-64), -64],
     const fire = mesh(new THREE.ConeGeometry(0.5, 1.15, 14),
       mat(0xffa26b, { transparent: true, opacity: 0.9, emissive: 0xe2725b, emissiveIntensity: 1.6 }), 0, 0.95, 0.62, false);
     fp.add(fire);
-    const fireLight = new THREE.PointLight(0xffc98a, 14, 13, 1.8);
-    fireLight.position.set(4.6, 1.6, -4.2); room.add(fireLight);
+    // lb00046: no per-room PointLight; emissive fire + window carry it
     const table = new THREE.Group(); table.position.set(-1.2, 0, -0.6); room.add(table);
     table.add(mesh(new THREE.CylinderGeometry(1.35, 1.35, 0.14, 22), wood, 0, 1.12, 0, true, true));
     table.add(mesh(new THREE.CylinderGeometry(0.16, 0.3, 1.1, 10), woodDark, 0, 0.55, 0));
@@ -9505,7 +9520,7 @@ window.__perf = perf;
 function applyQualityTier(tier) {
   perf.tier = Math.max(0, Math.min(PERF_BUDGET.pixelRatioTiers.length - 1, tier));
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, PERF_BUDGET.pixelRatioTiers[perf.tier]));
-  renderer.shadowMap.enabled = perf.tier < PERF_BUDGET.pixelRatioTiers.length - 1;
+  renderer.shadowMap.enabled = !PLAIN && perf.tier < PERF_BUDGET.pixelRatioTiers.length - 1;
   scene.traverse(o => { if (o.material) o.material.needsUpdate = true; });
 }
 function perfStep(dt) {
@@ -10922,8 +10937,23 @@ interactables.push({ id: "hazel-chest", label: () => "🎁 Open your treasure ch
 
 refreshHud(); refreshSoundBtn();
 scene.traverse(o => { if (o.isInstancedMesh) o.frustumCulled = false; }); // lb00010 no pop-in
-animate();
-boot("ready");
+/* lb00046 light budget: a PointLight at intensity 0 still compiles into
+   every shader. Hide zero-intensity lights; setting intensity later
+   (quest relights) unhides. Boot shader then carries only lit lights. */
+let bootLights = 0;
+scene.traverse(o => {
+  if (!o.isPointLight) return;
+  let v = o.intensity;
+  Object.defineProperty(o, "intensity", { configurable: true,
+    get: () => v, set: nv => { v = nv; o.visible = nv > 0.001; } });
+  o.visible = v > 0.001;
+  if (o.visible) bootLights++;
+});
+window.__bootLights = bootLights;
+boot("Lighting the lanterns");
+requestAnimationFrame(() => requestAnimationFrame(() => { // let status paint before first-frame shader compile
+  try { animate(); boot("ready"); } catch (e) { boot("error", e); }
+}));
 // Verification / debug handle (headless checks, playtest)
 window.__lastBell = {
   get state() { return S; }, player, camera, scene, renderer,
@@ -10934,5 +10964,5 @@ window.__lastBell = {
   nextDialogue: () => $("bubbleNext").click(),
   choose: i => document.querySelectorAll("#bubbleChoices button")[i]?.click(),
   dialogueText: () => dialogue ? $("bubbleName").textContent + ": " + $("bubbleText").textContent : null,
-  saveNow, wick, wickAnchor, wickFollowStep, resolveCameraBoom, interiorPadAt, promptLabel, isTouchDevice, placeWickAtShoulder, northRefs, act3Stage, m8SuppliesReady, version: "lb00045", chests: CHEST_DEFS, openChest, creatures: CREATURE_TALK, signs: SIGNS, waterAt, get water() { return window.__water; }, aurelia, groveGroup, refreshGroveGate, applyMendVisuals, plantSeedling, openCreator, createFromDraft, creationFlowers, creationCreatures, gardenBest, creationSpot, restoreCreations, wakeMotherSunflower, motherSunflowerDialogue, groveUnlocked, inGrove, wickWaitsAtGap, GROVE, mendTargets, mendPlace, grantBracelet, objectiveText, terrainHeightAt, slopeSpeedFactor, softBound, whisperCount, canRevealName, hiddenCreatures, toggleGlasses, interactables, get openingPhase() { return openingPhase; }, tapBook: tapGlowingBook, enterWorld, showNameBox, openingWatchdogAction, uiOpen, dialogueKeyAction, get namePromptCount() { return namePromptCount; }, get enteringWorld() { return enteringWorld; },
+  saveNow, wick, wickAnchor, wickFollowStep, resolveCameraBoom, interiorPadAt, promptLabel, isTouchDevice, placeWickAtShoulder, northRefs, act3Stage, m8SuppliesReady, version: "lb00046", chests: CHEST_DEFS, openChest, creatures: CREATURE_TALK, signs: SIGNS, waterAt, get water() { return window.__water; }, aurelia, groveGroup, refreshGroveGate, applyMendVisuals, plantSeedling, openCreator, createFromDraft, creationFlowers, creationCreatures, gardenBest, creationSpot, restoreCreations, wakeMotherSunflower, motherSunflowerDialogue, groveUnlocked, inGrove, wickWaitsAtGap, GROVE, mendTargets, mendPlace, grantBracelet, objectiveText, terrainHeightAt, slopeSpeedFactor, softBound, whisperCount, canRevealName, hiddenCreatures, toggleGlasses, interactables, get openingPhase() { return openingPhase; }, tapBook: tapGlowingBook, enterWorld, showNameBox, openingWatchdogAction, uiOpen, dialogueKeyAction, get namePromptCount() { return namePromptCount; }, get enteringWorld() { return enteringWorld; },
 };
