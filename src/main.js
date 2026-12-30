@@ -1,4 +1,4 @@
-// The Last Bell of the Listening Kingdom — M18 Wake the Oldest Oak + M19 Crystal Cave (lb00035).
+// The Last Bell of the Listening Kingdom — M20 Melt the Frozen Garden (lb00036).
 // Terra Engine: vendored Three.js + dual-slot SaveSystem (@terra/engine-state).
 // Clean game code; plain materials only (Desktop Safari lesson from Hell Creek).
 import * as THREE from "three";
@@ -366,6 +366,10 @@ const ENTERABLE_HOUSES = {
        wall: 0xe8f4ff, accent: 0x74c0e8, line: "A visitor, all the way west! Mind the crystals — they chime when they're happy, and they are very happy. Tea? It sings a little. Everything here does, when visited." },
   15: { owner: "Facet", look: { dress: 0xc77dff, hair: 0x33241a, cap: 0x9be7ff, scale: 0.88 }, room: "Facet's crystal cottage", pad: [940, -340], exit: [-314, -176], host: "Facet the Gem-Keeper", chest: "facetRoom", theme: "garden",
        wall: 0xf3e8ff, accent: 0xc77dff, line: "You knocked! Nobody knocks this far west. I keep the cave gems sorted by song. Ember sleeps in the cave — stories are dragon firewood, did you know?" },
+  16: { owner: "Frost", look: { dress: 0xdff4ff, hair: 0xffffff, glasses: true, scale: 1.08 }, room: "Gardener Frost's ice cottage", pad: [1000, -340], exit: [-266, -404], host: "Gardener Frost", chest: "frostRoom", theme: "garden",
+       wall: 0xeaf7ff, accent: 0x74c0e8, line: "Come in, come in — mind the icicles, they drip music when visited. Tea first, garden after. The garden has waited this long; it can wait for tea." },
+  17: { owner: "Holly", look: { dress: 0xe63946, hair: 0x2e5e3a, cap: 0xffffff, scale: 0.85 }, room: "Holly's ice cottage", pad: [1060, -340], exit: [-306, -404], host: "Holly the Snow-Keeper", chest: "hollyRoom", theme: "feast",
+       wall: 0xfff6f0, accent: 0xe63946, line: "A visitor in the Frozen Garden! I keep the snow swept and the cocoa warm. Knock any time — cold houses need warm guests." },
   10: { owner: "Briar", look: { dress: 0x95d5b2, hair: 0x8a5a3c, cap: 0x7a6fc9, scale: 0.82 }, room: "Briar's house", pad: [640, -340], exit: [-18.6, 14.2], host: "Briar the Song-Keeper Boy", chest: "briarRoom", theme: "music",
        wall: 0xfff6e0, accent: 0x7a6fc9, line: "You came in! Nobody comes in. I keep the village songs in jars so they don't fade — listen, this one is almost still humming." },
 };
@@ -425,6 +429,7 @@ const MAP_REGIONS = [
   { id: "grove", name: "Aurelia's Grove", x: 40, z: -1025, r: 34 },
   { id: "crystalcave", name: "Crystal Cave", x: -292, z: -205, r: 52 },
   { id: "oldestoak", name: "The Oldest Oak", x: 18, z: -880, r: 36 },
+  { id: "frozengarden", name: "Frozen Garden", x: -285, z: -430, r: 56 },
 ];
 const regionAt = (x, z) => MAP_REGIONS.find(r => Math.hypot(x - r.x, z - r.z) < r.r) || null;
 /* lb00020 multiple quests active at once: main + side run in parallel,
@@ -484,9 +489,12 @@ function questStates(S) {
       S.act4 && S.act4.heartCrystal ? "Ember is awake and warm. Visit the Crystal Cave west, past the Witchwood."
         : S.act4 && S.act4.m19 === 1 ? "Crystal Cave, far west: tell Ember a story from your Story Pages, then Mend the heart-crystal."
         : "Far west past the Witchwood: Crystal Cave, where a baby dragon sleeps cold. Follow the crystal signs."),
+    q("m20", "❄️ M20 · Melt the Frozen Garden", a3.m14 >= 2, (S.act4 && S.act4.m20 >= 2),
+      S.act4 && S.act4.m20 === 1 ? "Frozen Garden, far northwest: Mend the sundial heart. Sunbeam melts gently, never all at once."
+        : "Far northwest past the Crystal Cave: a garden frozen mid-bloom. Gardener Frost keeps it. Follow the frost signs."),
     q("side-houses", "🏡 Side · Every Door a Welcome", S.questStep >= 1,
-      (side.houses || []).length >= 16,
-      `Visit inside every house in the kingdom. (${(side.houses || []).length}/16)`, true),
+      (side.houses || []).length >= 18,
+      `Visit inside every house in the kingdom. (${(side.houses || []).length}/18)`, true),
     q("side-witch", "🧙 Side · The Witch in the Witchwood", S.questStep >= 4,
       !!side.witch, "Find Mother Bramble's crooked house deep in the western woods.", true),
     q("side-seasons", "🍂 Side · Four Seasons", true,
@@ -740,7 +748,7 @@ const freshState = () => ({
   // lb00016 Act III long road: M8 prepare, M9 first patch, M10 bells
   side: { houses: [], witch: false, fish: {}, housesReward: false, fishReward: false, seasonsSeen: {}, seasonsReward: false }, dayFloat: 0,
   pinnedQuest: "",
-  act4: { choir: false, sunflower: false, seedling: false, planted: [], m16: 0, feast: false, hearth: false, binocular: false, m17: 0, crew: false, waterfall: false, dewdropSpell: false, m18: 0, oldestOak: false, untangle: false, m19: 0, ember: false, heartCrystal: false },
+  act4: { choir: false, sunflower: false, seedling: false, planted: [], m16: 0, feast: false, hearth: false, binocular: false, m17: 0, crew: false, waterfall: false, dewdropSpell: false, m18: 0, oldestOak: false, untangle: false, m19: 0, ember: false, heartCrystal: false, m20: 0, frozenGarden: false, kindling: false, sunbeam: false },
   act3: { m8: 0, supplies: false, hoot: false, ribbon: false,
     m9: 0, rune1: false, fern: false, m10: 0, rune2: false, chimes: false, m11: 0, prints: 0, rune3: false, m12: 0, glasses2: false, m13: 0, m14: 0, m15: 0 },
 });
@@ -793,7 +801,7 @@ if (typeof S.dayFloat !== "number") S.dayFloat = 0;
 if (!Array.isArray(S.side.houses)) S.side.houses = [];
 if (!S.side.fish || typeof S.side.fish !== "object") S.side.fish = {};
 if (typeof S.pinnedQuest !== "string") S.pinnedQuest = "";
-S.act4 = Object.assign({ choir: false, sunflower: false, seedling: false, planted: [], m16: 0, feast: false, hearth: false, binocular: false, m17: 0, crew: false, waterfall: false, dewdropSpell: false, m18: 0, oldestOak: false, untangle: false, m19: 0, ember: false, heartCrystal: false }, S.act4 || {});
+S.act4 = Object.assign({ choir: false, sunflower: false, seedling: false, planted: [], m16: 0, feast: false, hearth: false, binocular: false, m17: 0, crew: false, waterfall: false, dewdropSpell: false, m18: 0, oldestOak: false, untangle: false, m19: 0, ember: false, heartCrystal: false, m20: 0, frozenGarden: false, kindling: false, sunbeam: false }, S.act4 || {});
 if (!Array.isArray(S.act4.planted)) S.act4.planted = [];
 let saveTimer = 0;
 function saveNow() {
@@ -3959,6 +3967,7 @@ function applyMendVisuals() { // lb00033 real visuals (overrides lb00014 stub)
   if (northRefs.daisyChoir) northRefs.daisyChoir.visible = !!(S.act4 && S.act4.choir);
   if (typeof applyAct4Visuals === "function") applyAct4Visuals();
   if (typeof applyAct4Visuals2 === "function") applyAct4Visuals2();
+  if (typeof applyAct4Visuals3 === "function") applyAct4Visuals3();
 }
 { // --- Mother Sunflower, asleep in Rainbow Meadows, face turned down ---
   const mx = -28, mz = -62, my = terrainHeightAt(mx, mz);
@@ -4382,6 +4391,100 @@ function applyAct4Visuals2() {
 }
 applyAct4Visuals2();
 
+/* ================= lb00036: M20 Frozen Garden ========================== */
+function applyAct4Visuals3() {
+  if (northRefs.frozenGarden) northRefs.frozenGarden.apply(!!(S.act4 && S.act4.frozenGarden));
+}
+{
+  expanseSign("frost-path", -300, -300, 3.0, "❄️ Frozen Garden → north, follow the frost flowers",
+    "🪧 The Frost Path Sign", "North across the cold expanse. A garden froze mid-bloom when the visiting stopped. Gardener Frost and Holly keep the ice cottages — knock, warm up, listen.");
+  expanseSign("frozen-garden", -285, -392, 3.1, "❄️ The Frozen Garden — Gardener Frost & Holly",
+    "🪧 The Frozen Garden Sign", "Ice flowers, a sleeping sundial, and two ice cottages. Gentle sun melts what hurry would crack.");
+  const gx = -285, gz = -430, gy = terrainHeightAt(gx, gz);
+  const g = new THREE.Group(); g.position.set(gx, gy, gz); scene.add(g);
+  const snowM = mat(0xf4faff), iceM = mat(0xbfe6ff, { transparent: true, opacity: 0.9, roughness: 0.2 });
+  const groundDisc = mesh(new THREE.CircleGeometry(26, 36), snowM, 0, 0.06, 0, false, true);
+  groundDisc.rotation.x = -Math.PI / 2; g.add(groundDisc);
+  const meltDisc = mesh(new THREE.CircleGeometry(24, 36), mat(0x8fd18f), 0, 0.09, 0, false, true);
+  meltDisc.rotation.x = -Math.PI / 2; meltDisc.visible = false; g.add(meltDisc);
+  // sundial heart
+  const dial = new THREE.Group(); dial.position.set(0, 0, 0); g.add(dial);
+  dial.add(mesh(new THREE.CylinderGeometry(1.1, 1.5, 1.1, 14), mat(0xb8a49a), 0, 0.55, 0, true, true));
+  const dialFaceM = mat(0xd8e4ee, { emissive: 0x445566, emissiveIntensity: 0.2 });
+  const dialFace = mesh(new THREE.CylinderGeometry(1.7, 1.7, 0.22, 24), dialFaceM, 0, 1.2, 0);
+  dial.add(dialFace);
+  const gnomon = mesh(new THREE.ConeGeometry(0.4, 1.5, 4), mat(0xf2c14e, { emissive: 0xcc9426, emissiveIntensity: 0.3 }), 0, 1.95, 0);
+  gnomon.rotation.z = 0.35; dial.add(gnomon);
+  const sunLight = new THREE.PointLight(0xffd98a, 0, 30, 1.7);
+  sunLight.position.set(0, 5, 2); g.add(sunLight);
+  addCollider(gx, gz, 1.8);
+  // ice flower beds: grey-blue frozen -> blooming colour
+  const flowerHeads = [], flowerStems = [];
+  const bloomCols = [0xff8fa3, 0xffd166, 0xc77dff, 0xff6b6b, 0x74c0e8];
+  for (let bed = 0; bed < 5; bed++) {
+    const ba = bed / 5 * Math.PI * 2 + 0.5;
+    const bx = Math.cos(ba) * 11, bz = Math.sin(ba) * 11;
+    const bedDisc = mesh(new THREE.CylinderGeometry(4.4, 4.7, 0.35, 18), iceM, bx, 0.18, bz, false, true);
+    g.add(bedDisc);
+    for (let i = 0; i < 12; i++) {
+      const a = rand(0, 6.28), r = rand(0.6, 3.8);
+      const fx = bx + Math.cos(a) * r, fz = bz + Math.sin(a) * r;
+      const stemM = mat(0x9db8c4);
+      const stem = mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.85, 6), stemM, fx, 0.75, fz, false);
+      g.add(stem); flowerStems.push(stemM);
+      const headM = mat(0xc4d8e8, { emissive: 0x5a7a96, emissiveIntensity: 0.25 });
+      const head = mesh(new THREE.SphereGeometry(0.3, 12, 10), headM, fx, 1.3, fz, false);
+      head.scale.y = 0.75; g.add(head);
+      flowerHeads.push({ m: headM, head, col: bloomCols[(bed + i) % 5], phase: rand(0, 6.28) });
+    }
+  }
+  // frost trees + icicle arch + frozen pond
+  const frostLeafM = mat(0xdff2ff);
+  for (let i = 0; i < 8; i++) {
+    const a = i / 8 * Math.PI * 2 + 0.3;
+    const tx = Math.cos(a) * 19, tz = Math.sin(a) * 19;
+    const trunk = mesh(new THREE.CylinderGeometry(0.3, 0.5, 3.6, 9), mat(0x6b7a8c), tx, 1.8, tz);
+    g.add(trunk);
+    const cone1 = mesh(new THREE.ConeGeometry(1.9, 3.4, 12), frostLeafM, tx, 4.6, tz);
+    const cone2 = mesh(new THREE.ConeGeometry(1.3, 2.6, 12), frostLeafM, tx, 6.4, tz);
+    g.add(cone1, cone2); addCollider(gx + tx, gz + tz, 0.7);
+  }
+  const pond = mesh(new THREE.CircleGeometry(5.5, 26), iceM, 14, 0.12, 13, false, true);
+  pond.rotation.x = -Math.PI / 2; g.add(pond);
+  const pondMelt = mesh(new THREE.CircleGeometry(5.3, 26),
+    mat(0x74c0e8, { transparent: true, opacity: 0.85 }), 14, 0.14, 13, false);
+  pondMelt.rotation.x = -Math.PI / 2; pondMelt.visible = false; g.add(pondMelt);
+  const meltDrops = [];
+  for (let i = 0; i < 10; i++) {
+    const drop = mesh(new THREE.SphereGeometry(0.13, 8, 6),
+      new THREE.MeshBasicMaterial({ color: 0x9be7ff, transparent: true, opacity: 0.8 }),
+      rand(-14, 14), rand(2, 5), rand(-14, 14), false);
+    drop.visible = false; g.add(drop); meltDrops.push({ drop, phase: rand(0, 6.28) });
+  }
+  makeTreasureChest(gx + 16, gz - 12, 0.9, "gardenChest");
+  northRefs.frozenGarden = { g, flowerHeads, flowerStems, dialFaceM, sunLight, meltDisc, pondMelt,
+    frostLeafM, meltDrops, x: gx, z: gz,
+    apply(on) {
+      meltDisc.visible = on; pondMelt.visible = on;
+      snowM.color.setHex(on ? 0xe8f7e8 : 0xf4faff);
+      frostLeafM.color.setHex(on ? 0x57b86b : 0xdff2ff);
+      dialFaceM.color.setHex(on ? 0xffe6a3 : 0xd8e4ee);
+      dialFaceM.emissive.setHex(on ? 0xffb84d : 0x445566);
+      dialFaceM.emissiveIntensity = on ? 1.1 : 0.2;
+      sunLight.intensity = on ? 32 : 0;
+      flowerHeads.forEach(f => {
+        f.m.color.setHex(on ? f.col : 0xc4d8e8);
+        f.m.emissive.setHex(on ? f.col : 0x5a7a96);
+        f.m.emissiveIntensity = on ? 0.55 : 0.25;
+        f.head.scale.setScalar(on ? 1.25 : 1); f.head.scale.y = on ? 0.95 : 0.75;
+      });
+      flowerStems.forEach(m => m.color.setHex(on ? 0x4d9c58 : 0x9db8c4));
+      meltDrops.forEach(d => d.drop.visible = on);
+    } };
+  northRefs.frozenGarden.apply(false);
+}
+applyAct4Visuals3();
+
 /* ---- Hollow + lake + meadow denizens (every creature talkable) ---- */
 function placeDenizen(g, x, z, rotY, hover = 0) {
   g.position.set(x, terrainHeightAt(x, z) + hover, z); g.rotation.y = rotY; scene.add(g);
@@ -4701,11 +4804,11 @@ function noteFishTalk(k) {
 function noteHouseVisit(i) {
   if (!S.side.houses.includes(i)) {
     S.side.houses.push(i);
-    if (S.side.houses.length >= 16 && !S.side.housesReward) {
+    if (S.side.houses.length >= 18 && !S.side.housesReward) {
       S.side.housesReward = true; S.inventory.gold += 50;
       setTimeout(() => toast("🏡 Side quest done: Every Door a Welcome! +50 🪙 gold. Every house in the kingdom knows your knock now.", 5600), 900);
     } else if (S.side.houses.length > 1)
-      setTimeout(() => toast(`🏡 Houses visited: ${S.side.houses.length}/16 — Every Door a Welcome`, 3200), 900);
+      setTimeout(() => toast(`🏡 Houses visited: ${S.side.houses.length}/18 — Every Door a Welcome`, 3200), 900);
     markDirty(); refreshHud();
   }
 }
@@ -5291,7 +5394,7 @@ const CHEST_REWARDS = {
   briarRoom: { gold: 30, gems: 10, songBubble: 1 }, sableRoom: { gold: 40, gems: 12, lanternOil: 1 },
   vetchRoom: { gold: 35, gems: 12, seeds: 2 }, nettleRoom: { gold: 35, gems: 10, honeyCake: 2 },
   silverShore: { gold: 55, gems: 14 }, hollowEast: { gold: 60, gems: 16, starlightJar: 1 },
-  hollowBakery: { gold: 50, gems: 10, honeyCake: 2 }, prismRoom: { gold: 35, gems: 12 }, facetRoom: { gold: 30, gems: 14 }, caveChest: { gold: 60, gems: 20 },
+  hollowBakery: { gold: 50, gems: 10, honeyCake: 2 }, prismRoom: { gold: 35, gems: 12 }, facetRoom: { gold: 30, gems: 14 }, caveChest: { gold: 60, gems: 20 }, frostRoom: { gold: 35, gems: 12 }, hollyRoom: { gold: 30, gems: 10, honeyCake: 1 }, gardenChest: { gold: 55, gems: 18 },
   towerWest: { gold: 60, gems: 14, lanternOil: 1 },
   lakeShore: { gold: 45, gems: 12, starlightJar: 1 },
   expanseHill: { gold: 40, gems: 8, honeyCake: 1 },
@@ -5605,6 +5708,63 @@ if (window.__decorateHouseDoor) window.__decorateHouseDoor(HOUSE_DEFS.length - 1
   facet.g.position.set(-310, terrainHeightAt(-310, -190) + 1.5, -190); scene.add(facet.g);
   denizenIdle.push({ g: facet.g, baseY: facet.g.position.y, phase: 3.4, hover: 1.5 });
   addCollider(-310, -190, 0.6);
+  // lb00036 ice cottages (indices 16-17)
+  const iceCottage = (x, z, rotY, wall, roof) => {
+    const before = HOUSE_DEFS.length;
+    makeHouse(x, z, rotY, wall, roof);
+    const def = HOUSE_DEFS[before];
+    for (let i = 0; i < 7; i++) { // icicles along the eaves
+      const ic = mesh(new THREE.ConeGeometry(0.13, 0.9 + (i % 3) * 0.35, 7),
+        mat(0xbfe6ff, { transparent: true, opacity: 0.9, emissive: 0x74c0e8, emissiveIntensity: 0.35 }),
+        -2.6 + i * 0.87, 3.35, 2.55, false);
+      ic.rotation.x = Math.PI; def.g.add(ic);
+    }
+    const snowCap = mesh(new THREE.BoxGeometry(4.4, 0.35, 5.2), mat(0xffffff), 0, 6.05, 0, false);
+    def.g.add(snowCap);
+    interactables.push(knockFor(def, before));
+    if (window.__decorateHouseDoor) window.__decorateHouseDoor(before);
+    return def;
+  };
+  iceCottage(-270, -410, 0.6, 0xeaf7ff, 0x74c0e8); // Gardener Frost (16)
+  iceCottage(-302, -410, -0.55, 0xfff6f0, 0xe63946); // Holly (17)
+  makeLantern(-286, -404, true);
+  const frost = makeFairy(); frost.g.scale.setScalar(1.1);
+  frost.g.position.set(-278, terrainHeightAt(-278, -420) + 1.8, -420); scene.add(frost.g);
+  denizenIdle.push({ g: frost.g, baseY: frost.g.position.y, phase: 0.7, hover: 1.8 });
+  addCollider(-278, -420, 0.7);
+  const holly = makeFairy(); holly.g.scale.setScalar(0.8);
+  holly.g.position.set(-294, terrainHeightAt(-294, -418) + 1.5, -418); scene.add(holly.g);
+  denizenIdle.push({ g: holly.g, baseY: holly.g.position.y, phase: 2.9, hover: 1.5 });
+  addCollider(-294, -418, 0.6);
+  interactables.push(
+    { id: "gardener-frost", label: () => "💬 Talk to Gardener Frost",
+      pos: () => frost.g.position.clone().add(new THREE.Vector3(0, 1.3, 0)), r: 3.8,
+      act: () => {
+        if (S.act4.frozenGarden) { startDialogue([
+          { who: "Gardener Frost", text: `Smell that, ${name()}? Wet earth and ice flowers blooming. Kindling is yours now — make something small and alive, and name it kindly. Gardens remember their makers.` },
+        ], frost.g.position.clone().add(new THREE.Vector3(0, 2.6, 0))); return; }
+        if (S.act3.m14 >= 2 && S.act4.m20 === 0) { startDialogue([
+          { who: "Gardener Frost", text: `A mystic, in my frozen garden. I'm Gardener Frost. This garden froze mid-bloom the year the visiting stopped — not cursed, ${name()}, just unvisited. Gardens freeze from the outside in.` },
+          { who: "Gardener Frost", text: "The sundial heart sleeps. I teach you Sunbeam: gentle sun, never a blaze. Mend the sundial and the melt comes slow and kind. Will you?", choices: [
+            { label: "❄️ Melt the Frozen Garden", action: () => { S.act4.m20 = 1; S.act4.sunbeam = true; markDirty(); refreshHud();
+              setTimeout(() => questToast("new", "M20 · Melt the Frozen Garden", "Mend the sundial heart. Sunbeam learned.", "Sunbeam ☀️"), 650);
+              return [{ who: "Gardener Frost", text: "Sunbeam is yours. The sundial, centre of the garden. Slow and kind, mystic — ice flowers crack if hurried, like everyone." }]; } },
+          ]}], frost.g.position.clone().add(new THREE.Vector3(0, 2.6, 0))); return; }
+        startDialogue([{ who: "Gardener Frost", text: S.act4.m20 === 1
+          ? "The sundial, centre of the garden. Sunbeam gentle, Mend kind. Holly has cocoa after."
+          : `Gardener Frost, keeper of a garden asleep in ice. Knock on my cottage, warm up, ${name()}. This heart wakes later in the story.` }],
+          frost.g.position.clone().add(new THREE.Vector3(0, 2.6, 0)));
+      } },
+    { id: "holly", label: () => "💬 Talk to Holly the Snow-Keeper",
+      pos: () => holly.g.position.clone().add(new THREE.Vector3(0, 1.0, 0)), r: 3.6,
+      act: () => startDialogue([
+        { who: "Holly the Snow-Keeper", text: `Holly! Snow-keeper, cocoa-warmer, icicle-listener. Knock on my cottage any time, ${name()} — cold houses need warm guests.` },
+        { who: "Holly the Snow-Keeper", text: S.act4.frozenGarden
+          ? "The garden MELTED and bloomed and the pond ripples! I cried into the cocoa. Happy tears. Extra marshmallow tears."
+          : "Gardener Frost knows the melt. Gentle sun, sundial heart, no hurrying the ice flowers. I'll keep the cocoa warm.", choices: [
+          { label: "☕ Cocoa?", lines: [{ who: "Holly the Snow-Keeper", text: "Always cocoa. That's the whole snow-keeper philosophy. Come inside my cottage and I'll prove it." }] },
+        ]}], holly.g.position.clone().add(new THREE.Vector3(0, 2.2, 0))) },
+  );
   interactables.push(
     { id: "prism", label: () => "💬 Talk to Prism the Crystal-Tuner",
       pos: () => prism.g.position.clone().add(new THREE.Vector3(0, 1.2, 0)), r: 3.6,
@@ -6547,6 +6707,32 @@ interactables.push(
         : "A dim heart-crystal in a quiet cave. Later, mystic-to-be. Later." }],
         new THREE.Vector3(-292, terrainHeightAt(-292, -205) + 5, -205));
     } },
+  { id: "sundial", label: () => S.act4.frozenGarden ? "☀️ Bask at the sundial"
+      : S.act4.m20 === 1 ? "✨ Mend the sundial heart (Sunbeam)" : "❄️ Look at the sleeping sundial",
+    pos: () => new THREE.Vector3(-285, terrainHeightAt(-285, -430) + 2, -430), r: 4.4,
+    act: () => {
+      if (S.act4.frozenGarden) { sparkleBurst(-285, terrainHeightAt(-285, -430) + 3, -430, 0xffd98a, 60, 2);
+        AudioMagic.sparkle(); toast("☀️ The sundial ticks warm time. Ice flowers bloom around you, dripping music."); return; }
+      if (S.act4.m20 === 1) {
+        S.act4.frozenGarden = true; S.act4.m20 = 2; S.act4.kindling = true; applyAct4Visuals3();
+        S.inventory.gems += 25;
+        addStoryPage("Gardens Freeze From the Outside In",
+          "The Frozen Garden froze mid-bloom when the visiting stopped. Gardener Frost taught me Sunbeam — gentle sun, never a blaze — and I mended the sundial heart. The melt came slow and kind, and ice flowers bloomed. Frost gave me Kindling: make something small and alive, and name it kindly.");
+        AudioMagic.mendChime(); setTimeout(() => AudioMagic.bell(), 650);
+        sparkleBurst(-285, terrainHeightAt(-285, -430) + 4, -430, 0xffd98a, 150, 3.4);
+        setTimeout(() => questToast("complete", "M20 · Melt the Frozen Garden",
+          "Ice flowers bloom. Kindling learned.", "+25 gems 💎 · Kindling 🌱"), 700);
+        markDirty(); refreshHud(); saveNow();
+        startDialogue([
+          { who: "Wicka “Wick”", text: "IT'S MELTING — slow and kind, look: green under the snow, ice flowers OPENING, the pond rippling. Gardener Frost is pretending not to cry. Kindling is yours, mystic." },
+        ], new THREE.Vector3(-285, terrainHeightAt(-285, -430) + 4.5, -430));
+        return;
+      }
+      startDialogue([{ who: "Wicka “Wick”", text: S.act3.m14 >= 2
+        ? "The sundial heart, asleep in ice. Gardener Frost first — gentle sun is a taught thing."
+        : "A sundial asleep in a frozen garden. Later, mystic-to-be." }],
+        new THREE.Vector3(-285, terrainHeightAt(-285, -430) + 4.5, -430));
+    } },
   { id: "glowcaps", label: () => "💬 Talk to the Glowcap Children",
     pos: () => new THREE.Vector3(157, terrainHeightAt(157, -71) + 1, -71), r: 3.6,
     act: () => startDialogue([
@@ -6737,6 +6923,8 @@ const ITEM_INFO = {
   compass: { icon: "🧭", name: "Compass of Wonder", desc: "Points to the nearest undiscovered wonder. Never to chores. Elder Marigold's gift.", usable: true },
   seedling: { icon: "🌱", name: "Seedling (spell)", desc: "Mother Sunflower's creating spell. Use to plant a named flower where you stand. Visit it sometimes!", usable: true },
   wateringCan: { icon: "🪣", name: "Bottomless Watering Can", desc: "Never empties, like visiting. For flowers you plant and friends you water.", usable: true },
+  sunbeam: { icon: "☀️", name: "Sunbeam (spell)", desc: "Gardener Frost's gentle sun. Melts what hurry would crack. Use anywhere for warmth.", usable: true },
+  kindling: { icon: "🌱", name: "Kindling (spell)", desc: "Make something small and alive, and name it kindly. Use to kindle a tiny sprout friend.", usable: true },
   untangle: { icon: "🪢", name: "Untangle (spell)", desc: "The Oldest Oak's spell. Knots are just roots that forgot the way. Use anywhere for sparkles.", usable: true },
   binocular: { icon: "🔭", name: "Pella's Binocular", desc: "To see far things properly — and it names what it sees. Use anywhere.", usable: true },
   dewdropSpell: { icon: "💧", name: "Dewdrop (spell)", desc: "The River Spirit's water-shaping spell. Use near water for a gentle fountain of sparkles.", usable: true },
@@ -6753,6 +6941,16 @@ $("panelClose").onclick = closePanel;
 $("panel").addEventListener("click", e => { if (e.target === $("panel")) closePanel(); });
 function useItem(key) {
   if (key === "seedling") { plantSeedling(); showBag(); return; }
+  if (key === "sunbeam") {
+    sparkleBurst(player.position.x, 3, player.position.z, 0xffd98a, 90, 2.2);
+    AudioMagic.sparkle(); toast("☀️ Sunbeam! Gentle sun pools around you. Somewhere, something frozen sighs and softens.");
+    return;
+  }
+  if (key === "kindling") {
+    sparkleBurst(player.position.x, 1.6, player.position.z, 0x95d5b2, 90, 1.8);
+    AudioMagic.mendChime(); toast("🌱 Kindling! A tiny sprout friend pops up, stretches, and waves a leaf at you. Name it kindly.");
+    return;
+  }
   if (key === "untangle") {
     sparkleBurst(player.position.x, 2.4, player.position.z, 0x9be7a8, 80, 2);
     AudioMagic.sparkle(); toast("🪢 Untangle! Every knot nearby loosens and remembers the way. Roots approve.");
@@ -6805,7 +7003,7 @@ function useItem(key) {
 }
 function showBag() {
   const items = Object.entries(ITEM_INFO).filter(([k]) =>
-    k === "seedling" ? S.act4.seedling : k === "dewdropSpell" ? S.act4.dewdropSpell : k === "untangle" ? S.act4.untangle : S.inventory[k] > 0);
+    k === "seedling" ? S.act4.seedling : k === "dewdropSpell" ? S.act4.dewdropSpell : k === "untangle" ? S.act4.untangle : k === "sunbeam" ? S.act4.sunbeam : k === "kindling" ? S.act4.kindling : S.inventory[k] > 0);
   openPanel("🎒 " + name() + "'s Bag",
     items.length ? `<div class="bag-grid">${items.map(([k, info]) => `
       <div class="bag-item"><div class="ic">${info.icon}</div><div class="nm">${info.name}</div>
@@ -8392,6 +8590,15 @@ function animate() {
                 C.emberLight.intensity = 18 + Math.sin(t * 5.1) * 4;
               }
             }
+            if (northRefs.frozenGarden && S.act4.frozenGarden) {
+              for (const f of northRefs.frozenGarden.flowerHeads)
+                f.head.rotation.z = Math.sin(t * 1.4 + f.phase) * 0.14;
+              for (const d of northRefs.frozenGarden.meltDrops) {
+                d.drop.position.y = 5 - ((t * 0.5 + d.phase) % 1) * 4.4;
+                d.drop.material.opacity = 0.8 * (1 - ((t * 0.5 + d.phase) % 1));
+              }
+              northRefs.frozenGarden.sunLight.intensity = 30 + Math.sin(t * 1.1) * 5;
+            }
             if (northRefs.forestLantern && S.mended.includes("lantern"))
               northRefs.forestLantern.halo.material.opacity = 0.28 + Math.sin(t * 2.2) * 0.07;
           }
@@ -8528,7 +8735,8 @@ function objectiveTextMain() {
       if (S.act4.m18 < 2 && S.act4.m19 < 2) return "💛 Act IV, any order: M18 Wake the Oldest Oak (ask Old Oak) · M19 Crystal Cave far west (Ember + heart-crystal).";
       if (S.act4.m18 < 2) return "🌳 M18: Mend the Oldest Oak's roots in the Hidden Forest.";
       if (S.act4.m19 < 2) return "🐉 M19: Crystal Cave far west — tell Ember a story, Mend the heart-crystal.";
-      return "💛 Act IV: Sunflower, hearth, waterfall, Oldest Oak and Ember all awake. More heart-places sleep — frozen garden, shore, canopy.";
+      if (S.act4.m20 < 2) return "❄️ M20: Frozen Garden far northwest — Gardener Frost, then Mend the sundial.";
+      return "💛 Act IV: Sunflower, hearth, waterfall, Oldest Oak, Ember and the Frozen Garden all awake. Shore and canopy still sleep.";
     }
   }
 }
@@ -8567,9 +8775,9 @@ function showJournal() {
   const heartMax = act4 ? 10 : 7;
   const heart = Math.min(heartMax, heartBase + (act4
     ? (S.act3.m13 >= 2 ? 1 : 0) + 1 + (S.act3.m15 >= 2 ? 1 : 0)
-      + (S.act4.m16 >= 2 ? 1 : 0) + (S.act4.m17 >= 2 ? 1 : 0) + (S.act4.m18 >= 2 ? 1 : 0) + (S.act4.m19 >= 2 ? 1 : 0) : 0));
+      + (S.act4.m16 >= 2 ? 1 : 0) + (S.act4.m17 >= 2 ? 1 : 0) + (S.act4.m18 >= 2 ? 1 : 0) + (S.act4.m19 >= 2 ? 1 : 0) + (S.act4.m20 >= 2 ? 1 : 0) : 0));
   const heartNote = act4
-    ? `Act IV — heart-places in any order. Aurelia 💛 · First Mends 💛 · Mother Sunflower ${S.act3.m15 >= 2 ? "💛" : "🤍"} · Hollow Hearth ${S.act4.m16 >= 2 ? "💛" : "🤍"} · Waterfall ${S.act4.m17 >= 2 ? "💛" : "🤍"} · Oldest Oak ${S.act4.m18 >= 2 ? "💛" : "🤍"} · Ember ${S.act4.m19 >= 2 ? "💛" : "🤍"} · more regions still sleep.`
+    ? `Act IV — heart-places in any order. Aurelia 💛 · First Mends 💛 · Mother Sunflower ${S.act3.m15 >= 2 ? "💛" : "🤍"} · Hollow Hearth ${S.act4.m16 >= 2 ? "💛" : "🤍"} · Waterfall ${S.act4.m17 >= 2 ? "💛" : "🤍"} · Oldest Oak ${S.act4.m18 >= 2 ? "💛" : "🤍"} · Ember ${S.act4.m19 >= 2 ? "💛" : "🤍"} · Frozen Garden ${S.act4.m20 >= 2 ? "💛" : "🤍"} · more regions still sleep.`
     : "the near kingdom is waking. Far regions still sleep.";
   openPanel("📖 " + name() + "'s Journal",
     `<h3>Quests</h3>${quests.join("")}<h3>Story Pages</h3>${pages}
@@ -8687,5 +8895,5 @@ window.__lastBell = {
   nextDialogue: () => $("bubbleNext").click(),
   choose: i => document.querySelectorAll("#bubbleChoices button")[i]?.click(),
   dialogueText: () => dialogue ? $("bubbleName").textContent + ": " + $("bubbleText").textContent : null,
-  saveNow, wick, wickAnchor, wickFollowStep, resolveCameraBoom, interiorPadAt, promptLabel, isTouchDevice, placeWickAtShoulder, northRefs, act3Stage, m8SuppliesReady, version: "lb00035", chests: CHEST_DEFS, openChest, creatures: CREATURE_TALK, signs: SIGNS, waterAt, get water() { return window.__water; }, aurelia, groveGroup, refreshGroveGate, applyMendVisuals, plantSeedling, wakeMotherSunflower, motherSunflowerDialogue, groveUnlocked, inGrove, wickWaitsAtGap, GROVE, mendTargets, mendPlace, grantBracelet, objectiveText, terrainHeightAt, slopeSpeedFactor, softBound, whisperCount, canRevealName, hiddenCreatures, toggleGlasses, interactables, get openingPhase() { return openingPhase; }, tapBook: tapGlowingBook, enterWorld, showNameBox, openingWatchdogAction, uiOpen, dialogueKeyAction, get namePromptCount() { return namePromptCount; }, get enteringWorld() { return enteringWorld; },
+  saveNow, wick, wickAnchor, wickFollowStep, resolveCameraBoom, interiorPadAt, promptLabel, isTouchDevice, placeWickAtShoulder, northRefs, act3Stage, m8SuppliesReady, version: "lb00036", chests: CHEST_DEFS, openChest, creatures: CREATURE_TALK, signs: SIGNS, waterAt, get water() { return window.__water; }, aurelia, groveGroup, refreshGroveGate, applyMendVisuals, plantSeedling, wakeMotherSunflower, motherSunflowerDialogue, groveUnlocked, inGrove, wickWaitsAtGap, GROVE, mendTargets, mendPlace, grantBracelet, objectiveText, terrainHeightAt, slopeSpeedFactor, softBound, whisperCount, canRevealName, hiddenCreatures, toggleGlasses, interactables, get openingPhase() { return openingPhase; }, tapBook: tapGlowingBook, enterWorld, showNameBox, openingWatchdogAction, uiOpen, dialogueKeyAction, get namePromptCount() { return namePromptCount; }, get enteringWorld() { return enteringWorld; },
 };

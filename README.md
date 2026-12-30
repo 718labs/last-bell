@@ -300,7 +300,7 @@ Verify: `node tests/lb00018-harness.mjs`.
 - Harness tests/lb00033-harness.mjs (22) + boot-test (23). Visual feel
   unproven headless. Close/reopen to update.
 
-## lb00035 — M18 Wake the Oldest Oak + M19 Crystal Cave
+## lb00036 — M20 Melt the Frozen Garden
 - M16: Bram asks (Act IV) -> Old Morel's feast recipe -> 2 lantern oil ->
   Mend hearth beside bakery: flames, smoke, feast table (Village+Hollow),
   warm light. Pella gives binocular (usable, names nearest/farthest
@@ -310,4 +310,4 @@ Verify: `node tests/lb00018-harness.mjs`.
   foam, mist light), koi leap, River Spirit talkable, Dewdrop spell
   (usable), +25 gems, Story Page. Any order vs M15/M16.
 - Journal/objective/Kingdom Heart track M16/M17; visuals restore on
-  load/slot switch. Harness tests/lb00035-harness.mjs (16) + boot (23).
+  load/slot switch. Harness tests/lb00036-harness.mjs (16) + boot (23).

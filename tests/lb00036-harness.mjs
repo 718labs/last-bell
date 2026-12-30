@@ -1,0 +1,20 @@
+// lb00036 harness: M20 Frozen Garden.
+import { readFileSync } from "node:fs";
+const main = readFileSync(new URL("../src/main.js", import.meta.url), "utf8");
+let pass = 0, fail = 0;
+const ck = (n, c) => { if (c) pass++; else { fail++; console.log("FAIL", n); } };
+ck("version", main.includes('version: "lb00036"'));
+ck("map region", main.includes('"Frozen Garden"'));
+ck("state", main.includes("m20: 0, frozenGarden: false, kindling: false, sunbeam: false"));
+ck("houses 18", main.includes("length >= 18"));
+ck("ice cottages", main.includes("iceCottage(-270, -410") && main.includes("iceCottage(-302, -410"));
+ck("enterable frost holly", main.includes('owner: "Frost"') && main.includes('owner: "Holly"'));
+ck("frost asks sunbeam", main.includes("Melt the Frozen Garden") && main.includes("S.act4.sunbeam = true"));
+ck("sundial mend kindling", main.includes("S.act4.kindling = true") && main.includes("Gardens Freeze From the Outside In"));
+ck("bloom apply", main.includes("meltDisc.visible = on"));
+ck("signs", main.includes("frost-path") && main.includes("frozen-garden"));
+ck("spells usable", main.includes('key === "sunbeam"') && main.includes('key === "kindling"'));
+ck("restore", main.includes("applyAct4Visuals3();"));
+ck("objective", main.includes("M20: Frozen Garden far northwest"));
+console.log(`lb00036-harness: ${pass}/${pass + fail} passed`);
+process.exit(fail ? 1 : 0);
