@@ -1,4 +1,4 @@
-// The Last Bell of the Listening Kingdom — M13 Aurelia (lb00032).
+// The Last Bell of the Listening Kingdom — M14 First Mends + M15 Mother Sunflower (lb00033).
 // Terra Engine: vendored Three.js + dual-slot SaveSystem (@terra/engine-state).
 // Clean game code; plain materials only (Desktop Safari lesson from Hell Creek).
 import * as THREE from "three";
@@ -455,6 +455,13 @@ function questStates(S) {
     q("m13", a2.m7 >= 2 ? "🦄 M13 · Aurelia" : "🦄 M13 · The First Listener",
       a3.m12 >= 2, a3.m13 >= 2,
       "Through Fern's gap, alone — Wick waits with Fern. Enter the grove and listen."),
+    q("m14", "✨ M14 · First Mends", a3.m13 >= 2, a3.m14 >= 2,
+      a3.m14 === 1 ? "All three mended. Return to Aurelia in the grove and tell her."
+        : `Mend three faded places on the road home: sleepy sapling, dark forest lantern, faded flower arch. (${(S.mended || []).length}/3)`),
+    q("m15", "🌻 M15 · Wake the Mother Sunflower", a3.m14 >= 2, a3.m15 >= 2,
+      (S.act4 && S.act4.choir)
+        ? "The daisy choir is singing in Rainbow Meadows. Mend the Mother Sunflower awake."
+        : "Rainbow Meadows: ask Dai, Zia & Sy to sing the daisy choir, then Mend the Mother Sunflower."),
     q("side-houses", "🏡 Side · Every Door a Welcome", S.questStep >= 1,
       (side.houses || []).length >= 14,
       `Visit inside every house in the kingdom. (${(side.houses || []).length}/14)`, true),
@@ -628,7 +635,9 @@ const SLOT_COUNT = 3;
 function slotProgressLabel(st) {
   if (!st || !st.started) return "Not started";
   const a3 = st.act3 || {}, a2 = st.act2 || {};
-  if (a3.m13 >= 2) return "M13 · Aurelia — Mend learned";
+  if (a3.m15 >= 2) return "Act IV · Mother Sunflower awake";
+  if (a3.m14 >= 2) return "M15 · Wake the Mother Sunflower";
+  if (a3.m13 >= 2) return "M14 · First Mends";
   if (a3.m12 >= 2) return "M13 · Aurelia";
   if (a3.m11 >= 2) return "M12 · The Hidden Forest";
   if (a3.m10 >= 2) return "M11 · The Silver Hoofprints";
@@ -684,7 +693,7 @@ const freshState = () => ({
   petalsCollected: [], fountainRepaired: false, chestOpened: false,
   inventory: { gems: 0, gold: 0, moonpetal: 0, honeyCake: 0, starlightJar: 0, bracelet: 0,
     magicGlasses: 0, dewdrop: 0, clover: 0, apple: 0, songBubble: 0, lostPage: 0, meadowMap: 0,
-    lanternOil: 0, carrot: 0, seeds: 0, mapFragment: 0, compass: 0, questRibbon: 0, heartglow: 0 },
+    lanternOil: 0, wateringCan: 0, carrot: 0, seeds: 0, mapFragment: 0, compass: 0, questRibbon: 0, heartglow: 0 },
   storyPages: [],
   // Aurelia arc: 0 locked,1 ask around/help/clues/journey,2 deep forest,
   // 3 talk Aurelia,4 bracelet/Mend (legacy),5 mend 3,6 return,7 done.
@@ -709,8 +718,9 @@ const freshState = () => ({
   // lb00016 Act III long road: M8 prepare, M9 first patch, M10 bells
   side: { houses: [], witch: false, fish: {}, housesReward: false, fishReward: false, seasonsSeen: {}, seasonsReward: false }, dayFloat: 0,
   pinnedQuest: "",
+  act4: { choir: false, sunflower: false, seedling: false, planted: [] },
   act3: { m8: 0, supplies: false, hoot: false, ribbon: false,
-    m9: 0, rune1: false, fern: false, m10: 0, rune2: false, chimes: false, m11: 0, prints: 0, rune3: false, m12: 0, glasses2: false, m13: 0 },
+    m9: 0, rune1: false, fern: false, m10: 0, rune2: false, chimes: false, m11: 0, prints: 0, rune3: false, m12: 0, glasses2: false, m13: 0, m14: 0, m15: 0 },
 });
 let S = Object.assign(freshState(), saveSystem.load() || {});
 S.inventory = Object.assign(freshState().inventory, S.inventory);
@@ -753,7 +763,7 @@ if (S.journey.questKnown && S.act2.m7 < 2) { // already heard the name: never re
 }
 if (!Array.isArray(S.act2.houses)) S.act2.houses = [];
 S.act3 = Object.assign({ m8: 0, supplies: false, hoot: false, ribbon: false,
-  m9: 0, rune1: false, fern: false, m10: 0, rune2: false, chimes: false, m11: 0, prints: 0, rune3: false, m12: 0, glasses2: false, m13: 0 }, S.act3 || {});
+  m9: 0, rune1: false, fern: false, m10: 0, rune2: false, chimes: false, m11: 0, prints: 0, rune3: false, m12: 0, glasses2: false, m13: 0, m14: 0, m15: 0 }, S.act3 || {});
 if (S.fountainRepaired) S.act2.wickJoined = true; // Wick retro-fit (bible 12.7)
 if (S.act3.m10 >= 2 && S.act3.m11 === 0) S.act3.m11 = 1; // lb00022 M11 opens
 S.side = Object.assign({ houses: [], witch: false, fish: {}, housesReward: false, fishReward: false, seasonsSeen: {}, seasonsReward: false }, S.side || {});
@@ -761,6 +771,8 @@ if (typeof S.dayFloat !== "number") S.dayFloat = 0;
 if (!Array.isArray(S.side.houses)) S.side.houses = [];
 if (!S.side.fish || typeof S.side.fish !== "object") S.side.fish = {};
 if (typeof S.pinnedQuest !== "string") S.pinnedQuest = "";
+S.act4 = Object.assign({ choir: false, sunflower: false, seedling: false, planted: [] }, S.act4 || {});
+if (!Array.isArray(S.act4.planted)) S.act4.planted = [];
 let saveTimer = 0;
 function saveNow() {
   const inInt = inAnyInterior(player.position.x, player.position.z);
@@ -2273,7 +2285,7 @@ const granny = makeFairy({ dress: 0xe2725b, hair: 0xe8e8f0, glasses: true, teacu
    grove visuals, no interactable — nothing to see from anywhere reachable. */
 const aurelia = null; // lb00032: real Aurelia built in the grove (northRefs.aurelia), gated by M12
 const mendTargets = [];
-function applyMendVisuals() {}
+/* applyMendVisuals: real implementation with mend targets (lb00033) */
 buildOffset = null;
 refreshPickups();
 
@@ -3821,6 +3833,195 @@ function refreshGroveGate() { // M12 done: trunks lean aside, grove revealed
 }
 refreshGroveGate();
 
+/* ================= lb00033: M14 First Mends + M15 Mother Sunflower ======
+   Three faded places on the road home (sapling at grove edge, dark lantern
+   deep in the hidden forest, faded flower arch at the forest entrance),
+   each with a named Mend prompt and a visible waking. Then Act IV opens:
+   Wake the Mother Sunflower in Rainbow Meadows via Mend + daisy choir
+   (no Raincall dependency). Reward: Seedling spell. */
+{
+  // --- sleepy sapling at the grove's edge ---
+  const sx = 33, sz = -1004, sy = terrainHeightAt(sx, sz);
+  const sap = new THREE.Group(); sap.position.set(sx, sy, sz); groveGroup.add(sap);
+  const sapTrunkM = mat(0x8b8d90), sapLeafM = mat(0x9aa8a0);
+  const sapTrunk = mesh(new THREE.CylinderGeometry(0.14, 0.26, 2.2, 10), sapTrunkM, 0, 1.1, 0);
+  sapTrunk.rotation.z = 0.16; sap.add(sapTrunk); // drooping
+  const sapCanopy = new THREE.Group(); sapCanopy.position.set(0.35, 2.5, 0); sap.add(sapCanopy);
+  for (let i = 0; i < 5; i++) {
+    const a = i / 5 * Math.PI * 2;
+    const blob = mesh(new THREE.SphereGeometry(0.62, 14, 12), sapLeafM,
+      Math.cos(a) * 0.55, (i === 0 ? 0.45 : 0), Math.sin(a) * 0.55);
+    blob.scale.y = 0.75; sapCanopy.add(blob);
+  }
+  const sapBlossom = new THREE.Group(); sapCanopy.add(sapBlossom);
+  for (let i = 0; i < 12; i++) {
+    const a = rand(0, Math.PI * 2);
+    sapBlossom.add(mesh(new THREE.SphereGeometry(0.11, 8, 6),
+      mat(0xffc2d4, { emissive: 0xe87aa8, emissiveIntensity: 0.5 }),
+      Math.cos(a) * rand(0.5, 1.0), rand(-0.1, 0.7), Math.sin(a) * rand(0.5, 1.0), false));
+  }
+  sapBlossom.visible = false; addCollider(sx, sz, 0.55);
+  mendTargets.push({ id: "sapling", name: "the sleepy sapling", x: sx, y: sy + 2.2, z: sz, r: 4.2,
+    apply(on) {
+      sapTrunkM.color.setHex(on ? 0x8a6248 : 0x8b8d90);
+      sapLeafM.color.setHex(on ? 0x57b86b : 0x9aa8a0);
+      sapLeafM.emissive = new THREE.Color(on ? 0x2f7d4f : 0x000000);
+      sapLeafM.emissiveIntensity = on ? 0.35 : 0;
+      sapTrunk.rotation.z = on ? 0.02 : 0.16;
+      sap.scale.setScalar(on ? 1.35 : 1);
+      sapBlossom.visible = on;
+    } });
+  // --- dark forest lantern deep in the hidden forest ---
+  const lx = 57, lz = -902, ly = terrainHeightAt(lx, lz);
+  const lan = new THREE.Group(); lan.position.set(lx, ly, lz); lan.rotation.y = 2.8; scene.add(lan);
+  lan.add(mesh(new THREE.CylinderGeometry(0.13, 0.2, 3.4, 10), mat(0x5d4630), 0, 1.7, 0));
+  const arm = mesh(new THREE.CylinderGeometry(0.07, 0.07, 1.5, 8), mat(0x5d4630), 0.65, 3.3, 0);
+  arm.rotation.z = Math.PI / 2; lan.add(arm);
+  const lampG = new THREE.Group(); lampG.position.set(1.3, 2.85, 0); lan.add(lampG);
+  lampG.add(mesh(new THREE.ConeGeometry(0.52, 0.45, 12), mat(0x4a7a8c), 0, 0.48, 0));
+  const lampBulbM = mat(0x8b948e, { emissive: 0x222222, emissiveIntensity: 0.1 });
+  const lampBulb = mesh(new THREE.SphereGeometry(0.4, 16, 12), lampBulbM, 0, 0, 0, false);
+  lampBulb.scale.y = 1.2; lampG.add(lampBulb);
+  lampG.add(mesh(new THREE.TorusGeometry(0.42, 0.045, 8, 18), mat(0x6b4a36), 0, -0.5, 0, false))
+    .children;
+  const lampLight = new THREE.PointLight(0xffc65c, 0, 18, 1.7);
+  lampLight.position.set(0, 0, 0); lampG.add(lampLight);
+  const lampHalo = mesh(new THREE.SphereGeometry(1.15, 16, 12),
+    new THREE.MeshBasicMaterial({ color: 0xffd98a, transparent: true, opacity: 0,
+      blending: THREE.AdditiveBlending, depthWrite: false }), 0, 0, 0, false);
+  lampG.add(lampHalo); addCollider(lx, lz, 0.5);
+  mendTargets.push({ id: "lantern", name: "the dark forest lantern", x: lx + 1.3, y: ly + 2.85, z: lz, r: 4.4,
+    apply(on) {
+      lampBulbM.color.setHex(on ? 0xffe6a3 : 0x8b948e);
+      lampBulbM.emissive.setHex(on ? 0xffc65c : 0x222222);
+      lampBulbM.emissiveIntensity = on ? 2.2 : 0.1;
+      lampLight.intensity = on ? 26 : 0;
+      lampHalo.material.opacity = on ? 0.32 : 0;
+    } });
+  northRefs.forestLantern = { g: lan, lampG, halo: lampHalo };
+  // --- faded flower arch at the hidden-forest entrance ---
+  const ax = 64, az = -738, ay = terrainHeightAt(ax, az);
+  const arch = new THREE.Group(); arch.position.set(ax, ay, az); scene.add(arch);
+  const vineM = mat(0x8fa39a);
+  [-1, 1].forEach(s => {
+    const post = mesh(new THREE.CylinderGeometry(0.22, 0.34, 5.6, 10), mat(0x75513c), s * 3.1, 2.8, 0);
+    post.rotation.z = s * -0.1; arch.add(post); addCollider(ax + s * 3.1, az, 0.65);
+  });
+  const arcMesh = mesh(new THREE.TorusGeometry(3.15, 0.3, 10, 28, Math.PI), vineM, 0, 5.4, 0);
+  arch.add(arcMesh);
+  const archFlowers = new THREE.Group(); arch.add(archFlowers);
+  const archCols = [0xff8fa3, 0xffd166, 0xc77dff, 0xffffff, 0xffa26b];
+  const archHeads = [];
+  for (let i = 0; i < 22; i++) {
+    const a = (i / 21) * Math.PI;
+    const fx = Math.cos(a) * 3.15, fy = 5.4 + Math.sin(a) * 3.15;
+    const head = mesh(new THREE.SphereGeometry(0.3, 12, 10), mat(0xaab3ad), fx, fy, rand(-0.25, 0.25), false);
+    head.scale.set(1, 0.65, 1); archFlowers.add(head); archHeads.push(head);
+    const leaf = mesh(new THREE.SphereGeometry(0.34, 10, 8), vineM, fx * 1.02, fy - 0.3, -0.2, false);
+    leaf.scale.set(1.3, 0.35, 0.7); archFlowers.add(leaf);
+  }
+  mendTargets.push({ id: "arch", name: "the faded flower arch", x: ax, y: ay + 3.2, z: az, r: 5.2,
+    apply(on) {
+      vineM.color.setHex(on ? 0x4fae5f : 0x8fa39a);
+      archHeads.forEach((h, i) => {
+        h.material = mat(on ? archCols[i % 5] : 0xaab3ad,
+          on ? { emissive: archCols[i % 5], emissiveIntensity: 0.4 } : {});
+        h.scale.setScalar(on ? 1.25 : 1); h.scale.y = on ? 0.8 : 0.65;
+      });
+    } });
+  northRefs.flowerArch = { g: arch };
+}
+function applyMendVisuals() { // lb00033 real visuals (overrides lb00014 stub)
+  for (const t of mendTargets) t.apply(S.mended.includes(t.id));
+  if (northRefs.motherSunflower) northRefs.motherSunflower.apply(!!(S.act4 && S.act4.sunflower));
+  if (northRefs.daisyChoir) northRefs.daisyChoir.visible = !!(S.act4 && S.act4.choir);
+}
+{ // --- Mother Sunflower, asleep in Rainbow Meadows, face turned down ---
+  const mx = -28, mz = -62, my = terrainHeightAt(mx, mz);
+  const g = new THREE.Group(); g.position.set(mx, my, mz); g.rotation.y = 0.9; scene.add(g);
+  const stemM = mat(0x7a9a72);
+  let px = 0, py = 0;
+  for (let i = 0; i < 5; i++) { // curved joined stem
+    const seg = mesh(new THREE.CylinderGeometry(0.34 - i * 0.04, 0.4 - i * 0.04, 1.5, 12),
+      stemM, px, py + 0.72, 0);
+    seg.rotation.z = -0.09 * i; g.add(seg); px += 0.13 * i * 0.4; py += 1.38;
+  }
+  [-1, 1].forEach((s, i) => {
+    const leaf = mesh(new THREE.SphereGeometry(1.05, 16, 12), stemM, s * 1.15, 1.6 + i * 1.7, 0.2);
+    leaf.scale.set(1.5, 0.22, 0.85); leaf.rotation.z = s * 0.5; g.add(leaf);
+  });
+  const headG = new THREE.Group(); headG.position.set(px + 0.25, py + 0.55, 0); g.add(headG);
+  const petalM = mat(0xc9b458, { emissive: 0x8a6a20, emissiveIntensity: 0.08 });
+  const petals = [];
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2;
+    const p = mesh(new THREE.SphereGeometry(0.85, 14, 10), petalM,
+      Math.cos(a) * 1.85, Math.sin(a) * 1.85, -0.25, false);
+    p.scale.set(1.55, 0.55, 0.28); p.rotation.z = a; headG.add(p); petals.push(p);
+  }
+  const faceM = mat(0x8a6238, { roughness: 0.9 });
+  const face = mesh(new THREE.SphereGeometry(1.55, 26, 20), faceM, 0, 0, 0);
+  face.scale.set(1, 1, 0.55); headG.add(face);
+  for (let i = 0; i < 26; i++) { // seeds
+    const a = rand(0, Math.PI * 2), r = Math.sqrt(Math.random()) * 1.25;
+    headG.add(mesh(new THREE.SphereGeometry(0.09, 8, 6), mat(0x6b4a26),
+      Math.cos(a) * r, Math.sin(a) * r, 0.78, false));
+  }
+  const eyesOpen = new THREE.Group(), eyesShut = new THREE.Group();
+  [-1, 1].forEach(s => {
+    const eye = mesh(new THREE.SphereGeometry(0.17, 14, 12), mat(0x33241a), s * 0.55, 0.32, 0.82, false);
+    eyesOpen.add(eye);
+    eyesOpen.add(mesh(new THREE.SphereGeometry(0.06, 8, 6),
+      new THREE.MeshBasicMaterial({ color: 0xffffff }), s * 0.6, 0.4, 0.96, false));
+    const shut = mesh(new THREE.TorusGeometry(0.2, 0.045, 8, 16, Math.PI), mat(0x4a3226),
+      s * 0.55, 0.36, 0.84, false);
+    shut.rotation.z = Math.PI; eyesShut.add(shut);
+    const cheek = mesh(new THREE.SphereGeometry(0.26, 12, 10),
+      mat(0xffa26b, { transparent: true, opacity: 0.8 }), s * 0.95, -0.28, 0.72, false);
+    cheek.scale.set(1, 0.65, 0.4); headG.add(cheek);
+  });
+  headG.add(eyesOpen, eyesShut);
+  const smile = mesh(new THREE.TorusGeometry(0.42, 0.06, 8, 20, Math.PI), mat(0x4a3226), 0, -0.42, 0.84, false);
+  smile.rotation.z = Math.PI; headG.add(smile);
+  const glowLight = new THREE.PointLight(0xffd166, 0, 22, 1.7);
+  glowLight.position.set(0, 0.5, 2.2); headG.add(glowLight);
+  addCollider(mx, mz, 1.1);
+  // daisy choir ring (appears when Dai/Zia/Sy agree to sing her awake)
+  const choir = new THREE.Group(); choir.position.set(mx, my, mz); scene.add(choir);
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    const f = makeFlower(mx + Math.cos(a) * 4.6, mz + Math.sin(a) * 4.6, 1.5, 0xffffff, 0xffd166);
+    choir.attach(f.g);
+  }
+  choir.visible = false;
+  northRefs.daisyChoir = choir;
+  // in-world sign
+  const sg = new THREE.Group(); sg.position.set(mx + 5.5, terrainHeightAt(mx + 5.5, mz + 4), mz + 4);
+  sg.rotation.y = 2.6; scene.add(sg);
+  sg.add(mesh(new THREE.CylinderGeometry(0.09, 0.13, 2.0, 9), mat(0x6b4a36), 0, 1.0, 0));
+  const board = makeSignBoard("mother-sunflower", "🌻 Mother Sunflower — she dreams of morning",
+    { boardH: 1.0, maxBoardW: 5.6 });
+  board.position.set(0, 2.45, 0.24); sg.add(board); addCollider(mx + 5.5, mz + 4, 0.4);
+  expanseSigns.push({ id: "sign-mother-sunflower", x: mx + 5.5, z: mz + 4,
+    y: terrainHeightAt(mx + 5.5, mz + 4), title: "🪧 The Mother Sunflower Sign",
+    text: "🌻 Mother Sunflower — she dreams of morning",
+    extra: "She used to turn with the bell like sunlight, so every flower knew which way was morning. Nobody has sung her awake in a long time. Daisies remember the tune, though." });
+  northRefs.motherSunflower = { g, headG, petals, eyesOpen, eyesShut, glowLight, x: mx, z: mz,
+    apply(on) {
+      headG.rotation.x = on ? 0.12 : 0.95; // face down asleep -> lifted awake
+      petalM.color.setHex(on ? 0xffd166 : 0xc9b458);
+      petalM.emissive.setHex(on ? 0xe8a820 : 0x8a6a20);
+      petalM.emissiveIntensity = on ? 0.55 : 0.08;
+      stemM.color.setHex(on ? 0x4fae5f : 0x7a9a72);
+      faceM.color.setHex(on ? 0xa8743c : 0x8a6238);
+      eyesOpen.visible = on; eyesShut.visible = !on;
+      glowLight.intensity = on ? 30 : 0;
+      petals.forEach(p => p.scale.set(on ? 1.75 : 1.55, on ? 0.62 : 0.55, 0.28));
+    } };
+  northRefs.motherSunflower.apply(false);
+}
+applyMendVisuals();
+
 /* ---- Hollow + lake + meadow denizens (every creature talkable) ---- */
 function placeDenizen(g, x, z, rotY, hover = 0) {
   g.position.set(x, terrainHeightAt(x, z) + hover, z); g.rotation.y = rotY; scene.add(g);
@@ -4229,6 +4430,36 @@ function aureliaDialogue() {
       ] },
     ];
   }
+  if (S.act3.m14 === 1) return [
+    { who, text: `I felt each one wake, ${name()}. The sapling remembering green. The lantern breathing light into the trees. The arch blooming pink and gold. Do you understand now what the bracelet really does?` },
+    { who, text: "It does nothing alone. It only lends your listening a pair of hands. Mending is just listening with your hands — and you, brave reader, have very kind hands.", choices: [
+      { label: "Tell her everything 🦄", action: () => {
+          S.act3.m14 = 2; S.aureliaStep = 7;
+          S.inventory.gems += 30; S.inventory.gold += 20; S.inventory.honeyCake += 2;
+          addStoryPage("Listening With Your Hands",
+            "Mending is just listening with your hands. The sapling, the lantern, and the arch woke because someone stopped to hear them first. The kingdom was never broken. It was unheard.");
+          sparkleBurst(player.position.x, 2.4, player.position.z, 0xffd166, 110, 2.8);
+          AudioMagic.groveSwell(); setTimeout(() => AudioMagic.bell(), 1100);
+          setTimeout(() => questToast("complete", "M14 · First Mends",
+            "Act IV is open: heart-places in any order. The Kingdom Heart shows in full in your journal.",
+            "+30 gems 💎 · +20 gold 🪙 · 2 Honey Cakes 🍰"), 800);
+          setTimeout(() => questToast("new", "M15 · Wake the Mother Sunflower",
+            "Rainbow Meadows: ask Dai, Zia & Sy to sing the daisy choir, then Mend her awake."), 5600);
+          markDirty(); refreshHud(); saveNow();
+          return [
+            { who, text: "Take these, with my thanks — pieces of lost light, for the road ahead. Act IV is yours now, mystic: every region has a heart-place, and they may be woken in any order. Begin where your heart leans." },
+            { who, text: "The Mother Sunflower sleeps in Rainbow Meadows, face turned down, dreaming of morning. The daisy sisters remember her waking tune. Mend plus a choir, brave reader — no rain required, only company." },
+          ];
+        } },
+    ] },
+  ];
+  if (S.act3.m14 < 2) {
+    const left = mendTargets.filter(t => !S.mended.includes(t.id)).map(t => t.name).join(", ");
+    return [
+      { who, text: `The bracelet suits you, ${name()}. It glows near a place that is ready to be remembered.` },
+      { who, text: `Still faded, still waiting on the road home: ${left}. Walk up to each one, listen a moment, then Mend. ${S.mended.length} of 3 are awake again. Then come back and tell me everything.` },
+    ];
+  }
   return [
     { who, text: `Welcome back to the grove, ${name()}. The koi have been practicing their rainbow. The sapling at the grove's edge asks after you — it is very proud of knowing a mystic.` },
     { who, text: "The bell still waits, and so do the other regions. Mend what you find, listen to everyone, and the song will find its way home — one small place at a time. Come and visit whenever you like. Visiting is the whole spell, after all." },
@@ -4271,13 +4502,17 @@ function mendPlace(target) {
   sparkleBurst(target.x, target.y, target.z, 0xffd166, 110, 2.8);
   sparkleBurst(target.x, target.y - 0.8, target.z, 0xff8fa3, 70, 2.4);
   AudioMagic.mendChime(); setTimeout(() => AudioMagic.bell(), 650);
-  if (S.mended.length >= 3 && S.aureliaStep === 5) {
-    S.aureliaStep = 6;
-    setTimeout(() => toast("✨✨✨ All three places mended!<br>🦄 Return to Aurelia in the hidden grove.", 5200), 700);
+  const wakes = { sapling: "leaves uncurl, blossom opens — remembering green",
+    lantern: "warm light breathes out into the trees again",
+    arch: "flowers open all along the arch, pink and gold" }[target.id] || "it wakes";
+  if (S.mended.length >= 3 && S.act3.m14 < 1) {
+    S.act3.m14 = 1; S.aureliaStep = 6;
+    setTimeout(() => questToast("complete", "M14 · First Mends — all three awake",
+      "Sapling, lantern, arch. Return to Aurelia in the grove and tell her."), 700);
   } else {
-    toast(`✨ Mend! ${target.name[0].toUpperCase() + target.name.slice(1)} wakes up. (${S.mended.length}/3)`, 4200);
+    toast(`✨ Mend! ${target.name[0].toUpperCase() + target.name.slice(1)} wakes — ${wakes}. (${S.mended.length}/3)`, 4800);
   }
-  markDirty(); refreshHud();
+  markDirty(); refreshHud(); saveNow();
 }
 function fairyDialogue() {
   if (S.questStep >= 4 && S.aureliaStep === 1 && !S.aureliaClues.luma) return [
@@ -5285,9 +5520,22 @@ function wickHints() {
   else if (S.act3.m13 < 2) text = ["I wait with Fern at the gap. Some promises are made alone — whose?",
     "Through the gap, north along the golden path. Pond, crystals, rainbow — and her. I'll be right here when you come back.",
     "Enter the grove alone and talk to Aurelia. Listen first. That's the whole spell."][t-1];
-  else text = ["A mystic! With a bracelet that hums! What does it glow near?",
-    "Faded places on the road home: sapling, lantern, arch. Walk up close and Mend.",
-    "Mend the three faded places, then return to Aurelia and tell her everything."][t-1];
+  else if (S.act3.m14 === 1) text = ["Three small bells, rung by hand. Who is waiting to hear?",
+    "Aurelia, in the grove. Fern and I will keep the gap — go tell her everything.",
+    "Return through Fern's gap to Aurelia and tell her about the three mends."][t-1];
+  else if (S.act3.m14 < 2) text = ["A mystic! With a bracelet that hums! What does it glow near?",
+    `Faded places on the road home (${S.mended.length}/3 awake): sleepy sapling at the grove's edge, dark lantern deep in the hidden forest, faded flower arch at the forest entrance.`,
+    "Walk up close to each faded place — the prompt names it — and Mend. Then return to Aurelia."][t-1];
+  else if (S.act3.m15 < 2) text = S.act4.choir
+    ? ["Small voices, big tune. Who is almost awake?",
+       "Mother Sunflower, west Rainbow Meadows, daisies singing in a ring around her.",
+       "Walk up to Mother Sunflower and Mend her awake while the choir sings."][t-1]
+    : ["Who finishes each other's sentences and remembers every tune?",
+       "Dai, Zia and Sy, in Rainbow Meadows. Mother Sunflower needs company plus Mend — no rain required.",
+       "Ask the daisy sisters to sing the choir, then Mend the Mother Sunflower in the west meadows."][t-1];
+  else text = ["Act IV! Heart-places in any order. Where does your heart lean?",
+    "Seedling is in your Bag — plant named flowers anywhere lonely. More heart-places wake as we reach new regions.",
+    "Plant, visit, mend. Check the Kingdom Heart in your journal (J)."][t-1];
   startDialogue([{ who: "Wicka “Wick”", text }], wick.g.position.clone().add(new THREE.Vector3(0, 1, 0)));
   markDirty();
 }
@@ -5556,8 +5804,103 @@ function heronDialogue() {
       { label: "Stand patient, Heron 🪶", lines: [{ who, text: "…I shall. Come stand with me when the asking gets heavy. One leg is enough, if the heart is steady." }] },
     ]}];
 }
+function motherSunflowerDialogue() {
+  const who = "Mother Sunflower";
+  if (S.act4.sunflower) return [
+    { who, text: `Little sun. There you are. I turn with the morning again, and every flower in the meadows knows which way to face. That is your doing, ${name()} — yours and three small daisies who never stopped singing.` },
+    { who, text: "Plant your Seedlings kindly, mystic. A flower created and named and visited is a small bell that never goes silent. Come back and tell me their names." },
+  ];
+  if (S.act3.m14 < 2) return [
+    { who: "Wicka “Wick”", text: "Mother Sunflower, asleep with her face turned down. She used to turn with the bell like sunlight. …She's dreaming of morning. Let her dream a little longer — Aurelia's road-home mends come first, mystic-to-be." },
+  ];
+  if (!S.act4.choir) return [
+    { who: "Wicka “Wick”", text: "She's too deep in sleep for Mend alone — a heart-place wants company. Dai, Zia and Sy know the waking tune; daisies finish each other's sentences, remember? Ask them to sing the choir, then Mend her while they sing." },
+    { who: "Mother Sunflower", text: "…which way… is morning…" },
+  ];
+  return [
+    { who: "Dai, Zia & Sy", text: "We're singing— we're SINGING— Mother, Mother— which way is morning— THIS way— follow the small voices—" },
+    { who: "Mother Sunflower", text: "…small voices… I know small voices… which way is morning, little ones…" },
+    { who: "Wicka “Wick”", text: `Now, ${name()}! The choir has her listening. Mend her awake — gently, the way Aurelia taught you.`, choices: [
+      { label: "✨ Mend the Mother Sunflower", action: () => wakeMotherSunflower() },
+      { label: "Sing a little longer first 🌼", lines: [
+        { who: "Dai, Zia & Sy", text: "Longer— louder— brighter— Mother, the meadows kept your place— every flower leaning— waiting—" },
+        { who: "Wicka “Wick”", text: "She's smiling in her sleep. Ready when you are, mystic.", choices: [
+          { label: "✨ Mend the Mother Sunflower", action: () => wakeMotherSunflower() },
+        ] },
+      ] },
+    ] },
+  ];
+}
+function wakeMotherSunflower() {
+  if (!S.act4.sunflower) {
+    S.act4.sunflower = true; S.act4.seedling = true;
+    S.act3.m15 = 2; S.inventory.wateringCan = 1;
+    applyMendVisuals();
+    const m = northRefs.motherSunflower;
+    sparkleBurst(m.x, terrainHeightAt(m.x, m.z) + 7.5, m.z, 0xffd166, 160, 3.4);
+    sparkleBurst(m.x, terrainHeightAt(m.x, m.z) + 5, m.z, 0xff8fa3, 110, 3);
+    AudioMagic.transformSwell(); setTimeout(() => AudioMagic.bell(), 1200);
+    addStoryPage("Which Way Is Morning",
+      "Mother Sunflower woke to the daisy choir and my Mend, and turned her face to the morning. Every flower in the meadows turned with her. She taught me Seedling: create flowers, name them, visit them.");
+    setTimeout(() => questToast("complete", "M15 · Wake the Mother Sunflower",
+      "The meadows remember morning. New spell: Seedling — plant flowers from your Bag.",
+      "🌱 Seedling learned · 🪣 Bottomless Watering Can · 💛 Kingdom Heart grows"), 900);
+    markDirty(); refreshHud(); saveNow();
+  }
+  return [
+    { who: "Mother Sunflower", text: `…Morning. MORNING. Oh, little sun, I can feel it on my face. Which way is morning? THIS way. It was always this way — I only needed small voices to remind me.` },
+    { who: "Mother Sunflower", text: `You listened a kingdom back toward itself, ${name()}. Take my gift: Seedling, the creating spell. Plant flowers where the land is lonely, name them, and visit them. A named flower is never forgotten. And take my watering can — it never empties, like visiting.` },
+    { who: "Wicka “Wick”", text: "ACT IV, mystic! Regions in any order now — Hollow hearth, Mirror Lake, the old forest, and more heart-places waking as we reach them. The Kingdom Heart is on your journal. Look at it glow." },
+  ];
+}
+function plantSeedling() {
+  if (!S.act4.seedling) { toast("🌱 Seedling comes from the Mother Sunflower, once she wakes."); return; }
+  if (S.act4.planted.length >= 80) { toast("🌱 The kingdom is full of your flowers, mystic. Visit them!"); return; }
+  const cols = [0xff8fa3, 0xffd166, 0xc77dff, 0x9be7ff, 0xffa26b, 0xffffff];
+  const names = ["Hope", "Patience", "Morning", "Listening", "Courage", "Visiting", "Kindness", "Wonder"];
+  const i = S.act4.planted.length;
+  const x = player.position.x + Math.sin(player.rotation.y) * 1.6;
+  const z = player.position.z + Math.cos(player.rotation.y) * 1.6;
+  const rec = { x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10,
+    c: cols[i % cols.length], n: names[i % names.length] + (i >= names.length ? " " + (Math.floor(i / names.length) + 1) : "") };
+  S.act4.planted.push(rec);
+  const f = makeFlower(rec.x, rec.z, 1.35, rec.c, 0xffe29a);
+  (window.__plantedFlowers = window.__plantedFlowers || []).push(f.g);
+  sparkleBurst(rec.x, terrainHeightAt(rec.x, rec.z) + 1.6, rec.z, 0x95d5b2, 70, 2);
+  AudioMagic.mendChime();
+  toast(`🌱 Seedling! You planted <b>${rec.n}</b>. Visit ${rec.n} sometimes — named flowers are never forgotten. (${S.act4.planted.length} planted)`, 5200);
+  markDirty(); saveNow();
+}
+function restorePlanted() {
+  for (const g of (window.__plantedFlowers || [])) scene.remove(g);
+  window.__plantedFlowers = [];
+  for (const rec of (S.act4.planted || [])) {
+    const f = makeFlower(rec.x, rec.z, 1.35, rec.c, 0xffe29a);
+    window.__plantedFlowers.push(f.g);
+  }
+}
 function daisiesDialogue() {
   const who = "Dai, Zia & Sy";
+  if (S.act3.m14 >= 2 && !S.act4.choir && !S.act4.sunflower) return [
+    { who, text: `A MYSTIC— violet and gold— the bracelet HUMS— ${name()}, you found her— you actually— tell us everything— no wait, you have a face— a quest face—` },
+    { who, text: "Mother Sunflower— face down— dreaming of morning— we remember the tune— daisies ALWAYS remember— sing her awake with Mend, that's the way— company plus listening—", choices: [
+      { label: "Sing the daisy choir 🌼", action: () => {
+          S.act4.choir = true; applyMendVisuals();
+          sparkleBurst(-28, terrainHeightAt(-28, -62) + 6, -62, 0xffffff, 90, 3);
+          AudioMagic.groveSwell();
+          setTimeout(() => questToast("new", "M15 · The Daisy Choir Sings",
+            "A ring of daisies is singing around the Mother Sunflower in Rainbow Meadows. Mend her awake."), 700);
+          markDirty(); refreshHud(); saveNow();
+          return [{ who, text: "SINGING— we're going— west meadows— ring around Mother— small voices, BIG tune— come and Mend her, mystic— we'll keep singing till she smiles—" }];
+        } },
+      { label: "Tell me about Mother first", lines: [
+        { who, text: "She turned with the bell— like sunlight— so we all knew morning— then the visiting stopped— and she turned down— and dreamed— nobody sang— that's the whole fading, in flower form—" },
+      ] },
+    ] },
+  ];
+  if (S.act4.choir && !S.act4.sunflower) return [
+    { who, text: "Still singing— west meadows— around Mother— go on, mystic— Mend her awake— our voices are getting hoarse in a cute way—" },
+  ];
   if (S.act2.m7 === 1 && !S.act2.whispers.daisies) return whisperLines("daisies", who,
     "Oh, the glint— we know— we sort of know— the unicorns dream of someone. The herd at the meadows' far edge, they dream in silver, and in the dream someone walks every region and the bell— the bell sings— and they wake up and can't say her name. Flowers lean toward the far forest when the wind is right. We lean. Look, we're leaning.",
     "Quick, answer us— do dreams count as knowing?",
@@ -5584,6 +5927,13 @@ interactables.push(
     act: () => startDialogue(heronDialogue(), heron.g.position.clone().add(new THREE.Vector3(0, 3.6, 0))) },
   { id: "daisies", label: () => "💬 Talk to Dai, Zia & Sy", pos: () => new THREE.Vector3(-18.2, 1.4, -50.1), r: 3.4,
     act: () => startDialogue(daisiesDialogue(), new THREE.Vector3(-18.2, 2.6, -50.1)) },
+  { id: "mother-sunflower",
+    label: () => S.act4.sunflower ? "🌻 Talk to Mother Sunflower"
+      : (S.act3.m14 >= 2 && S.act4.choir) ? "✨ Mend the Mother Sunflower"
+      : "🌻 Look at the Mother Sunflower",
+    pos: () => new THREE.Vector3(-28, terrainHeightAt(-28, -62) + 5.5, -62), r: 6.5,
+    act: () => startDialogue(motherSunflowerDialogue(),
+      new THREE.Vector3(-28, terrainHeightAt(-28, -62) + 8.2, -62)) },
   { id: "glowcaps", label: () => "💬 Talk to the Glowcap Children",
     pos: () => new THREE.Vector3(157, terrainHeightAt(157, -71) + 1, -71), r: 3.6,
     act: () => startDialogue([
@@ -5772,6 +6122,8 @@ const ITEM_INFO = {
   magicGlasses: { icon: "👓", name: "Magic Glasses", desc: "Tier 1: hidden creatures visible — moon rabbits, fox spirits, tree spirits. Press G or tap Glasses to look twice.", usable: true },
   mapFragment: { icon: "🗺️", name: "Pella's Map Fragment", desc: "Hand-drawn: Hollow, rise, lake, and a gold star far south with '???' beside it.", usable: true },
   compass: { icon: "🧭", name: "Compass of Wonder", desc: "Points to the nearest undiscovered wonder. Never to chores. Elder Marigold's gift.", usable: true },
+  seedling: { icon: "🌱", name: "Seedling (spell)", desc: "Mother Sunflower's creating spell. Use to plant a named flower where you stand. Visit it sometimes!", usable: true },
+  wateringCan: { icon: "🪣", name: "Bottomless Watering Can", desc: "Never empties, like visiting. For flowers you plant and friends you water.", usable: true },
   bracelet: { icon: "🔔", name: "Aurelia's Bracelet", desc: "Turns listening into mending. Walk up to a faded place and press E to Mend it.", usable: true },
 };
 function openPanel(title, html) {
@@ -5784,6 +6136,11 @@ function closePanel() { $("panel").hidden = true; freezeWorldInput(); }
 $("panelClose").onclick = closePanel;
 $("panel").addEventListener("click", e => { if (e.target === $("panel")) closePanel(); });
 function useItem(key) {
+  if (key === "seedling") { plantSeedling(); showBag(); return; }
+  if (key === "wateringCan") {
+    sparkleBurst(player.position.x, 2.0, player.position.z, 0x9be7ff, 60, 2);
+    AudioMagic.sparkle(); toast("🪣 Water everywhere, and the can stays full. Visiting is like that."); return;
+  }
   if (S.inventory[key] <= 0) return;
   if (key === "bracelet") { // the Mend spell itself: sparkles, never consumed
     sparkleBurst(player.position.x, 2.4, player.position.z, 0xc7a6ff, 80, 2.4);
@@ -5813,11 +6170,12 @@ function useItem(key) {
   markDirty(); refreshHud(); showBag();
 }
 function showBag() {
-  const items = Object.entries(ITEM_INFO).filter(([k]) => S.inventory[k] > 0);
+  const items = Object.entries(ITEM_INFO).filter(([k]) =>
+    k === "seedling" ? S.act4.seedling : S.inventory[k] > 0);
   openPanel("🎒 " + name() + "'s Bag",
     items.length ? `<div class="bag-grid">${items.map(([k, info]) => `
       <div class="bag-item"><div class="ic">${info.icon}</div><div class="nm">${info.name}</div>
-      <div class="ct">× ${S.inventory[k]}</div><p class="empty-note" style="font-size:14px">${info.desc}</p>
+      <div class="ct">${k === "seedling" ? "spell · " + S.act4.planted.length + " planted" : "× " + S.inventory[k]}</div><p class="empty-note" style="font-size:14px">${info.desc}</p>
       ${info.usable ? `<button data-use="${k}" type="button">Use</button>` : ""}</div>`).join("")}</div>
       <p class="empty-note">Your bag is bottomless — carry as much as you find!</p>`
     : `<p class="empty-note">Your bag is empty for now. Treasure chests and kind deeds will fill it!</p>`);
@@ -6587,6 +6945,7 @@ function swapIntoWorld() {
   }
   openingActive = false; openingPhase = "done";
   refreshGroveGate(); // lb00032: grove gate follows THIS story's M12 state
+  applyMendVisuals(); restorePlanted(); // lb00033: mends/sunflower/planted follow this story
   if (S.fountainRepaired) S.act2.wickJoined = true; placeWickAtShoulder();
   try {
     applyOutfit();                     // ordinary -> kingdom clothes, in the light
@@ -7321,7 +7680,7 @@ function animate() {
       if (northRefs.rune3) northRefs.rune3.glow.material.opacity = S.act3.rune3 ? 0.34 : 0.16 + Math.sin(t * 2 + 2) * 0.06;
       { // lb00032 Aurelia life: breathing, ear twitch, head bow, tail/mane sway
         const A = northRefs.aurelia;
-        if (A && groveGroup.visible) {
+        if (A) { // grove life + meadows sunflower (cheap; hidden grove still breathes)
           const breathe = 1 + Math.sin(t * 1.15) * 0.012;
           A.bodyG.scale.set(breathe, 1 + Math.sin(t * 1.15) * 0.008, 1);
           const pd = Math.hypot(player.position.x - A.x, player.position.z - A.z);
@@ -7347,6 +7706,21 @@ function animate() {
             k.g.rotation.y = -a; k.tail.rotation.y = Math.sin(t * 8 + k.phase) * 0.6;
           }
           if (northRefs.groveMotes) northRefs.groveMotes.rotation.y = t * 0.016;
+          { // lb00033 Mother Sunflower sway + choir bob + lantern breathe
+            const MS = northRefs.motherSunflower;
+            if (MS) {
+              const awake = !!(S.act4 && S.act4.sunflower);
+              MS.headG.rotation.z = Math.sin(t * (awake ? 0.9 : 0.35)) * (awake ? 0.06 : 0.02);
+              if (!awake) MS.headG.rotation.x = 0.95 + Math.sin(t * 0.5) * 0.03; // dreaming breath
+              else MS.headG.rotation.x = 0.12 + Math.sin(t * 0.9) * 0.03;
+              if (awake && Math.random() < dt * 2)
+                sparkleBurst(MS.x + rand(-3, 3), terrainHeightAt(MS.x, MS.z) + rand(5, 8), MS.z + rand(-3, 3), 0xffd166, 3, 0.4);
+            }
+            if (northRefs.daisyChoir && northRefs.daisyChoir.visible)
+              northRefs.daisyChoir.rotation.y = Math.sin(t * 1.4) * 0.04;
+            if (northRefs.forestLantern && S.mended.includes("lantern"))
+              northRefs.forestLantern.halo.material.opacity = 0.28 + Math.sin(t * 2.2) * 0.07;
+          }
           if (northRefs.fernGap) { // Fern bows at the gap, ears alive
             northRefs.fernGap.headG.rotation.x = (groveUnlocked(S) ? 0.55 : 0.42) + Math.sin(t * 0.8) * 0.04;
             northRefs.fernGap.ears[0].rotation.x = Math.sin(t * 0.9) > 0.96 ? Math.sin(t * 40) * 0.25 : 0;
@@ -7465,7 +7839,12 @@ function objectiveTextMain() {
       if (a.m11 === 1) return `🐾 The Silver Hoofprints: through the arch, cross the silver stream, follow the silver prints past Silverhoof Hollow to rune-stone 3. (${a.prints || 0} prints noticed — magic glasses hold them steady)`;
       if (a.m12 < 2) return "🌫️ The Hidden Forest: beyond rune-stone 3, walk toward the silence, follow leaning flowers and drifting fireflies to Fern at the gap.";
       if (a.m13 < 2) return "🦄 Aurelia: through Fern's gap, alone — Wick waits with Fern. Enter the grove and listen.";
-      return "✨ Mend is yours, mystic. Return to Fern and Wick at the gap, then mend the faded places on the road home — sapling, lantern, arch. One at a time.";
+      if (a.m14 === 1) return "🦄 All three mended! Return to Aurelia in the grove and tell her everything.";
+      if (a.m14 < 2) return `✨ First Mends: mend the faded places on the road home — sleepy sapling (grove edge), dark forest lantern (hidden forest), faded flower arch (forest entrance). (${S.mended.length}/3)`;
+      if (a.m15 < 2) return S.act4.choir
+        ? "🌻 The daisy choir sings around the Mother Sunflower in Rainbow Meadows. Mend her awake."
+        : "🌻 Wake the Mother Sunflower: ask Dai, Zia & Sy in Rainbow Meadows to sing the daisy choir, then Mend her.";
+      return "💛 Act IV: heart-places in any order. Mother Sunflower awake, Seedling in your Bag — plant named flowers, visit everyone, and watch the Kingdom Heart grow.";
     }
   }
 }
@@ -7499,12 +7878,19 @@ function showJournal() {
   const pages = S.storyPages.length
     ? S.storyPages.map(p => `<div class="story-page"><b>${p.title}</b><br>${p.text}</div>`).join("")
     : `<p class="empty-note">Story Pages you discover by listening will be written here.</p>`;
-  const heart = Math.min(7, (S.fountainRepaired ? 1 : 0) + (S.act2.m3 >= 2 ? 1 : 0) + (S.act2.m4 >= 2 ? 1 : 0) + (S.act2.meadowSeen ? 1 : 0) + (S.act2.m5 >= 5 ? 1 : 0) + (S.act2.m6 >= 3 ? 1 : 0) + (S.act2.m7 >= 2 ? 1 : 0));
+  const heartBase = (S.fountainRepaired ? 1 : 0) + (S.act2.m3 >= 2 ? 1 : 0) + (S.act2.m4 >= 2 ? 1 : 0) + (S.act2.meadowSeen ? 1 : 0) + (S.act2.m5 >= 5 ? 1 : 0) + (S.act2.m6 >= 3 ? 1 : 0) + (S.act2.m7 >= 2 ? 1 : 0);
+  const act4 = S.act3.m14 >= 2; // lb00033: Kingdom Heart full display in Act IV
+  const heartMax = act4 ? 10 : 7;
+  const heart = Math.min(heartMax, heartBase + (act4
+    ? (S.act3.m13 >= 2 ? 1 : 0) + 1 + (S.act3.m15 >= 2 ? 1 : 0) : 0));
+  const heartNote = act4
+    ? `Act IV — heart-places in any order. Aurelia 💛 · First Mends 💛 · Mother Sunflower ${S.act3.m15 >= 2 ? "💛" : "🤍"} · more regions still sleep, waiting to be visited.`
+    : "the near kingdom is waking. Far regions still sleep.";
   openPanel("📖 " + name() + "'s Journal",
     `<h3>Quests</h3>${quests.join("")}<h3>Story Pages</h3>${pages}
-     <h3>Kingdom Heart</h3>
-     <div class="heart-meter"><div class="heart-fill" style="width:${heart / 7 * 100}%"></div></div>
-     <p class="empty-note">${"💛".repeat(heart)}${"🤍".repeat(7 - heart)} — the near kingdom is waking. Far regions still sleep.</p>`);
+     <h3>Kingdom Heart ${act4 ? "💛 Act IV" : ""}</h3>
+     <div class="heart-meter"><div class="heart-fill" style="width:${heart / heartMax * 100}%"></div></div>
+     <p class="empty-note">${"💛".repeat(heart)}${"🤍".repeat(heartMax - heart)} ${heart}/${heartMax} — ${heartNote}</p>`);
   document.querySelectorAll(".pin-btn").forEach(b => b.onclick = () => {
     S.pinnedQuest = S.pinnedQuest === b.dataset.pin ? "" : b.dataset.pin;
     markDirty(); saveNow(); refreshHud(); showJournal();
@@ -7616,5 +8002,5 @@ window.__lastBell = {
   nextDialogue: () => $("bubbleNext").click(),
   choose: i => document.querySelectorAll("#bubbleChoices button")[i]?.click(),
   dialogueText: () => dialogue ? $("bubbleName").textContent + ": " + $("bubbleText").textContent : null,
-  saveNow, wick, wickAnchor, wickFollowStep, resolveCameraBoom, interiorPadAt, promptLabel, isTouchDevice, placeWickAtShoulder, northRefs, act3Stage, m8SuppliesReady, version: "lb00032", chests: CHEST_DEFS, openChest, creatures: CREATURE_TALK, signs: SIGNS, waterAt, get water() { return window.__water; }, aurelia, groveGroup, refreshGroveGate, groveUnlocked, inGrove, wickWaitsAtGap, GROVE, mendTargets, mendPlace, grantBracelet, objectiveText, terrainHeightAt, slopeSpeedFactor, softBound, whisperCount, canRevealName, hiddenCreatures, toggleGlasses, interactables, get openingPhase() { return openingPhase; }, tapBook: tapGlowingBook, enterWorld, showNameBox, openingWatchdogAction, uiOpen, dialogueKeyAction, get namePromptCount() { return namePromptCount; }, get enteringWorld() { return enteringWorld; },
+  saveNow, wick, wickAnchor, wickFollowStep, resolveCameraBoom, interiorPadAt, promptLabel, isTouchDevice, placeWickAtShoulder, northRefs, act3Stage, m8SuppliesReady, version: "lb00033", chests: CHEST_DEFS, openChest, creatures: CREATURE_TALK, signs: SIGNS, waterAt, get water() { return window.__water; }, aurelia, groveGroup, refreshGroveGate, applyMendVisuals, plantSeedling, wakeMotherSunflower, motherSunflowerDialogue, groveUnlocked, inGrove, wickWaitsAtGap, GROVE, mendTargets, mendPlace, grantBracelet, objectiveText, terrainHeightAt, slopeSpeedFactor, softBound, whisperCount, canRevealName, hiddenCreatures, toggleGlasses, interactables, get openingPhase() { return openingPhase; }, tapBook: tapGlowingBook, enterWorld, showNameBox, openingWatchdogAction, uiOpen, dialogueKeyAction, get namePromptCount() { return namePromptCount; }, get enteringWorld() { return enteringWorld; },
 };

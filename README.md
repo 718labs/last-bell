@@ -282,3 +282,20 @@ Verify: `node tests/lb00018-harness.mjs`.
   after the bracelet. Map projection now reaches the grove.
 - Harness tests/lb00032-harness.mjs (23) + boot-test (23). Visual feel
   unproven headless — needs Akito/Alyssa playtest. Close/reopen to update.
+
+## lb00033 — M14 First Mends + Act IV M15 Mother Sunflower
+- Three mend targets on the road home, named Mend prompts, visible waking
+  + chime/bell: sleepy sapling (grove edge, blossoms), dark forest lantern
+  (hidden forest, warm light + halo), faded flower arch (forest entrance,
+  blooms pink/gold). Return to Aurelia: +30 gems, +20 gold, 2 honey cakes,
+  Story Page "Listening With Your Hands", Act IV unlocks, Kingdom Heart
+  full display in journal (meter expands 7 -> 10 with region hearts).
+- M15 Wake the Mother Sunflower (Rainbow Meadows west, face turned down,
+  in-world sign): ask Dai/Zia/Sy to sing the daisy choir (ring appears),
+  then Mend her awake — no Raincall dependency. Head lifts, petals brighten,
+  eyes open, glow. Reward: Seedling spell (plant named flowers from Bag,
+  persist in save, restore on load/slot switch) + bottomless watering can.
+  Story Page "Which Way Is Morning". Journal/map/objective/Wick hints track
+  M14/M15; regions open in any order after Act IV.
+- Harness tests/lb00033-harness.mjs (22) + boot-test (23). Visual feel
+  unproven headless. Close/reopen to update.

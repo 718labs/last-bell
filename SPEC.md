@@ -1,7 +1,7 @@
 # The Last Bell of the Listening Kingdom — Spec (Phase 0)
 
 *Designed with Akito, Dec 30, 2026, for Alyssa (8). Built on Terra Engine.
-Status: lb00032 M13 Aurelia live (grove, bracelet, Mend); lb00033 M14/M15 next. Akito authorized starting; build iteratively, playtest each slice, change what doesn't feel right. Fun, magical, engaging is the bar.*
+Status: lb00033 live: M13 Aurelia, M14 First Mends, Act IV M15 Mother Sunflower (Seedling). Akito authorized starting; build iteratively, playtest each slice, change what doesn't feel right. Fun, magical, engaging is the bar.*
 
 ## 1. The story spine
 
