@@ -11,11 +11,11 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="src/style.css?v=20261230-lb00010">
+<link rel="stylesheet" href="src/style.css?v=20261230-lb00011">
 <script type="importmap">
 {"imports":{
-  "three":"./vendor/three.module.min.js?v=20261230-lb00010",
-  "@terra/engine-state":"./vendor/terra/engine-state/index.js?v=20261230-lb00010"
+  "three":"./vendor/three.module.min.js?v=20261230-lb00011",
+  "@terra/engine-state":"./vendor/terra/engine-state/index.js?v=20261230-lb00011"
 }}
 </script>
 </head>
@@ -54,7 +54,7 @@
   <div id="hudButtons">
     <button id="journalBtn" type="button" title="Journal & quests (J)">📖<span>Journal</span></button>
     <button id="bagBtn" type="button" title="Bag (B)">🎒<span>Bag</span></button>
-    <button id="runBtn" type="button" title="Run / walk (R)">🏃<span>Run</span></button>
+    <button id="runBtn" type="button" title="Toggle Running/Walking (R)" aria-pressed="false">🚶<span>Walking</span></button>
     <button id="soundBtn" type="button" title="Sound on/off">🔇<span>Sound</span></button>
     <button id="wickBtn" type="button" title="Ask Wick (Q)">🧚<span>Ask Wick</span></button>
     <button id="glassesBtn" type="button" title="Magic Glasses on/off (G)" hidden>👓<span>Glasses</span></button>
@@ -95,6 +95,6 @@
     addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
   }
 </script>
-<script type="module" src="src/main.js?v=20261230-lb00010"></script>
+<script type="module" src="src/main.js?v=20261230-lb00011"></script>
 </body>
 </html>

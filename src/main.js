@@ -453,6 +453,32 @@ const AudioMagic = {
     [523.3, 659.3, 784, 1046.5].forEach((f, i) => this.tone(f, t + 0.55 + i * 0.22, 2.4, 0.06, "triangle"));
     this.bell();
   },
+  footstep(surface = "grass", running = false) {
+    // lb00011: clearly audible, present in the mix, surface-aware.
+    if (!this.on || !this.ctx) return;
+    try {
+      const t = this.ctx.currentTime;
+      if (!this._noise) {
+        const len = this.ctx.sampleRate * 0.3;
+        this._noise = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+        const d = this._noise.getChannelData(0);
+        for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      }
+      const srcN = this.ctx.createBufferSource(); srcN.buffer = this._noise;
+      const flt = this.ctx.createBiquadFilter(); flt.type = "bandpass"; flt.Q.value = 0.9;
+      flt.frequency.value = { grass: 850, path: 1700, wood: 520, water: 750 }[surface] || 850;
+      const g = this.ctx.createGain();
+      const vol = running ? 0.24 : 0.17; // present, under music peaks, never faint
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(vol, t + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + (surface === "water" ? 0.3 : 0.16));
+      srcN.connect(flt).connect(g).connect(this.master);
+      srcN.start(t); srcN.stop(t + 0.35);
+      if (surface === "wood") this.tone(150, t, 0.12, 0.08, "sine", 95); // hollow knock
+      if (surface === "water") [0.03, 0.09].forEach((dt2, i) =>
+        this.tone(900 + i * 350, t + dt2, 0.12, 0.045, "sine", 1400 + i * 400)); // splash droplets
+    } catch {}
+  },
   bell() { if (!this.on) return; const t = this.ctx.currentTime; [659.3, 1318, 1975].forEach((f, i) => this.tone(f, t, 3.2 - i, 0.09 - i * 0.025)); },
 };
 
@@ -1396,7 +1422,7 @@ const bees = [];
     const sign = new THREE.Group(); sign.position.set(7.5, 0, -88.5); sign.rotation.y = 0.35; scene.add(sign);
     sign.add(mesh(new THREE.CylinderGeometry(0.09, 0.13, 2.6, 9), mat(0x6b4a36), 0, 1.3, 0));
     const board = makeSignBoard("old-road", "🌲 The Old Road — not yet, brave reader", { boardH: 1.05, maxBoardW: 4.9 });
-    board.position.set(0.2, 2.3, 0); sign.add(board);
+    board.position.set(0, 2.3, 0.22) // lb00011 post behind board; sign.add(board);
     addCollider(7.5, -88.5, 0.4);
   }
   // lb00008: meadow edges open onto the expanse — sparse bushes, no walls.
@@ -1954,7 +1980,7 @@ let forestFireflies, forestFireflyBase = [];
     const sign = new THREE.Group(); sign.position.set(4.6, 0, -36.5); sign.rotation.y = 0.5; scene.add(sign);
     sign.add(mesh(new THREE.CylinderGeometry(0.09, 0.13, 2.6, 9), mat(0x6b4a36), 0, 1.3, 0));
     const board = makeSignBoard("thick-forest", "🌲 The Thick Forest →", { boardH: 0.85, maxBoardW: 3.7 });
-    board.position.set(0.35, 2.3, 0); sign.add(board);
+    board.position.set(0, 2.3, 0.22) // lb00011 post behind board; sign.add(board);
     addCollider(4.6, -36.5, 0.4);
   }
 }
@@ -2175,7 +2201,7 @@ buildOffset = null; // everything after this is built in world coordinates
   const sign = new THREE.Group(); sign.position.set(-9.5, 0, -160.5); sign.rotation.y = 0.35; scene.add(sign);
   sign.add(mesh(new THREE.CylinderGeometry(0.09, 0.13, 2.6, 9), mat(0x6b4a36), 0, 1.3, 0));
   const board = makeSignBoard("far-forest", "🌲 The far forest", { boardH: 0.85, maxBoardW: 4.6 });
-  board.position.set(0.35, 2.3, 0); sign.add(board);
+  board.position.set(0, 2.3, 0.22) // lb00011 post behind board; sign.add(board);
   addCollider(-9.5, -160.5, 0.4);
 }
 refreshPickups();
@@ -2516,8 +2542,8 @@ const ROUTE = [[26, -62], [48, -58], [70, -62], [streamCenterX(-64), -64],
     addCollider(x, z, 0.42 * s);
   }
   makeLantern(152, -68, true); makeLantern(164, -74, true);
-  makeLantern(174, -58, false); makeLantern(182, -54, false); // rise path, Pella's unlit ones
-  makeLantern(140, -70, true); makeLantern(170, -98, true);
+  makeLantern(169, -51, false); makeLantern(189, -49, false); // rise path, Pella's unlit ones (lb00011: clear of rise sign)
+  makeLantern(135, -63, true); makeLantern(163, -105, true); // lb00011: clear of hollow/lake sign sightlines
 
   /* --- chests across the expanse (all openable via CHEST_DEFS) --- */
   makeTreasureChest(152.5, -84.5, 0.8, "hollowBakery");
@@ -2531,7 +2557,7 @@ const ROUTE = [[26, -62], [48, -58], [70, -62], [streamCenterX(-64), -64],
     g.rotation.y = rotY; scene.add(g);
     g.add(mesh(new THREE.CylinderGeometry(0.09, 0.13, 2.6, 9), mat(0x6b4a36), 0, 1.3, 0));
     const board = makeSignBoard(id, text, { boardH: 1.0, maxBoardW: 5.2 });
-    board.position.set(0.2, 2.3, 0); g.add(board);
+    board.position.set(0, 2.3, 0.22) // lb00011 post behind board; g.add(board);
     addCollider(x, z, 0.4);
     expanseSigns.push({ id: "sign-" + id, x, z, y: terrainHeightAt(x, z), title, text, extra });
   };
@@ -4104,7 +4130,7 @@ function showJournalOld() {
 function showHelpOld() {
   openPanel("❓ How to Play", `<ul class="help-list">
     <li>🚶 <b>Walk:</b> WASD / arrow keys (desktop & iPad keyboard), or the round joystick</li>
-    <li>🏃 <b>Run:</b> R key, Shift, or the Run button</li>
+    <li>🏃 <b>Run:</b> <b>R</b> toggles Running/Walking (or Shift, or the button — it says which)</li>
     <li>👀 <b>Look around:</b> drag on the screen — the camera eases back behind her as she walks</li>
     <li>🎁 <b>Chests:</b> walk up and press E, or tap the chest. 💧 <b>Water:</b> wade the shallows, swim the deep — she always crosses safely</li>
     <li>💬 <b>Talk:</b> walk up to someone, then E or the Talk button. Everyone can be talked to — even flowers and trees!</li>
@@ -4122,7 +4148,13 @@ $("helpBtn").onclick = showHelp;
 $("glassesBtn").onclick = () => { if (!dialogue) toggleGlasses(); };
 $("wickBtn").onclick = () => { if (S.act2.wickJoined && !dialogue) wickHints(); else toast("🧚 Someone will join you soon — finish helping Luma first."); };
 let running = false;
-function setRun(v) { running = v; $("runBtn").classList.toggle("on", v); }
+function setRun(v) {
+  running = v;
+  const b = $("runBtn");
+  b.classList.toggle("on", v);
+  b.setAttribute("aria-pressed", v ? "true" : "false");
+  b.innerHTML = v ? "🏃<span>Running</span>" : "🚶<span>Walking</span>"; // label, not colour alone
+}
 $("runBtn").onclick = () => { if (!uiOpen()) setRun(!running); };
 function refreshSoundBtn() {
   $("soundBtn").innerHTML = (AudioMagic.on ? "🔊" : "🔇") + "<span>Sound</span>";
@@ -4820,6 +4852,19 @@ let waterSinkY = 0, rippleTimer = 0;
 const rabbitState = { mode: "pause", t: 2.5, from: rabbitPatches[0].clone(), to: rabbitPatches[1].clone(), hop: 0 };
 const clock = new THREE.Clock();
 let elapsed = 0, promptTimer = 0, autosaveTimer = 0, boundToastAt = 0, camGroundY = 0;
+let lastStride = 0;
+function surfaceAt(x, z, waterState) {
+  if (waterState && waterState !== "dry") return "water";
+  if (Math.hypot(x - INT.x, z - INT.z) < 12) return "wood";
+  if (Math.abs(x) < 3.2 && z > -38 && z < 22) return "path"; // village path
+  for (let i = 0; i < ROUTE.length - 1; i++) { // east path polyline
+    const [ax, az] = ROUTE[i], [bx, bz] = ROUTE[i + 1];
+    const t = clamp(((x - ax) * (bx - ax) + (z - az) * (bz - az)) /
+      ((bx - ax) ** 2 + (bz - az) ** 2), 0, 1);
+    if (Math.hypot(x - (ax + (bx - ax) * t), z - (az + (bz - az) * t)) < 2.4) return "path";
+  }
+  return "grass";
+}
 
 /* Water ripples: expanding fading rings at the surface */
 const ripples = [];
@@ -4852,13 +4897,19 @@ function animate() {
     // camera then eases behind her without curving her path (lb00006)
     const latch = resolveMoveHeading(ix, iz, camYaw, moveLatch);
     const wx = latch.wx, wz = latch.wz;
-    const speed = ((running || keys["shift"]) ? 8.2 : 4.6) * Math.min(mag, 1) * waterBefore.speedFactor
+    const speed = ((running || keys["shift"]) ? 9.4 : 4.6) // run clearly faster (lb00011) * Math.min(mag, 1) * waterBefore.speedFactor
       * (waterBefore.state === "dry" ? slopeSpeedFactor(player.position.x, player.position.z, wx, wz) : 1);
     player.position.x += wx * speed * dt;
     player.position.z += wz * speed * dt;
     const targetFacing = Math.atan2(wx, wz);
     player.rotation.y = angleLerp(player.rotation.y, targetFacing, 1 - Math.pow(0.0001, dt));
     walkPhase += dt * ((running || keys["shift"]) ? 13 : 9.5) * (waterBefore.state === "swim" ? 0.62 : waterBefore.state === "wade" ? 0.8 : 1);
+    const stride = Math.floor(walkPhase / Math.PI); // one footstep per half-cycle, synced to limbs
+    if (stride !== lastStride) {
+      lastStride = stride;
+      AudioMagic.footstep(surfaceAt(player.position.x, player.position.z, waterBefore.state),
+        running || !!keys["shift"]);
+    }
     moveBlend = Math.min(1, moveBlend + dt * 6);
     // camera faces where she walks: gentle yaw ease behind heading.
     // Drag-pan overrides; after release + 1s grace it eases back.
@@ -4917,7 +4968,7 @@ function animate() {
     } else {
       girl.legL.rotation.x = swing; girl.legR.rotation.x = -swing;
       girl.armL.rotation.x = -swing * 0.85; girl.armR.rotation.x = swing * 0.85;
-      player.rotation.x += (0 - player.rotation.x) * (1 - Math.pow(0.01, dt));
+      player.rotation.x += (((running || keys["shift"]) && moving ? 0.13 : 0) - player.rotation.x) * (1 - Math.pow(0.01, dt)); // run lean
       player.position.y = waterSinkY + Math.abs(Math.cos(walkPhase)) * 0.035 * moveBlend;
     }
     girl.dress.rotation.z = Math.sin(walkPhase) * 0.05 * moveBlend;
@@ -4956,6 +5007,13 @@ function animate() {
     camera.userData.smooth.y += (Math.max(cy, camGroundY + 1.4) - camera.userData.smooth.y)
       * (1 - Math.exp(-dt / 0.9));
     camera.position.copy(camera.userData.smooth);
+    { // run FOV cue: gentle widen while running, eases back walking
+      const targetFov = (running || keys["shift"]) && moving ? 62 : 55;
+      if (Math.abs(camera.fov - targetFov) > 0.01) {
+        camera.fov += (targetFov - camera.fov) * (1 - Math.pow(0.01, dt));
+        camera.updateProjectionMatrix();
+      }
+    }
     camera.lookAt(player.position.x, cameraLookY(camGroundY), player.position.z);
     window.__camY = camera.position.y;
   }
@@ -5273,7 +5331,7 @@ function showJournal() {
 function showHelp() {
   openPanel("❓ How to Play", `<ul class="help-list">
     <li>🚶 <b>Walk:</b> WASD / arrow keys, or the round joystick</li>
-    <li>🏃 <b>Run:</b> R key, Shift, or the Run button</li>
+    <li>🏃 <b>Run:</b> <b>R</b> toggles Running/Walking (or Shift, or the button — it says which)</li>
     <li>👀 <b>Look around:</b> drag on the screen — the camera eases back behind her as she walks</li>
     <li>🎁 <b>Chests:</b> walk up and press E, or tap the chest. 💧 <b>Water:</b> wade the shallows, swim the deep — she always crosses safely</li>
     <li>💬 <b>Talk:</b> walk up to someone, then E or the Talk button. Flowers and trees talk too! In a talk bubble: <b>Enter</b> continues, <b>1–6</b> choose (shops too), <b>Esc</b> closes — the camera holds still while you talk.</li>
@@ -5300,5 +5358,5 @@ window.__lastBell = {
   nextDialogue: () => $("bubbleNext").click(),
   choose: i => document.querySelectorAll("#bubbleChoices button")[i]?.click(),
   dialogueText: () => dialogue ? $("bubbleName").textContent + ": " + $("bubbleText").textContent : null,
-  saveNow, version: "lb00010", chests: CHEST_DEFS, openChest, creatures: CREATURE_TALK, signs: SIGNS, waterAt, get water() { return window.__water; }, aurelia, mendTargets, mendPlace, grantBracelet, objectiveText, terrainHeightAt, slopeSpeedFactor, softBound, whisperCount, canRevealName, hiddenCreatures, toggleGlasses, interactables, get openingPhase() { return openingPhase; }, tapBook: tapGlowingBook, enterWorld, showNameBox, openingWatchdogAction, uiOpen, dialogueKeyAction, get namePromptCount() { return namePromptCount; }, get enteringWorld() { return enteringWorld; },
+  saveNow, version: "lb00011", chests: CHEST_DEFS, openChest, creatures: CREATURE_TALK, signs: SIGNS, waterAt, get water() { return window.__water; }, aurelia, mendTargets, mendPlace, grantBracelet, objectiveText, terrainHeightAt, slopeSpeedFactor, softBound, whisperCount, canRevealName, hiddenCreatures, toggleGlasses, interactables, get openingPhase() { return openingPhase; }, tapBook: tapGlowingBook, enterWorld, showNameBox, openingWatchdogAction, uiOpen, dialogueKeyAction, get namePromptCount() { return namePromptCount; }, get enteringWorld() { return enteringWorld; },
 };
