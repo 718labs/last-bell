@@ -1,4 +1,4 @@
-// The Last Bell of the Listening Kingdom — the long way to Aurelia (lb00024).
+// The Last Bell of the Listening Kingdom — the long way to Aurelia (lb00025).
 // Terra Engine: vendored Three.js + dual-slot SaveSystem (@terra/engine-state).
 // Clean game code; plain materials only (Desktop Safari lesson from Hell Creek).
 import * as THREE from "three";
@@ -1507,6 +1507,7 @@ function makeFairy(look = {}) { // lb00023 varied hosts: old/young, men/women, b
     armR.rotation.x = -0.85; // holding it up, inviting
   }
   g.scale.setScalar(look.scale || 1.15);
+  (window.__fairies = window.__fairies || []).push(g);
   return { g, wings, armL, armR, headG };
 }
 const fairy = makeFairy();
@@ -6277,6 +6278,44 @@ function applySeason(announce) {
   const canopyScale = { spring: 0.85, summer: 1.05, autumn: 0.95, winter: 0.5 }[currentSeason.id];
   for (const c of canopySway) c.g.scale.setScalar(canopyScale);
   if (window.__winterClothes) window.__winterClothes.visible = currentSeason.id === "winter";
+  // lb00025 seasonal denizens (NO day/night cycle in Last Bell — seasons only):
+  // warm scarves on every fairy in winter, brighter windows/lanterns in the
+  // cold seasons, ice sheets on ponds/lakes, butterflies spring/summer.
+  for (const g of (window.__fairies || [])) {
+    if (!g.userData.scarf) {
+      const sc = mesh(new THREE.TorusGeometry(0.24, 0.1, 8, 18), mat(0x74c0e8), 0, 0.34, 0, false);
+      sc.rotation.x = Math.PI / 2; g.add(sc); g.userData.scarf = sc;
+    }
+    g.userData.scarf.visible = currentSeason.id === "winter";
+  }
+  if (!window.__warmMats) {
+    window.__warmMats = [];
+    scene.traverse(o => { if (o.isMesh && o.material && o.material.emissive &&
+      o.material.emissiveIntensity > 0.5 && o.material.emissive.r > o.material.emissive.b)
+      window.__warmMats.push([o.material, o.material.emissiveIntensity]); });
+  }
+  const warmBoost = { spring: 1, summer: 0.9, autumn: 1.25, winter: 1.6 }[currentSeason.id];
+  for (const [m, base] of window.__warmMats) m.emissiveIntensity = base * warmBoost;
+  if (!window.__iceSheets) {
+    window.__iceSheets = [];
+    for (const b of WATER_BODIES) if (/pond|lake/.test(b.id)) {
+      const ice = mesh(new THREE.CircleGeometry(1, 36),
+        mat(0xeaf6ff, { transparent: true, opacity: 0.88, roughness: 0.25 }),
+        b.x, b.surfaceY + 0.03, b.z, false, true);
+      ice.rotation.x = -Math.PI / 2; ice.scale.set(b.rx, b.rz, 1);
+      scene.add(ice); window.__iceSheets.push(ice);
+    }
+  }
+  for (const ice of window.__iceSheets) ice.visible = currentSeason.id === "winter";
+  if (window.__butterflies) window.__butterflies.visible =
+    currentSeason.id === "spring" || currentSeason.id === "summer";
+  // seasonal routines: the twins roam by season
+  const twinSpots = { spring: [[-60, 44], [-56, 48]], summer: [[-13, -16], [-19, -23]],
+    autumn: [[14, 6], [9, 4]], winter: [[-4, 8], [4, 9]] }[currentSeason.id];
+  if (typeof wren !== "undefined" && twinSpots) {
+    wren.g.position.set(twinSpots[0][0], 1.8, twinSpots[0][1]);
+    willa.g.position.set(twinSpots[1][0], 1.8, twinSpots[1][1]);
+  }
   for (const f of (window.__flowerFields || [])) f.heads.visible = currentSeason.id !== "winter";
   S.side.seasonsSeen[currentSeason.id] = true;
   const seen = Object.keys(S.side.seasonsSeen).length;
@@ -6336,6 +6375,17 @@ function perfStep(dt) {
     sun.position.set(sx + 28, 42, sz + 18); sun.target.position.set(sx, 0, sz);
   }
 }
+{ // butterflies over the flower fields, spring + summer
+  const N = 240, pos = new Float32Array(N * 3);
+  const centers = [[-64, 52], [52, 62], [-52, -44], [56, -58], [-34, 82], [0, 10]];
+  for (let i = 0; i < N; i++) { const c = centers[i % centers.length];
+    pos[i*3] = c[0] + rand(-12, 12); pos[i*3+1] = rand(1, 3.4); pos[i*3+2] = c[1] + rand(-9, 9); }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  window.__butterflies = new THREE.Points(geo,
+    new THREE.PointsMaterial({ color: 0xff8fa3, size: 0.42, transparent: true, opacity: 0.95 }));
+  window.__butterflies.frustumCulled = false; scene.add(window.__butterflies);
+}
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.05); elapsed += dt;
@@ -6353,6 +6403,16 @@ function animate() {
       const arr = snowPoints.geometry.attributes.position.array;
       for (let i = 0; i < arr.length; i += 3) { arr[i+1] -= dt * 3.2; arr[i] += Math.sin(t + i) * dt * 0.7; if (arr[i+1] < 0) arr[i+1] = 32; }
       snowPoints.geometry.attributes.position.needsUpdate = true;
+    }
+    if (window.__butterflies && window.__butterflies.visible) {
+      const arr = window.__butterflies.geometry.attributes.position.array;
+      for (let i = 0; i < arr.length; i += 3) {
+        arr[i] += Math.sin(t * 1.7 + i) * dt * 1.6;
+        arr[i+1] += Math.cos(t * 2.3 + i * 0.7) * dt * 0.9;
+        arr[i+2] += Math.cos(t * 1.3 + i) * dt * 1.6;
+        if (arr[i+1] < 0.6) arr[i+1] = 0.6; if (arr[i+1] > 4) arr[i+1] = 4;
+      }
+      window.__butterflies.geometry.attributes.position.needsUpdate = true;
     }
     if (window.__water && window.__water.ice && elapsed > iceToastAt) {
       iceToastAt = elapsed + 30;
@@ -6957,5 +7017,5 @@ window.__lastBell = {
   nextDialogue: () => $("bubbleNext").click(),
   choose: i => document.querySelectorAll("#bubbleChoices button")[i]?.click(),
   dialogueText: () => dialogue ? $("bubbleName").textContent + ": " + $("bubbleText").textContent : null,
-  saveNow, wick, wickAnchor, wickFollowStep, placeWickAtShoulder, northRefs, act3Stage, m8SuppliesReady, version: "lb00024", chests: CHEST_DEFS, openChest, creatures: CREATURE_TALK, signs: SIGNS, waterAt, get water() { return window.__water; }, aurelia, mendTargets, mendPlace, grantBracelet, objectiveText, terrainHeightAt, slopeSpeedFactor, softBound, whisperCount, canRevealName, hiddenCreatures, toggleGlasses, interactables, get openingPhase() { return openingPhase; }, tapBook: tapGlowingBook, enterWorld, showNameBox, openingWatchdogAction, uiOpen, dialogueKeyAction, get namePromptCount() { return namePromptCount; }, get enteringWorld() { return enteringWorld; },
+  saveNow, wick, wickAnchor, wickFollowStep, placeWickAtShoulder, northRefs, act3Stage, m8SuppliesReady, version: "lb00025", chests: CHEST_DEFS, openChest, creatures: CREATURE_TALK, signs: SIGNS, waterAt, get water() { return window.__water; }, aurelia, mendTargets, mendPlace, grantBracelet, objectiveText, terrainHeightAt, slopeSpeedFactor, softBound, whisperCount, canRevealName, hiddenCreatures, toggleGlasses, interactables, get openingPhase() { return openingPhase; }, tapBook: tapGlowingBook, enterWorld, showNameBox, openingWatchdogAction, uiOpen, dialogueKeyAction, get namePromptCount() { return namePromptCount; }, get enteringWorld() { return enteringWorld; },
 };

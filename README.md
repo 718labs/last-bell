@@ -207,3 +207,15 @@ Verify: `node tests/lb00018-harness.mjs`.
 - Reporting: window.__perf {fps, drawCalls, triangles, tier, culled};
   P key toggles on-screen chip. Check each version on device.
 - Harness: tests/lb00024-harness.mjs (10 assertions).
+
+
+## lb00025 — seasonal denizens (seasons only, NO day/night cycle)
+- Correction honored: Last Bell has no day/night cycle; seasons only.
+- Denizens wear scarves in winter; heroine scarf+hat (lb00023).
+- Windows/lanterns glow brighter autumn/winter (warm emissive boost).
+- Visible ice sheets on frozen ponds/lakes in winter.
+- Butterflies over flower fields spring/summer; leaf-fall autumn;
+  snowfall winter; flower heads dormant winter.
+- Seasonal routines: Wren & Willa roam lavender field (spring), village
+  pond (summer), market (autumn), plaza (winter). Seasonal dialogue lines.
+- Harness: tests/lb00025-harness.mjs (8 assertions).

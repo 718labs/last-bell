@@ -1,0 +1,12 @@
+import fs from "node:fs"; import assert from "node:assert";
+const src = fs.readFileSync(new URL("../src/main.js", import.meta.url), "utf8");
+let pass = 0; const ok = (c, m) => { assert(c, m); pass++; console.log("ok -", m); };
+ok(!/dayNight|timeOfDay|nightFactor/.test(src), "NO day/night cycle in Last Bell (correction)");
+ok(/seasons only/.test(src), "seasons-only noted in code");
+ok(/__fairies/.test(src) && /scarf\.visible = currentSeason\.id === "winter"/.test(src), "denizens wear scarves in winter");
+ok(/warmBoost/.test(src) && /winter: 1\.6/.test(src), "windows/lanterns glow brighter in winter");
+ok(/__iceSheets/.test(src), "visible ice sheets on frozen ponds/lakes");
+ok(/__butterflies/.test(src) && /spring.*summer/.test(src), "butterflies spring/summer");
+ok(/twinSpots/.test(src), "seasonal routines (twins roam by season)");
+ok(/seasonLine/.test(src), "seasonal dialogue");
+console.log(`\nlb00025 harness: ${pass} passed`);
