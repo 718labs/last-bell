@@ -1,4 +1,4 @@
-// The Last Bell of the Listening Kingdom — Safari boot fix (lb00046).
+// The Last Bell of the Listening Kingdom — Safari boot fix (lb00047).
 // Terra Engine: vendored Three.js + dual-slot SaveSystem (@terra/engine-state).
 // Clean game code; plain materials only (Desktop Safari lesson from Hell Creek).
 import * as THREE from "three";
@@ -1147,6 +1147,7 @@ function saveNow() {
   S.facing = player.rotation.y; S.camYaw = camYaw; saveSystem.save(S);
 }
 function markDirty() { saveTimer = Math.min(saveTimer || 1.2, 1.2); }
+function saveSoon() { markDirty(); } // lb00047: sitForTea called this; never defined
 
 /* ---------------- Audio (procedural Web Audio) ---------------- */
 const AudioMagic = {
@@ -2670,6 +2671,19 @@ refreshPetals();
    soften into fog; bounds are far and story-shaped (softBound). The south
    forest and grove stay unreachable. */
 const expanseSigns = [], denizenIdle = [], hiddenCreatures = [];
+/* lb00047: expanseSign was block-scoped inside the lb00008 expanse block but
+   called from the lb00035-38 region blocks (Crystal/Frozen/Starlit/Canopy) —
+   ReferenceError on every boot since lb00035, shown by lb00046 diagnostics.
+   Hoisted to top level; post stops below the board (lb00011 sign rule). */
+const expanseSign = (id, x, z, rotY, text, title, extra) => {
+  const g = new THREE.Group(); g.position.set(x, terrainHeightAt(x, z), z);
+  g.rotation.y = rotY; scene.add(g);
+  g.add(mesh(new THREE.CylinderGeometry(0.09, 0.13, 2.0, 9), mat(0x6b4a36), 0, 1.0, 0));
+  const board = makeSignBoard(id, text, { boardH: 1.0, maxBoardW: 5.2 });
+  board.position.set(0, 2.45, 0.24); g.add(board);
+  addCollider(x, z, 0.4);
+  expanseSigns.push({ id: "sign-" + id, x, z, y: terrainHeightAt(x, z), title, text, extra });
+};
 let glintMesh, glintPillar, glassesPickup;
 const ROUTE = [[26, -62], [48, -58], [70, -62], [streamCenterX(-64), -64],
   [112, -68], [134, -70], [150, -72], [168, -66], [RISE.x, RISE.z]];
@@ -3236,15 +3250,7 @@ const ROUTE = [[26, -62], [48, -58], [70, -62], [streamCenterX(-64), -64],
   makeTreasureChest(64, -44, -1.1, "expanseHill");
 
   /* --- signs: board sized to fit, Read prompt via expanseSigns --- */
-  const expanseSign = (id, x, z, rotY, text, title, extra) => {
-    const g = new THREE.Group(); g.position.set(x, terrainHeightAt(x, z), z);
-    g.rotation.y = rotY; scene.add(g);
-    g.add(mesh(new THREE.CylinderGeometry(0.09, 0.13, 2.6, 9), mat(0x6b4a36), 0, 1.3, 0));
-    const board = makeSignBoard(id, text, { boardH: 1.0, maxBoardW: 5.2 });
-    board.position.set(0, 2.3, 0.22) // lb00011 post behind board; g.add(board);
-    addCollider(x, z, 0.4);
-    expanseSigns.push({ id: "sign-" + id, x, z, y: terrainHeightAt(x, z), title, text, extra });
-  };
+  // lb00047: expanseSign hoisted to top level (see expanseSigns)
   expanseSign("hollow-path", 35, -58, 1.35, "🍄 Mushroom Hollow → east, past the stream",
     "🪧 The Hollow Path Sign", "East across the wide land, over the stream, into the shaded dip. Bram bakes there. Mind the glowcaps.");
   expanseSign("mushroom-hollow", 141, -69, 1.2, "🍄 Mushroom Hollow — Bram's Bakery",
@@ -5794,6 +5800,18 @@ function clueDone(which) {
     setTimeout(() => toast("🌙 New quest step: gather 3 moonpetals!<br>Follow their glow ✨"), 600);
   }
   markDirty(); refreshHud();
+}
+/* lb00047: aureliaClueDone was called by Luma/Poppy/Oak/Biscuit clue choices
+   but never defined (legacy lb00004 arc) — choosing one threw. Record the
+   clue, report progress, save. Does not shortcut the earned long road. */
+function aureliaClueDone(which) {
+  if (!S.aureliaClues || S.aureliaClues[which]) return;
+  S.aureliaClues[which] = true;
+  const n = Object.values(S.aureliaClues).filter(Boolean).length;
+  setTimeout(() => toast(n >= 4
+    ? "🦄 All four pieces heard. The way to Aurelia is long — and it starts with listening."
+    : `🦄 A piece of the way, heard. (${n}/4 — ask the others too)`), 600);
+  markDirty(); refreshHud(); saveNow();
 }
 
 /* ---- Talk bubble engine ---- */
@@ -9234,6 +9252,7 @@ function swapIntoWorld() {
       camGroundY + 1.8 + Math.sin(0.55) * arrDist,
       player.position.z + Math.cos(camYaw) * Math.cos(0.55) * arrDist);
     // hard guarantee after smoothing: re-clamp the actual camera segment
+    const padNow = interiorPadAt(player.position.x, player.position.z); // lb00047: was undefined (caught, clamp+save skipped)
     const hard = resolveCameraBoom(player.position.x, player.position.z,
       camera.userData.smooth.x, camera.userData.smooth.z, padNow, HOUSE_DEFS);
     camera.userData.smooth.x = hard.x; camera.userData.smooth.z = hard.z;
@@ -10964,5 +10983,5 @@ window.__lastBell = {
   nextDialogue: () => $("bubbleNext").click(),
   choose: i => document.querySelectorAll("#bubbleChoices button")[i]?.click(),
   dialogueText: () => dialogue ? $("bubbleName").textContent + ": " + $("bubbleText").textContent : null,
-  saveNow, wick, wickAnchor, wickFollowStep, resolveCameraBoom, interiorPadAt, promptLabel, isTouchDevice, placeWickAtShoulder, northRefs, act3Stage, m8SuppliesReady, version: "lb00046", chests: CHEST_DEFS, openChest, creatures: CREATURE_TALK, signs: SIGNS, waterAt, get water() { return window.__water; }, aurelia, groveGroup, refreshGroveGate, applyMendVisuals, plantSeedling, openCreator, createFromDraft, creationFlowers, creationCreatures, gardenBest, creationSpot, restoreCreations, wakeMotherSunflower, motherSunflowerDialogue, groveUnlocked, inGrove, wickWaitsAtGap, GROVE, mendTargets, mendPlace, grantBracelet, objectiveText, terrainHeightAt, slopeSpeedFactor, softBound, whisperCount, canRevealName, hiddenCreatures, toggleGlasses, interactables, get openingPhase() { return openingPhase; }, tapBook: tapGlowingBook, enterWorld, showNameBox, openingWatchdogAction, uiOpen, dialogueKeyAction, get namePromptCount() { return namePromptCount; }, get enteringWorld() { return enteringWorld; },
+  saveNow, saveSoon, aureliaClueDone, wick, wickAnchor, wickFollowStep, resolveCameraBoom, interiorPadAt, promptLabel, isTouchDevice, placeWickAtShoulder, northRefs, act3Stage, m8SuppliesReady, version: "lb00047", chests: CHEST_DEFS, openChest, creatures: CREATURE_TALK, signs: SIGNS, waterAt, get water() { return window.__water; }, aurelia, groveGroup, refreshGroveGate, applyMendVisuals, plantSeedling, openCreator, createFromDraft, creationFlowers, creationCreatures, gardenBest, creationSpot, restoreCreations, wakeMotherSunflower, motherSunflowerDialogue, groveUnlocked, inGrove, wickWaitsAtGap, GROVE, mendTargets, mendPlace, grantBracelet, objectiveText, terrainHeightAt, slopeSpeedFactor, softBound, whisperCount, canRevealName, hiddenCreatures, toggleGlasses, interactables, get openingPhase() { return openingPhase; }, tapBook: tapGlowingBook, enterWorld, showNameBox, openingWatchdogAction, uiOpen, dialogueKeyAction, get namePromptCount() { return namePromptCount; }, get enteringWorld() { return enteringWorld; },
 };

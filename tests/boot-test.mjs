@@ -1,8 +1,13 @@
 // Boot test — run EVERY version before calling it live (lb00028 rule).
-// Catches the lb00026 blue screen class: syntax, version drift, missing
-// assets, house fields hidden behind comments.
-import fs from "node:fs"; import assert from "node:assert";
-import { execFileSync } from "node:child_process";
+// lb00047 rule, after Akito's Safari diagnostic named expanseSign: parsing is
+// NOT booting. This test (1) lints no-undef over the whole file — catches
+// block-scoped helpers called from later region blocks and never-defined
+// dialogue/save functions — and (2) EXECUTES the full world build in Node
+// (real Three.js, stubbed renderer/DOM, Desktop Safari UA -> plain mode)
+// and asserts boot reaches "ready" with all region signs registered.
+import fs from "node:fs"; import assert from "node:assert"; import os from "node:os";
+import path from "node:path";
+import { execFileSync, spawnSync } from "node:child_process";
 const root = new URL("../", import.meta.url);
 const read = f => fs.readFileSync(new URL(f, root), "utf8");
 let pass = 0; const ok = (c, m) => { assert(c, m); pass++; console.log("ok -", m); };
@@ -14,9 +19,100 @@ ok(index.includes(ver) && main.includes(`version: "${ver}"`), `version ${ver} co
 for (const a of ["src/main.js","src/style.css","vendor/three.module.min.js",
   "vendor/terra/engine-state/index.js","manifest.webmanifest","icon-192.png"])
   ok(fs.existsSync(new URL(a, root)), `asset exists ${a}`);
-ok(!/\/\/[^\n]*room:[^\n]*pad:/.test(main), "no house fields behind comments");
+ok(!/\/\/[^\n]*room:[^\n]*pad:/.test(main), "no house fields hidden behind comments");
 const m = main.match(/const ENTERABLE_HOUSES = \{[\s\S]*?\n\};/);
 const { ENTERABLE_HOUSES } = new Function(m[0] + "; return { ENTERABLE_HOUSES };")();
 for (const [i, h] of Object.entries(ENTERABLE_HOUSES))
   ok(h.pad && h.exit && h.room && h.host && h.chest, `house ${i} ${h.owner} complete`);
+
+/* --- (1) no-undef audit over every shipped JS file --- */
+const lint = spawnSync("npx", ["--yes", "eslint", "--no-config-lookup",
+  "-c", new URL("eslint.config.mjs", import.meta.url).pathname,
+  "src/main.js", "sw.js", "vendor/terra/engine-state/index.js"],
+  { cwd: new URL(".", root).pathname, encoding: "utf8", timeout: 180000 });
+if (lint.error && lint.error.code === "ENOENT") {
+  console.log("warn - npx unavailable, no-undef audit skipped (execution gate still runs)");
+} else {
+  if (lint.status !== 0) { console.error(lint.stdout, lint.stderr); }
+  ok(lint.status === 0, "eslint no-undef clean (main/sw/engine-state)");
+}
+
+/* --- (2) execute the full world build headlessly --- */
+const STUB = `
+// ---- headless boot stubs (lb00047 boot-test) ----
+const __raf=[];
+class __El{
+  constructor(tag="div",id=""){this.tagName=tag.toUpperCase();this.id=id;this.children=[];this.dataset={};
+    this.style=new Proxy({},{get:(t,k)=>k in t?t[k]:"",set:(t,k,v)=>{t[k]=v;return true}});
+    this.classList={_s:new Set(),add(...c){c.forEach(x=>this._s.add(x))},remove(...c){c.forEach(x=>this._s.delete(x))},
+      toggle(c,f){f?this._s.add(c):this._s.delete(c)},contains(c){return this._s.has(c)}};
+    this.hidden=false;this.textContent="";this.innerHTML="";this.value="";this.width=300;this.height=150;
+    this.offsetWidth=100;this.offsetHeight=100;this.clientWidth=800;this.clientHeight=600;}
+  addEventListener(){} removeEventListener(){} setPointerCapture(){} releasePointerCapture(){}
+  appendChild(c){this.children.push(c);return c} append(...c){c.forEach(x=>this.appendChild(x))}
+  prepend(c){this.children.unshift(c)} remove(){} focus(){} blur(){} click(){if(this.onclick)this.onclick({})}
+  querySelector(){return new __El()} querySelectorAll(){return []}
+  getBoundingClientRect(){return{left:0,top:0,right:800,bottom:600,width:800,height:600,x:0,y:0}}
+  setAttribute(k,v){this[k]=v} getAttribute(k){return this[k]??null} removeAttribute(k){delete this[k]}
+  getContext(kind){ if(kind!=="2d") return null;
+    return new Proxy({measureText:t=>({width:String(t).length*10}),canvas:this},
+      {get:(t,k)=>k in t?t[k]:(()=>({addColorStop(){}})),set:(t,k,v)=>{t[k]=v;return true}}); }
+  toDataURL(){return "data:,"}
+}
+const __els=new Map();
+const __el=id=>{if(!__els.has(id))__els.set(id,new __El("div",id));return __els.get(id)};
+globalThis.window=globalThis;
+globalThis.document={getElementById:__el,createElement:t=>new __El(t),querySelector:()=>new __El(),
+  querySelectorAll:()=>[],body:new __El("body"),documentElement:new __El("html"),addEventListener(){},hidden:false,visibilityState:"visible"};
+Object.defineProperty(globalThis,"navigator",{value:{userAgent:"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari/605.1.15",maxTouchPoints:0,language:"en"},configurable:true});
+Object.defineProperty(globalThis,"location",{value:{search:"",pathname:"/last-bell/",href:"https://718labs.github.io/last-bell/",protocol:"https:",reload(){}},configurable:true});
+const __store=new Map();
+globalThis.localStorage={getItem:k=>__store.has(k)?__store.get(k):null,setItem:(k,v)=>__store.set(k,String(v)),removeItem:k=>__store.delete(k),clear:()=>__store.clear()};
+globalThis.sessionStorage=globalThis.localStorage;
+globalThis.matchMedia=q=>({matches:false,media:q,addEventListener(){},removeEventListener(){}});
+globalThis.innerWidth=1280;globalThis.innerHeight=800;globalThis.devicePixelRatio=2;
+globalThis.addEventListener=()=>{};globalThis.removeEventListener=()=>{};
+globalThis.requestAnimationFrame=cb=>{__raf.push(cb);return __raf.length};
+globalThis.cancelAnimationFrame=()=>{};
+globalThis.__bootStages=[];
+globalThis.__boot=(s,e)=>{globalThis.__bootStages.push(s+(e?":"+((e&&e.message)||e):""))};
+class __Renderer{constructor(){this.shadowMap={};this.info={render:{calls:0,triangles:0}};
+    return new Proxy(this,{get:(t,k)=>k in t?t[k]:(()=>{}),set:(t,k,v)=>{t[k]=v;return true}})}}
+const THREE={...THREE_REAL,WebGLRenderer:__Renderer};
+`;
+let execSrc = main
+  .replace('import * as THREE from "three";',
+    `import * as THREE_REAL from ${JSON.stringify(new URL("vendor/three.module.min.js", root).pathname)};`)
+  .replace('import { SaveSystem } from "@terra/engine-state";',
+    `import { SaveSystem } from ${JSON.stringify(new URL("vendor/terra/engine-state/index.js", root).pathname)};\n` + STUB);
+execSrc += `
+;globalThis.__lbTest = () => {
+  const lb = window.__lastBell;
+  lb.aureliaClueDone("luma"); lb.saveSoon();
+  return { stages: globalThis.__bootStages, plain: window.__plain,
+    bootLights: window.__bootLights, signs: lb.signs.map(s => s.id),
+    interactables: lb.interactables.length, clue: lb.state.aureliaClues.luma === true,
+    version: lb.version };
+};
+for (let i = 0; i < 6 && __raf.length; i++) { const cbs = __raf.splice(0); for (const cb of cbs) cb(performance.now()); }
+console.log("LB-BOOT-RESULT " + JSON.stringify(globalThis.__lbTest()));
+process.exit(globalThis.__bootStages.includes("ready") ? 0 : 2);
+`;
+const tmp = path.join(os.tmpdir(), `lb-boot-exec-${process.pid}.mjs`);
+fs.writeFileSync(tmp, execSrc);
+try {
+  const run = spawnSync(process.execPath, [tmp], { encoding: "utf8", timeout: 120000 });
+  const line = (run.stdout || "").split("\n").find(l => l.startsWith("LB-BOOT-RESULT "));
+  if (!line) console.error(run.stdout, run.stderr);
+  ok(!!line && run.status === 0, "full world build executes, boot reaches ready (Safari plain)");
+  const r = JSON.parse(line.slice("LB-BOOT-RESULT ".length));
+  ok(r.plain === true, "Desktop Safari UA -> plain mode");
+  ok(r.bootLights <= 12, `boot point lights budgeted (${r.bootLights})`);
+  for (const id of ["crystal-path","crystal-cave","frost-path","frozen-garden",
+                    "shell-path","starlit-shore","leaf-path","canopy-village"])
+    ok(r.signs.includes(id), `region sign registered: ${id}`);
+  ok(r.interactables > 300, `interactables built (${r.interactables})`);
+  ok(r.clue, "aureliaClueDone records clue without throwing");
+  ok(r.version === ver, `executed version ${r.version}`);
+} finally { fs.rmSync(tmp, { force: true }); }
 console.log(`\nboot-test ${ver}: ${pass} passed`);

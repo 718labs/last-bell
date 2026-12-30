@@ -370,3 +370,18 @@ Fairies/interiors now glow emissively; zero-intensity lights are hidden
 (not compiled); Desktop Safari / `?plain=1` gets plain mode (no shadows,
 no MSAA, pixel ratio ≤1.25, no preserveDrawingBuffer). On-screen error
 diagnostic + 15s watchdog auto-retry in plain mode.
+
+## lb00047 — expanseSign ReferenceError + real boot test
+Akito's Safari private-window diagnostic named it: "can't find variable
+expanseSign". The helper was block-scoped inside the lb00008 expanse block
+but called from the lb00035–38 region blocks (Crystal Cave, Frozen Garden,
+Starlit Shore, Canopy) — every boot since lb00035 threw; lb00046's
+diagnostic finally made it visible. Hoisted to top level (post below board;
+the old inner copy also had its board-add commented out). Full no-undef
+audit found three more never-defined names, all fixed: `aureliaClueDone`
+(Luma/Poppy/Oak/Biscuit clue choices), `padNow` (swapIntoWorld camera
+clamp, silently caught), `saveSoon` (sit-for-tea).
+**Boot-test rule upgraded:** parsing is not booting. `tests/boot-test.mjs`
+now runs eslint `no-undef` over all shipped JS AND executes the full world
+build headlessly (real Three.js, stubbed renderer/DOM, Desktop Safari UA),
+asserting boot reaches "ready", region signs register, boot lights ≤12.
