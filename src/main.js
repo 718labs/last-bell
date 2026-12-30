@@ -1,4 +1,4 @@
-// The Last Bell of the Listening Kingdom — M22 Relight the Canopy Lanterns (lb00038).
+// The Last Bell of the Listening Kingdom — M23 Great Lantern + M24 Birds Tune (lb00039).
 // Terra Engine: vendored Three.js + dual-slot SaveSystem (@terra/engine-state).
 // Clean game code; plain materials only (Desktop Safari lesson from Hell Creek).
 import * as THREE from "three";
@@ -508,6 +508,13 @@ function questStates(S) {
     q("m22", "🏮 M22 · Relight the Canopy Lanterns", a3.m14 >= 2, (S.act4 && S.act4.m22 >= 2),
       S.act4 && S.act4.m22 === 1 ? "Canopy Village, east old-growth: Mend Elder Skyroot's lantern-heart. Every branch lantern relights together."
         : "East old-growth past Mushroom Hollow: Canopy Village, lanterns dark in the great trees. Elder Skyroot waits. Follow the leaf signs."),
+    q("m23", "🌟 M23 · The Great Lantern at Full Brightness",
+      a3.m14 >= 2 && (S.act4 && S.act4.m16 >= 2), (S.act4 && S.act4.m23 >= 2),
+      "Lantern Village plaza: market + hearth + fountain alive, the Great Lantern can burn full. Mend it with Luma watching."),
+    q("m24", "🐦 M24 · Teach the Birds Their Tune",
+      a3.m14 >= 2 && (S.act4 && S.act4.m19 >= 2 && S.act4.m22 >= 2), (S.act4 && S.act4.m24 >= 2),
+      S.act4 && S.act4.m24 === 1 ? "Rainbow Meadows: Maestro conducts. Daisy choir + crystal choir + canopy chimes — sing it back to the birds."
+        : "Rainbow Meadows: Maestro the songbird forgot the tune. Crystal choir and canopy chimes remember their parts — ask Maestro."),
     q("side-houses", "🏡 Side · Every Door a Welcome", S.questStep >= 1,
       (side.houses || []).length >= 22,
       `Visit inside every house in the kingdom. (${(side.houses || []).length}/22)`, true),
@@ -764,7 +771,7 @@ const freshState = () => ({
   // lb00016 Act III long road: M8 prepare, M9 first patch, M10 bells
   side: { houses: [], witch: false, fish: {}, housesReward: false, fishReward: false, seasonsSeen: {}, seasonsReward: false }, dayFloat: 0,
   pinnedQuest: "",
-  act4: { choir: false, sunflower: false, seedling: false, planted: [], m16: 0, feast: false, hearth: false, binocular: false, m17: 0, crew: false, waterfall: false, dewdropSpell: false, m18: 0, oldestOak: false, untangle: false, m19: 0, ember: false, heartCrystal: false, m20: 0, frozenGarden: false, kindling: false, sunbeam: false, m21: 0, shards: [], starsReturned: false, fireflyLantern: false, m22: 0, canopyLanterns: false, lift: false, leafGlider: false },
+  act4: { choir: false, sunflower: false, seedling: false, planted: [], m16: 0, feast: false, hearth: false, binocular: false, m17: 0, crew: false, waterfall: false, dewdropSpell: false, m18: 0, oldestOak: false, untangle: false, m19: 0, ember: false, heartCrystal: false, m20: 0, frozenGarden: false, kindling: false, sunbeam: false, m21: 0, shards: [], starsReturned: false, fireflyLantern: false, m22: 0, canopyLanterns: false, lift: false, leafGlider: false, m23: 0, greatLantern: false, m24: 0, birdsTune: false },
   act3: { m8: 0, supplies: false, hoot: false, ribbon: false,
     m9: 0, rune1: false, fern: false, m10: 0, rune2: false, chimes: false, m11: 0, prints: 0, rune3: false, m12: 0, glasses2: false, m13: 0, m14: 0, m15: 0 },
 });
@@ -817,7 +824,7 @@ if (typeof S.dayFloat !== "number") S.dayFloat = 0;
 if (!Array.isArray(S.side.houses)) S.side.houses = [];
 if (!S.side.fish || typeof S.side.fish !== "object") S.side.fish = {};
 if (typeof S.pinnedQuest !== "string") S.pinnedQuest = "";
-S.act4 = Object.assign({ choir: false, sunflower: false, seedling: false, planted: [], m16: 0, feast: false, hearth: false, binocular: false, m17: 0, crew: false, waterfall: false, dewdropSpell: false, m18: 0, oldestOak: false, untangle: false, m19: 0, ember: false, heartCrystal: false, m20: 0, frozenGarden: false, kindling: false, sunbeam: false, m21: 0, shards: [], starsReturned: false, fireflyLantern: false, m22: 0, canopyLanterns: false, lift: false, leafGlider: false }, S.act4 || {});
+S.act4 = Object.assign({ choir: false, sunflower: false, seedling: false, planted: [], m16: 0, feast: false, hearth: false, binocular: false, m17: 0, crew: false, waterfall: false, dewdropSpell: false, m18: 0, oldestOak: false, untangle: false, m19: 0, ember: false, heartCrystal: false, m20: 0, frozenGarden: false, kindling: false, sunbeam: false, m21: 0, shards: [], starsReturned: false, fireflyLantern: false, m22: 0, canopyLanterns: false, lift: false, leafGlider: false, m23: 0, greatLantern: false, m24: 0, birdsTune: false }, S.act4 || {});
 if (!Array.isArray(S.act4.planted)) S.act4.planted = [];
 let saveTimer = 0;
 function saveNow() {
@@ -3986,6 +3993,7 @@ function applyMendVisuals() { // lb00033 real visuals (overrides lb00014 stub)
   if (typeof applyAct4Visuals3 === "function") applyAct4Visuals3();
   if (typeof applyAct4Visuals4 === "function") applyAct4Visuals4();
   if (typeof applyAct4Visuals5 === "function") applyAct4Visuals5();
+  if (typeof applyAct4Visuals6 === "function") applyAct4Visuals6();
 }
 { // --- Mother Sunflower, asleep in Rainbow Meadows, face turned down ---
   const mx = -28, mz = -62, my = terrainHeightAt(mx, mz);
@@ -4712,6 +4720,127 @@ function applyAct4Visuals5() {
   northRefs.canopyVillage.apply(false);
 }
 applyAct4Visuals5();
+
+/* ================= lb00039: M23 Great Lantern + M24 Birds ============== */
+function applyAct4Visuals6() {
+  if (northRefs.greatLantern) northRefs.greatLantern.apply(!!(S.act4 && S.act4.greatLantern));
+  if (northRefs.maestro) northRefs.maestro.apply(!!(S.act4 && S.act4.birdsTune));
+}
+{
+  // --- The Great Lantern, Lantern Village plaza ---
+  const lx = 0, lz = 30, ly = terrainHeightAt(lx, lz);
+  const g = new THREE.Group(); g.position.set(lx, ly, lz); scene.add(g);
+  g.add(mesh(new THREE.CylinderGeometry(1.7, 2.2, 0.7, 16), mat(0xb8a49a), 0, 0.35, 0, true, true));
+  g.add(mesh(new THREE.CylinderGeometry(0.34, 0.5, 5.6, 12), mat(0x6b4a36), 0, 3.4, 0, true));
+  for (let i = 0; i < 4; i++) { // curved arms with small lanterns
+    const a = i / 4 * Math.PI * 2 + 0.4;
+    const arm = mesh(new THREE.TorusGeometry(1.5, 0.09, 8, 18, Math.PI / 2), mat(0x6b4a36),
+      Math.cos(a) * 0.75, 6.1, Math.sin(a) * 0.75);
+    arm.rotation.y = -a; arm.rotation.z = 0.5; g.add(arm);
+  }
+  const greatM = mat(0xb8bcc4, { emissive: 0x333a44, emissiveIntensity: 0.25 });
+  const greatBulb = mesh(new THREE.SphereGeometry(1.55, 24, 18), greatM, 0, 7.3, 0, false);
+  greatBulb.scale.y = 1.18; g.add(greatBulb);
+  const cap = mesh(new THREE.ConeGeometry(1.95, 1.15, 14), mat(0x4a7a8c), 0, 9.35, 0);
+  g.add(cap);
+  g.add(mesh(new THREE.SphereGeometry(0.3, 12, 10), mat(0xf2c14e), 0, 10.1, 0, false));
+  const halo = mesh(new THREE.SphereGeometry(3.6, 20, 16),
+    new THREE.MeshBasicMaterial({ color: 0xffd98a, transparent: true, opacity: 0.08,
+      blending: THREE.AdditiveBlending, depthWrite: false }), 0, 7.3, 0, false);
+  halo.renderOrder = 18; g.add(halo);
+  const greatLight = new THREE.PointLight(0xffc98a, 8, 46, 1.6);
+  greatLight.position.set(0, 7.3, 0); g.add(greatLight);
+  const smallMats = [];
+  for (let i = 0; i < 4; i++) {
+    const a = i / 4 * Math.PI * 2 + 0.4;
+    const sm = mat(0xb8bcc4, { emissive: 0x333a44, emissiveIntensity: 0.25 });
+    smallMats.push(sm);
+    const bulb = mesh(new THREE.SphereGeometry(0.5, 14, 12), sm,
+      Math.cos(a) * 2.1, 6.15, Math.sin(a) * 2.1, false);
+    bulb.scale.y = 1.25; g.add(bulb);
+    g.add(mesh(new THREE.ConeGeometry(0.62, 0.5, 10), mat(0x4a7a8c),
+      Math.cos(a) * 2.1, 6.95, Math.sin(a) * 2.1, false));
+  }
+  for (let i = 0; i < 10; i++) { // plaza flowers
+    const a = i / 10 * Math.PI * 2;
+    g.add(mesh(new THREE.SphereGeometry(0.22, 10, 8),
+      mat([0xff8fa3, 0xffd166, 0xc77dff][i % 3]), Math.cos(a) * 3.1, 0.42, Math.sin(a) * 3.1, false));
+  }
+  addCollider(lx, lz, 1.6);
+  northRefs.greatLantern = { g, greatM, greatBulb, halo, greatLight, smallMats, x: lx, z: lz,
+    apply(on) {
+      greatM.color.setHex(on ? 0xfff3c9 : 0xb8bcc4);
+      greatM.emissive.setHex(on ? 0xffb84d : 0x333a44);
+      greatM.emissiveIntensity = on ? 2.1 : 0.25;
+      smallMats.forEach(m => {
+        m.color.setHex(on ? 0xffe6a3 : 0xb8bcc4);
+        m.emissive.setHex(on ? 0xffb84d : 0x333a44);
+        m.emissiveIntensity = on ? 1.7 : 0.25;
+      });
+      halo.material.opacity = on ? 0.3 : 0.08;
+      greatLight.intensity = on ? 70 : 8;
+    } };
+  northRefs.greatLantern.apply(false);
+}
+{
+  // --- Maestro the songbird + bird choir, Rainbow Meadows ---
+  const mx = 14, mz = -62, my = terrainHeightAt(mx, mz);
+  const perch = new THREE.Group(); perch.position.set(mx, my, mz); scene.add(perch);
+  perch.add(mesh(new THREE.CylinderGeometry(0.14, 0.2, 2.6, 8), mat(0x6b4a36), 0, 1.3, 0));
+  const bar = mesh(new THREE.CylinderGeometry(0.07, 0.07, 3.4, 8), mat(0x8a6a4a), 0, 2.62, 0);
+  bar.rotation.z = Math.PI / 2; perch.add(bar);
+  addCollider(mx, mz, 0.5);
+  const makeBird = (col, bellyCol, scale) => {
+    const b = new THREE.Group();
+    const body = mesh(new THREE.SphereGeometry(0.42, 16, 12), mat(col), 0, 0.42, 0);
+    body.scale.set(0.9, 0.95, 1.15); b.add(body);
+    const belly = mesh(new THREE.SphereGeometry(0.34, 14, 10), mat(bellyCol), 0, 0.36, 0.18, false);
+    belly.scale.set(0.8, 0.9, 0.9); b.add(belly);
+    const head = mesh(new THREE.SphereGeometry(0.3, 16, 12), mat(col), 0, 0.92, 0.22);
+    b.add(head);
+    const beak = mesh(new THREE.ConeGeometry(0.11, 0.34, 8), mat(0xf2a541), 0, 0.88, 0.56, false);
+    beak.rotation.x = Math.PI / 2; b.add(beak);
+    [-1, 1].forEach(sd => {
+      b.add(mesh(new THREE.SphereGeometry(0.055, 8, 6), mat(0x222222), sd * 0.14, 1.0, 0.44, false));
+      const wing = mesh(new THREE.SphereGeometry(0.3, 12, 10), mat(col), sd * 0.4, 0.48, -0.05, false);
+      wing.scale.set(0.35, 0.8, 1.1); wing.rotation.z = sd * 0.25; b.add(wing);
+      b.add(mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.3, 6), mat(0xf2a541), sd * 0.14, 0.02, 0.05, false));
+    });
+    const tail = mesh(new THREE.BoxGeometry(0.34, 0.08, 0.62), mat(col), 0, 0.34, -0.58, false);
+    tail.rotation.x = -0.5; b.add(tail);
+    b.scale.setScalar(scale);
+    return b;
+  };
+  const maestro = makeBird(0x3a6bc9, 0xffffff, 1.25);
+  maestro.position.set(mx, my + 2.72, mz); maestro.rotation.y = -0.6; scene.add(maestro);
+  const crest = mesh(new THREE.ConeGeometry(0.13, 0.5, 8), mat(0xffd166), 0, 1.32, 0.1, false);
+  crest.rotation.x = -0.4; maestro.add(crest);
+  const baton = mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.7, 6), mat(0xffffff), 0.5, 0.62, 0.4, false);
+  baton.rotation.z = -0.9; maestro.add(baton);
+  const choirCols = [[0xe63946, 0xffffff], [0xffd166, 0xfff3d6], [0x57b86b, 0xe8f4e0],
+    [0xc77dff, 0xf3e8ff], [0xff8fa3, 0xffe6ec], [0x74c0e8, 0xe0f7fa]];
+  const choir = choirCols.map(([c, bc], i) => {
+    const bird = makeBird(c, bc, 0.92);
+    const a = (i / 6) * Math.PI * 1.5 - 2.2;
+    bird.position.set(mx + Math.cos(a) * 4.6, my + 0.12, mz + Math.sin(a) * 4.6);
+    bird.rotation.y = Math.atan2(mx - bird.position.x, mz - bird.position.z);
+    scene.add(bird);
+    return { bird, phase: i * 1.05, baseY: bird.position.y };
+  });
+  const notes = [];
+  for (let i = 0; i < 12; i++) {
+    const note = mesh(new THREE.SphereGeometry(0.16, 10, 8),
+      new THREE.MeshBasicMaterial({ color: [0xffd166, 0xff8fa3, 0x9be7ff][i % 3],
+        transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }),
+      mx, my + 3.4, mz, false);
+    note.visible = false; scene.add(note);
+    notes.push({ note, phase: i / 12 });
+  }
+  northRefs.maestro = { maestro, choir, notes, x: mx, z: mz, baseY: my + 2.72,
+    apply(on) { notes.forEach(n => n.note.visible = on); } };
+  northRefs.maestro.apply(false);
+}
+applyAct4Visuals6();
 
 /* ---- Hollow + lake + meadow denizens (every creature talkable) ---- */
 function placeDenizen(g, x, z, rotY, hover = 0) {
@@ -7152,6 +7281,71 @@ interactables.push(
       toast(S.act4.canopyLanterns
         ? "🛗 The rope lift creaks happily, basket swaying toward the lit branches. Breeze waves from a bridge."
         : "🛗 A rope lift, basket waiting. It rises when the canopy lanterns relight — canopy rules."); } },
+  { id: "great-lantern", label: () => S.act4.greatLantern ? "🌟 Bask under the Great Lantern"
+      : (S.act4.m16 >= 2 && S.fountainRepaired) ? "✨ Mend the Great Lantern to full brightness"
+      : "🌟 Look at the dim Great Lantern",
+    pos: () => new THREE.Vector3(0, terrainHeightAt(0, 30) + 3, 30), r: 5,
+    act: () => {
+      if (S.act4.greatLantern) { sparkleBurst(0, terrainHeightAt(0, 30) + 7.3, 30, 0xffd98a, 90, 3);
+        AudioMagic.sparkle(); toast("🌟 The Great Lantern burns full — market, hearth and fountain all alive beneath it."); return; }
+      if (S.act3.m14 >= 2 && S.act4.m16 >= 2 && S.fountainRepaired) {
+        S.act4.greatLantern = true; S.act4.m23 = 2; applyAct4Visuals6();
+        S.inventory.gems += 40;
+        addStoryPage("Full Brightness",
+          "The Great Lantern burns full only when market, hearth and fountain are alive together. Tobin's market, Bram's feast, Luma's fountain — visiting, feeding, listening. I mended the last dimness and the whole plaza glowed. A village is a lantern with many keepers.");
+        AudioMagic.mendChime(); setTimeout(() => AudioMagic.bell(), 650);
+        sparkleBurst(0, terrainHeightAt(0, 30) + 7.3, 30, 0xffd98a, 180, 4);
+        setTimeout(() => questToast("complete", "M23 · The Great Lantern",
+          "Full brightness over Lantern Village.", "+40 gems 💎"), 700);
+        markDirty(); refreshHud(); saveNow();
+        startDialogue([
+          { who: "Wicka “Wick”", text: "FULL BRIGHTNESS. Market, hearth, fountain — and now this. The plaza looks like the storybook cover, mystic. Luma is doing laps around it." },
+        ], new THREE.Vector3(0, terrainHeightAt(0, 30) + 5.5, 30));
+        return;
+      }
+      startDialogue([{ who: "Wicka “Wick”", text: S.act3.m14 >= 2
+        ? "The Great Lantern, dim. It burns full when market, hearth and fountain are alive together. Bram's hearth first, mystic."
+        : "The Great Lantern, dim over the plaza. Later, mystic-to-be — many keepers first." }],
+        new THREE.Vector3(0, terrainHeightAt(0, 30) + 5.5, 30));
+    } },
+  { id: "maestro", label: () => S.act4.birdsTune ? "🐦 Listen to the bird choir"
+      : S.act4.m24 === 1 ? "🎵 Sing the tune back to Maestro" : "🐦 Talk to Maestro the songbird",
+    pos: () => new THREE.Vector3(14, terrainHeightAt(14, -62) + 3.2, -62), r: 4.4,
+    act: () => {
+      if (S.act4.birdsTune) { AudioMagic.sparkle();
+        toast("🐦 The bird choir sings the kingdom tune — daisy, crystal and canopy parts together. Maestro bows."); return; }
+      if (S.act3.m14 >= 2 && S.act4.m19 >= 2 && S.act4.m22 >= 2) {
+        if (S.act4.m24 === 0) {
+          S.act4.m24 = 1; markDirty(); refreshHud();
+          setTimeout(() => questToast("new", "M24 · Teach the Birds Their Tune",
+            "Sing it back: daisy choir + crystal choir + canopy chimes."), 650);
+          startDialogue([
+            { who: "Maestro the Songbird", text: `Mystic. Maestro, conductor of the meadow choir — a choir of six silent birds and one embarrassed conductor. We forgot the tune, ${name()}. Each region kept a part: daisies the melody, crystals the harmony, canopy chimes the rhythm.` },
+            { who: "Maestro the Songbird", text: "You have heard all three — Mother Sunflower's daisies, Ember's crystal choir, Skyroot's lanterns chiming. Sing it back to us, and we will remember together.", choices: [
+              { label: "🎵 Sing the tune back", lines: [{ who: "Maestro the Songbird", text: "…Again. Slower. …THERE. There it is. Choir — from the top, and this time, together!" }] },
+            ]}], new THREE.Vector3(14, terrainHeightAt(14, -62) + 4.6, -62));
+          return;
+        }
+        S.act4.birdsTune = true; S.act4.m24 = 2; applyAct4Visuals6();
+        S.inventory.gems += 30;
+        addStoryPage("Each Region Kept a Part",
+          "Maestro's choir forgot the tune, but each region kept a part: daisies the melody, crystals the harmony, canopy chimes the rhythm. I sang it back and six birds remembered together. The kingdom's song was never in one place. That was the point, and the problem, and the cure.");
+        AudioMagic.mendChime(); setTimeout(() => AudioMagic.bell(), 650);
+        sparkleBurst(14, terrainHeightAt(14, -62) + 4, -62, 0xffd166, 140, 3);
+        setTimeout(() => questToast("complete", "M24 · Teach the Birds Their Tune",
+          "The bird choir sings again.", "+30 gems 💎"), 700);
+        markDirty(); refreshHud(); saveNow();
+        startDialogue([
+          { who: "Maestro the Songbird", text: "TOGETHER. Melody, harmony, rhythm — the whole tune, back in the meadow air. The birds will carry it region to region now, the way news and songs should travel." },
+          { who: "Wicka “Wick”", text: "Listen to them, mystic. Daisy, crystal, canopy — one tune. The bell has something to ring WITH now." },
+        ], new THREE.Vector3(14, terrainHeightAt(14, -62) + 4.6, -62));
+        return;
+      }
+      startDialogue([{ who: "Maestro the Songbird", text: S.act3.m14 >= 2
+        ? `Maestro, conductor of a silent choir. The tune lives in parts, ${name()} — daisies, crystals, canopy chimes. Wake those hearts, then sing it back to us.`
+        : `Maestro, songbird conductor. My choir is silent and my baton is embarrassed. Later in your story, ${name()} — regions first, tune after.` }],
+        new THREE.Vector3(14, terrainHeightAt(14, -62) + 4.6, -62));
+    } },
   { id: "glowcaps", label: () => "💬 Talk to the Glowcap Children",
     pos: () => new THREE.Vector3(157, terrainHeightAt(157, -71) + 1, -71), r: 3.6,
     act: () => startDialogue([
@@ -9054,6 +9248,24 @@ function animate() {
                 C.liftG.position.y = Math.sin(t * 0.45) * 1.6 + 1.6;
               }
             }
+            if (northRefs.greatLantern && S.act4.greatLantern) {
+              northRefs.greatLantern.greatLight.intensity = 66 + Math.sin(t * 1.9) * 8;
+              northRefs.greatLantern.halo.material.opacity = 0.28 + Math.sin(t * 1.9) * 0.05;
+            }
+            if (northRefs.maestro) {
+              const M = northRefs.maestro;
+              M.maestro.position.y = M.baseY + Math.abs(Math.sin(t * (S.act4.birdsTune ? 3.2 : 1.1))) * 0.14;
+              M.maestro.rotation.y = -0.6 + Math.sin(t * 0.8) * 0.3;
+              for (const c of M.choir)
+                c.bird.position.y = c.baseY + (S.act4.birdsTune
+                  ? Math.abs(Math.sin(t * 3.2 + c.phase)) * 0.3 : Math.sin(t * 1.1 + c.phase) * 0.03);
+              if (S.act4.birdsTune) for (const n of M.notes) {
+                const k = (t * 0.22 + n.phase) % 1;
+                n.note.position.set(M.x + Math.sin(k * 9 + n.phase * 7) * 3.4,
+                  terrainHeightAt(M.x, M.z) + 3.4 + k * 4.6, M.z + Math.cos(k * 7 + n.phase * 5) * 3.4);
+                n.note.material.opacity = 0.85 * (1 - k);
+              }
+            }
             if (northRefs.forestLantern && S.mended.includes("lantern"))
               northRefs.forestLantern.halo.material.opacity = 0.28 + Math.sin(t * 2.2) * 0.07;
           }
@@ -9193,7 +9405,9 @@ function objectiveTextMain() {
       if (S.act4.m20 < 2) return "❄️ M20: Frozen Garden far northwest — Gardener Frost, then Mend the sundial.";
       if (S.act4.m21 < 2) return `⭐ M21: Starlit Shore southeast — star-shards ${S.act4.shards.length}/5 for the Moon Lady.`;
       if (S.act4.m22 < 2) return "🏮 M22: Canopy Village east — Elder Skyroot, then Mend the lantern-heart.";
-      return "💛 Act IV heart-places awake. The Great Lantern and the birds' tune remain.";
+      if (S.act4.m23 < 2) return "🌟 M23: Mend the Great Lantern in Lantern Village plaza to full brightness.";
+      if (S.act4.m24 < 2) return "🐦 M24: Maestro in Rainbow Meadows — teach the birds their tune.";
+      return "💛 Act IV complete. The Silent Bell Tower waits, and the last bell with it.";
     }
   }
 }
@@ -9232,9 +9446,9 @@ function showJournal() {
   const heartMax = act4 ? 10 : 7;
   const heart = Math.min(heartMax, heartBase + (act4
     ? (S.act3.m13 >= 2 ? 1 : 0) + 1 + (S.act3.m15 >= 2 ? 1 : 0)
-      + (S.act4.m16 >= 2 ? 1 : 0) + (S.act4.m17 >= 2 ? 1 : 0) + (S.act4.m18 >= 2 ? 1 : 0) + (S.act4.m19 >= 2 ? 1 : 0) + (S.act4.m20 >= 2 ? 1 : 0) + (S.act4.m21 >= 2 ? 1 : 0) + (S.act4.m22 >= 2 ? 1 : 0) : 0));
+      + (S.act4.m16 >= 2 ? 1 : 0) + (S.act4.m17 >= 2 ? 1 : 0) + (S.act4.m18 >= 2 ? 1 : 0) + (S.act4.m19 >= 2 ? 1 : 0) + (S.act4.m20 >= 2 ? 1 : 0) + (S.act4.m21 >= 2 ? 1 : 0) + (S.act4.m22 >= 2 ? 1 : 0) + (S.act4.m23 >= 2 ? 1 : 0) + (S.act4.m24 >= 2 ? 1 : 0) : 0));
   const heartNote = act4
-    ? `Act IV — heart-places in any order. Aurelia 💛 · First Mends 💛 · Mother Sunflower ${S.act3.m15 >= 2 ? "💛" : "🤍"} · Hollow Hearth ${S.act4.m16 >= 2 ? "💛" : "🤍"} · Waterfall ${S.act4.m17 >= 2 ? "💛" : "🤍"} · Oldest Oak ${S.act4.m18 >= 2 ? "💛" : "🤍"} · Ember ${S.act4.m19 >= 2 ? "💛" : "🤍"} · Frozen Garden ${S.act4.m20 >= 2 ? "💛" : "🤍"} · Stars ${S.act4.m21 >= 2 ? "💛" : "🤍"} · Canopy ${S.act4.m22 >= 2 ? "💛" : "🤍"}.`
+    ? `Act IV — heart-places in any order. Aurelia 💛 · First Mends 💛 · Mother Sunflower ${S.act3.m15 >= 2 ? "💛" : "🤍"} · Hollow Hearth ${S.act4.m16 >= 2 ? "💛" : "🤍"} · Waterfall ${S.act4.m17 >= 2 ? "💛" : "🤍"} · Oldest Oak ${S.act4.m18 >= 2 ? "💛" : "🤍"} · Ember ${S.act4.m19 >= 2 ? "💛" : "🤍"} · Frozen Garden ${S.act4.m20 >= 2 ? "💛" : "🤍"} · Stars ${S.act4.m21 >= 2 ? "💛" : "🤍"} · Canopy ${S.act4.m22 >= 2 ? "💛" : "🤍"} · Great Lantern ${S.act4.m23 >= 2 ? "💛" : "🤍"} · Birds ${S.act4.m24 >= 2 ? "💛" : "🤍"}.`
     : "the near kingdom is waking. Far regions still sleep.";
   openPanel("📖 " + name() + "'s Journal",
     `<h3>Quests</h3>${quests.join("")}<h3>Story Pages</h3>${pages}
@@ -9352,5 +9566,5 @@ window.__lastBell = {
   nextDialogue: () => $("bubbleNext").click(),
   choose: i => document.querySelectorAll("#bubbleChoices button")[i]?.click(),
   dialogueText: () => dialogue ? $("bubbleName").textContent + ": " + $("bubbleText").textContent : null,
-  saveNow, wick, wickAnchor, wickFollowStep, resolveCameraBoom, interiorPadAt, promptLabel, isTouchDevice, placeWickAtShoulder, northRefs, act3Stage, m8SuppliesReady, version: "lb00038", chests: CHEST_DEFS, openChest, creatures: CREATURE_TALK, signs: SIGNS, waterAt, get water() { return window.__water; }, aurelia, groveGroup, refreshGroveGate, applyMendVisuals, plantSeedling, wakeMotherSunflower, motherSunflowerDialogue, groveUnlocked, inGrove, wickWaitsAtGap, GROVE, mendTargets, mendPlace, grantBracelet, objectiveText, terrainHeightAt, slopeSpeedFactor, softBound, whisperCount, canRevealName, hiddenCreatures, toggleGlasses, interactables, get openingPhase() { return openingPhase; }, tapBook: tapGlowingBook, enterWorld, showNameBox, openingWatchdogAction, uiOpen, dialogueKeyAction, get namePromptCount() { return namePromptCount; }, get enteringWorld() { return enteringWorld; },
+  saveNow, wick, wickAnchor, wickFollowStep, resolveCameraBoom, interiorPadAt, promptLabel, isTouchDevice, placeWickAtShoulder, northRefs, act3Stage, m8SuppliesReady, version: "lb00039", chests: CHEST_DEFS, openChest, creatures: CREATURE_TALK, signs: SIGNS, waterAt, get water() { return window.__water; }, aurelia, groveGroup, refreshGroveGate, applyMendVisuals, plantSeedling, wakeMotherSunflower, motherSunflowerDialogue, groveUnlocked, inGrove, wickWaitsAtGap, GROVE, mendTargets, mendPlace, grantBracelet, objectiveText, terrainHeightAt, slopeSpeedFactor, softBound, whisperCount, canRevealName, hiddenCreatures, toggleGlasses, interactables, get openingPhase() { return openingPhase; }, tapBook: tapGlowingBook, enterWorld, showNameBox, openingWatchdogAction, uiOpen, dialogueKeyAction, get namePromptCount() { return namePromptCount; }, get enteringWorld() { return enteringWorld; },
 };
