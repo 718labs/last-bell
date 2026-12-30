@@ -1,4 +1,4 @@
-// The Last Bell of the Listening Kingdom — the long way to Aurelia (lb00031).
+// The Last Bell of the Listening Kingdom — M13 Aurelia (lb00032).
 // Terra Engine: vendored Three.js + dual-slot SaveSystem (@terra/engine-state).
 // Clean game code; plain materials only (Desktop Safari lesson from Hell Creek).
 import * as THREE from "three";
@@ -68,6 +68,14 @@ const NORTH = { rune1: { x: -14, z: -272 }, fernClearing: { x: 16, z: -298 },
   // lb00022 M11: silver stream, hoofprint trail, Silverhoof Hollow, rune 3
   silverZ: -578, hollow: { x: 34, z: -664 }, rune3: { x: 64, z: -716 },
   silverLake: { x: 168, z: -648, rx: 36, rz: 22, surfaceY: -0.5 } };
+// lb00032 M13: Aurelia's grove beyond Fern's gap — reachable only after M12.
+const GROVE = { x: 40, z: -1025, r: 30, gapX: 40, gapZ: -980, gateZ: -995 };
+const groveUnlocked = S => !!(S && S.act3 && S.act3.m12 >= 2);
+const inGrove = (x, z) => Math.hypot(x - GROVE.x, z - GROVE.z) < GROVE.r;
+// Wick follows always — except she waits with Fern at the gap while the
+// heroine enters the grove alone for M13; she rejoins after the bracelet.
+const wickWaitsAtGap = (S, x, z) => groveUnlocked(S)
+  && !(S.act3 && S.act3.m13 >= 2) && inGrove(x, z);
 const silverStreamZ = x => NORTH.silverZ + 7 * Math.sin(x * 0.017 + 1.2);
 const northStreamZ = x => NORTH.streamZ + 8 * Math.sin(x * 0.02 + 0.5);
 const act3Stage = a => !a || a.m8 < 2 ? "m8" : a.m9 < 2 ? "m9" : a.m10 < 2 ? "m10" : a.m11 < 2 ? "m11" : "done";
@@ -130,6 +138,10 @@ function terrainHeightAt(x, z) {
   }
   const sl = Math.hypot((x - NORTH.silverLake.x) / NORTH.silverLake.rx, (z - NORTH.silverLake.z) / NORTH.silverLake.rz);
   if (sl < 1.3) h = lerp(-2.6, h, smoothstep(0.7, 1.2, sl));
+  // lb00032: Fern's gap + Aurelia's grove clearing + the path between
+  h = lerp(0.4, h, smoothstep(24, 42, Math.hypot(x - GROVE.x, z - GROVE.z)));
+  h = lerp(0.4, h, smoothstep(13, 30, Math.hypot(x - GROVE.gapX, z - GROVE.gapZ)));
+  if (z < -958 && z > -1032) h = lerp(0.4, h, smoothstep(6, 15, Math.abs(x - GROVE.x)));
   return h;
 }
 function slopeSpeedFactor(x, z, wx, wz) {
@@ -405,6 +417,8 @@ const MAP_REGIONS = [
   { id: "silverstream", name: "The Silver Stream", x: -6, z: -578, r: 50 },
   { id: "silverhoof", name: "Silverhoof Hollow", x: 34, z: -664, r: 48 },
   { id: "thirdstone", name: "The Third Stone", x: 64, z: -716, r: 40 },
+  { id: "hiddenforest", name: "The Hidden Forest", x: 52, z: -860, r: 85 },
+  { id: "grove", name: "Aurelia's Grove", x: 40, z: -1025, r: 34 },
 ];
 const regionAt = (x, z) => MAP_REGIONS.find(r => Math.hypot(x - r.x, z - r.z) < r.r) || null;
 /* lb00020 multiple quests active at once: main + side run in parallel,
@@ -438,6 +452,9 @@ function questStates(S) {
       `Through the arch, cross the silver stream, follow the silver hoofprints to rune-stone 3. (${a3.prints || 0} prints noticed)`),
     q("m12", "🌫️ M12 · The Hidden Forest", a3.m11 >= 2, a3.m12 >= 2,
       "Beyond rune-stone 3: walk toward the silence, follow leaning flowers and drifting fireflies to Fern at the gap."),
+    q("m13", a2.m7 >= 2 ? "🦄 M13 · Aurelia" : "🦄 M13 · The First Listener",
+      a3.m12 >= 2, a3.m13 >= 2,
+      "Through Fern's gap, alone — Wick waits with Fern. Enter the grove and listen."),
     q("side-houses", "🏡 Side · Every Door a Welcome", S.questStep >= 1,
       (side.houses || []).length >= 14,
       `Visit inside every house in the kingdom. (${(side.houses || []).length}/14)`, true),
@@ -611,7 +628,9 @@ const SLOT_COUNT = 3;
 function slotProgressLabel(st) {
   if (!st || !st.started) return "Not started";
   const a3 = st.act3 || {}, a2 = st.act2 || {};
-  if (a3.m11 >= 2) return "M11 · Silver Hoofprints done";
+  if (a3.m13 >= 2) return "M13 · Aurelia — Mend learned";
+  if (a3.m12 >= 2) return "M13 · Aurelia";
+  if (a3.m11 >= 2) return "M12 · The Hidden Forest";
   if (a3.m10 >= 2) return "M11 · The Silver Hoofprints";
   if (a3.m9 >= 2) return "M10 · Clearing of Bells";
   if (a3.m8 >= 2) return "M9 · First Forest Patch";
@@ -691,7 +710,7 @@ const freshState = () => ({
   side: { houses: [], witch: false, fish: {}, housesReward: false, fishReward: false, seasonsSeen: {}, seasonsReward: false }, dayFloat: 0,
   pinnedQuest: "",
   act3: { m8: 0, supplies: false, hoot: false, ribbon: false,
-    m9: 0, rune1: false, fern: false, m10: 0, rune2: false, chimes: false, m11: 0, prints: 0, rune3: false, m12: 0, glasses2: false },
+    m9: 0, rune1: false, fern: false, m10: 0, rune2: false, chimes: false, m11: 0, prints: 0, rune3: false, m12: 0, glasses2: false, m13: 0 },
 });
 let S = Object.assign(freshState(), saveSystem.load() || {});
 S.inventory = Object.assign(freshState().inventory, S.inventory);
@@ -734,7 +753,7 @@ if (S.journey.questKnown && S.act2.m7 < 2) { // already heard the name: never re
 }
 if (!Array.isArray(S.act2.houses)) S.act2.houses = [];
 S.act3 = Object.assign({ m8: 0, supplies: false, hoot: false, ribbon: false,
-  m9: 0, rune1: false, fern: false, m10: 0, rune2: false, chimes: false, m11: 0, prints: 0, rune3: false, m12: 0, glasses2: false }, S.act3 || {});
+  m9: 0, rune1: false, fern: false, m10: 0, rune2: false, chimes: false, m11: 0, prints: 0, rune3: false, m12: 0, glasses2: false, m13: 0 }, S.act3 || {});
 if (S.fountainRepaired) S.act2.wickJoined = true; // Wick retro-fit (bible 12.7)
 if (S.act3.m10 >= 2 && S.act3.m11 === 0) S.act3.m11 = 1; // lb00022 M11 opens
 S.side = Object.assign({ houses: [], witch: false, fish: {}, housesReward: false, fishReward: false, seasonsSeen: {}, seasonsReward: false }, S.side || {});
@@ -2252,7 +2271,7 @@ const granny = makeFairy({ dress: 0xe2725b, hair: 0xe8e8f0, glasses: true, teacu
 /* lb00014 (Akito, critical): Aurelia + grove REMOVED from the world entirely
    until the long-road slice builds the hidden forest far away. No model, no
    grove visuals, no interactable — nothing to see from anywhere reachable. */
-const aurelia = null; // not rendered; long-road slice rebuilds her far away
+const aurelia = null; // lb00032: real Aurelia built in the grove (northRefs.aurelia), gated by M12
 const mendTargets = [];
 function applyMendVisuals() {}
 buildOffset = null;
@@ -3435,6 +3454,8 @@ const HOOFPRINTS = [];
     const x = srand(-240, 320), z = srand(-1060, -745);
     if (Math.abs(x - 64) < 9 && z > -900) continue; // clue path clear
     if (Math.hypot(x - 40, z + 980) < 16) continue; // Fern gap clearing
+    if (Math.hypot(x - GROVE.x, z - GROVE.z) < 36) continue; // grove clearing (lb00032)
+    if (Math.abs(x - 40) < 9 && z < -950) continue; // gap -> grove path
     makeTree(x, z, srand(1.3, 2.2), 0, true, false, { deep: true });
   }
   makeTreasureChest(-70, -860, 0.7, "hiddenRuby");
@@ -3446,6 +3467,359 @@ const HOOFPRINTS = [];
   silverSign("firefly-drift", 46, -950, 3.0, "✨ Fireflies drift one way",
     "🪧 The Firefly Drift", "Luma's piece: lantern-light bends here, and fireflies drift one way. Drift with them, gently.");
 }
+
+/* ================= lb00032: M13 Aurelia — the grove beyond Fern's gap ====
+   Earned far: the grove + Aurelia exist only after M12. Before that the
+   clearing is ringed by solid great trees, the gap is blocked by three
+   leaning trunks (visible, solid — never an invisible wall), and nothing
+   of the grove renders. After Fern bows, the trunks lean aside and the
+   undamaged grove is revealed: light, music, koi pond, crystals, rainbow.
+   Wick waits with Fern at the gap; the heroine enters alone. */
+const groveGroup = new THREE.Group(); scene.add(groveGroup);
+const gateTrunks = [];
+let aureliaRefs = null;
+function makeDeerModel() { // Fern at the gap (quality baseline, joined parts)
+  const g = new THREE.Group();
+  const fur = mat(0xb07a4e), cream = mat(0xf3e2c8), dark = mat(0x6b4a36);
+  const body = mesh(new THREE.SphereGeometry(0.72, 22, 18), fur, 0, 1.25, 0);
+  body.scale.set(0.85, 0.9, 1.35); g.add(body);
+  const belly = mesh(new THREE.SphereGeometry(0.6, 18, 14), cream, 0, 1.1, 0.1, false);
+  belly.scale.set(0.72, 0.75, 1.15); g.add(belly);
+  for (let i = 0; i < 9; i++) {
+    const spot = mesh(new THREE.SphereGeometry(0.11, 8, 6), cream,
+      rand(-0.45, 0.45), 1.55 + rand(-0.15, 0.25), rand(-0.7, 0.5), false);
+    spot.scale.y = 0.4; g.add(spot);
+  }
+  const neck = mesh(new THREE.CylinderGeometry(0.2, 0.3, 0.85, 12), fur, 0, 1.85, 0.85);
+  neck.rotation.x = 0.5; g.add(neck);
+  const headG = new THREE.Group(); headG.position.set(0, 2.3, 1.15); g.add(headG);
+  const head = mesh(new THREE.SphereGeometry(0.36, 20, 16), fur); head.scale.set(0.85, 0.95, 1.1); headG.add(head);
+  const muzzle = mesh(new THREE.SphereGeometry(0.2, 14, 10), cream, 0, -0.12, 0.36, false);
+  muzzle.scale.set(0.85, 0.75, 1.1); headG.add(muzzle);
+  headG.add(mesh(new THREE.SphereGeometry(0.075, 10, 8), mat(0x33241a), 0, -0.05, 0.56, false));
+  const ears = [];
+  [-1, 1].forEach(s => {
+    headG.add(mesh(new THREE.SphereGeometry(0.065, 10, 8), mat(0x2a1c12), s * 0.2, 0.1, 0.28, false));
+    const ear = mesh(new THREE.SphereGeometry(0.22, 12, 10), fur, s * 0.36, 0.32, -0.05);
+    ear.scale.set(0.55, 1.25, 0.35); ear.rotation.z = s * -0.55; headG.add(ear); ears.push(ear);
+    const inner = mesh(new THREE.SphereGeometry(0.14, 10, 8), mat(0xffc9d4), s * 0.38, 0.34, 0.02, false);
+    inner.scale.set(0.4, 1.1, 0.25); inner.rotation.z = s * -0.55; headG.add(inner);
+  });
+  [[-0.34, 0.62], [0.34, 0.62], [-0.34, -0.68], [0.34, -0.68]].forEach(([lx, lz]) => {
+    g.add(mesh(new THREE.CylinderGeometry(0.09, 0.065, 1.15, 10), fur, lx, 0.58, lz));
+    g.add(mesh(new THREE.SphereGeometry(0.1, 10, 8), dark, lx, 0.07, lz + 0.04, false));
+  });
+  const tail = mesh(new THREE.SphereGeometry(0.2, 12, 10), cream, 0, 1.5, -1.02, false);
+  tail.scale.set(0.7, 1.1, 0.7); g.add(tail);
+  return { g, headG, ears, tail };
+}
+{ // Fern herself, waiting at the gap, bowing toward what she will not enter
+  const fernGap = makeDeerModel();
+  fernGap.g.position.set(36.5, terrainHeightAt(36.5, -978), -978);
+  fernGap.g.rotation.y = 2.85; // facing the gap / grove
+  fernGap.headG.rotation.x = 0.42; // bowed
+  scene.add(fernGap.g); addCollider(36.5, -978, 0.9);
+  northRefs.fernGap = fernGap;
+  // quiet-gap sign (player language, no spoiler before M12)
+  const sg = new THREE.Group(); sg.position.set(44.5, terrainHeightAt(44.5, -976), -976); sg.rotation.y = 3.0; scene.add(sg);
+  sg.add(mesh(new THREE.CylinderGeometry(0.09, 0.13, 2.0, 9), mat(0x6b4a36), 0, 1.0, 0));
+  const board = makeSignBoard("quiet-gap", "🌿 The Quiet Gap — Fern waits here", { boardH: 1.0, maxBoardW: 5.2 });
+  board.position.set(0, 2.45, 0.24); sg.add(board); addCollider(44.5, -976, 0.4);
+  expanseSigns.push({ id: "sign-quiet-gap", x: 44.5, z: -976, y: terrainHeightAt(44.5, -976),
+    title: "🪧 The Quiet Gap Sign",
+    text: "🌿 The Quiet Gap — Fern waits here",
+    extra: "Fern bows toward the gap and will not enter. Some doors are not doors — they are permissions, earned by listening." });
+}
+{ // ring of solid great trees around the grove; entrance only at the gap
+  for (let i = 0; i < 26; i++) {
+    const a = (i / 26) * Math.PI * 2;
+    const x = GROVE.x + Math.sin(a) * 31, z = GROVE.z + Math.cos(a) * 31;
+    if (Math.abs(x - GROVE.x) < 7 && z > GROVE.z) continue; // the gap entrance
+    makeTree(x, z, rand(2.4, 3.3), 0, true, false, { deep: true });
+  }
+  // three leaning trunks block the gap until M12 is complete
+  [[-3.4, 0.5], [0, -0.6], [3.4, 0.5]].forEach(([dx, dz], i) => {
+    const x = GROVE.x + dx, z = GROVE.gateZ + dz;
+    const pivot = new THREE.Group(); pivot.position.set(x, terrainHeightAt(x, z), z); scene.add(pivot);
+    const trunk = mesh(new THREE.CylinderGeometry(0.34, 0.62, 9.5, 12), mat(0x4a3826), 0, 4.4, 0);
+    pivot.add(trunk);
+    const canopy = mesh(new THREE.SphereGeometry(3.2, 18, 14), mat(0x1f5c3a), 0, 9.6, 0);
+    canopy.scale.y = 0.8; pivot.add(canopy);
+    const col = addCollider(x, z, 1.05);
+    gateTrunks.push({ pivot, col, x, z, lean: (i - 1) * 0.85 });
+  });
+}
+function refreshGroveGate() { // M12 done: trunks lean aside, grove revealed
+  const open = groveUnlocked(S);
+  groveGroup.visible = open;
+  for (const gt of gateTrunks) {
+    gt.pivot.rotation.z = open ? gt.lean : (gt.lean * 0.18);
+    gt.pivot.position.x = gt.x + (open ? Math.sign(gt.lean || 1) * 3.6 : 0);
+    gt.col.x = gt.pivot.position.x; gt.col.z = gt.z;
+  }
+  if (northRefs.fernGap) northRefs.fernGap.headG.rotation.x = open ? 0.55 : 0.42;
+}
+{ // ---- the grove itself: undamaged, saturated, half light ----
+  const gy = terrainHeightAt(GROVE.x, GROVE.z);
+  const add = o => { groveGroup.add(o); return o; };
+  // golden path from the gap to Aurelia
+  {
+    const dummy = new THREE.Object3D();
+    const path = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 14),
+      mat(0xf2e2b0, { roughness: 1, emissive: 0x8a6a20, emissiveIntensity: 0.25 }), 60);
+    for (let i = 0; i < 60; i++) {
+      const z = -994 - i * 0.55, x = GROVE.x + Math.sin(i * 0.22) * 1.6 + rand(-0.4, 0.4);
+      dummy.position.set(x, terrainHeightAt(x, z) + 0.07 + i * 0.0001, z);
+      dummy.rotation.set(-Math.PI / 2, 0, rand(0, 3)); dummy.scale.set(rand(1.2, 1.7), rand(1.0, 1.4), 1);
+      dummy.updateMatrix(); path.setMatrixAt(i, dummy.matrix);
+    }
+    path.receiveShadow = true; add(path);
+  }
+  // koi pond (crescent west of centre) + rim + lilies + koi
+  const pond = { x: 27, z: -1034, r: 7.5 };
+  const water = mesh(new THREE.CircleGeometry(pond.r, 40),
+    mat(0x7fd4e8, { transparent: true, opacity: 0.88, roughness: 0.1, emissive: 0x3a9ab8, emissiveIntensity: 0.5 }),
+    pond.x, gy + 0.16, pond.z, false, true);
+  water.rotation.x = -Math.PI / 2; add(water);
+  const koi = [];
+  for (let i = 0; i < 14; i++) {
+    const a = (i / 14) * Math.PI * 2;
+    const rx = pond.x + Math.cos(a) * (pond.r + 0.4), rz = pond.z + Math.sin(a) * (pond.r + 0.4);
+    const rock = mesh(new THREE.DodecahedronGeometry(rand(0.5, 0.95), 0),
+      mat(0xb8b2a6, { flatShading: true, roughness: 1 }), rx, gy + 0.3, rz);
+    rock.scale.y = 0.6; add(rock); addCollider(rx, rz, 0.7);
+  }
+  for (let i = 0; i < 7; i++) {
+    const pad = mesh(new THREE.CircleGeometry(rand(0.5, 0.85), 14, 0.4, Math.PI * 1.7),
+      mat(0x4fae5f), pond.x + rand(-4.5, 4.5), gy + 0.22, pond.z + rand(-4.5, 4.5), false);
+    pad.rotation.x = -Math.PI / 2; pad.rotation.z = rand(0, 3); add(pad);
+    if (i % 2 === 0) add(mesh(new THREE.SphereGeometry(0.22, 12, 10),
+      mat(0xffc2d4, { emissive: 0xe87aa8, emissiveIntensity: 0.4 }),
+      pad.position.x, gy + 0.42, pad.position.z, false));
+  }
+  [[0xff8c42, 3.2], [0xffffff, 4.4], [0xff6b6b, 2.4], [0xffd166, 5.2], [0xffa26b, 3.8]].forEach(([c, r], i) => {
+    const g = new THREE.Group();
+    const body = mesh(new THREE.SphereGeometry(0.3, 14, 10),
+      mat(c, { emissive: c, emissiveIntensity: 0.45 }), 0, 0, 0, false);
+    body.scale.set(0.55, 0.6, 1.6); g.add(body);
+    const tail = mesh(new THREE.ConeGeometry(0.26, 0.5, 10),
+      mat(c, { emissive: c, emissiveIntensity: 0.35 }), 0, 0, -0.62, false);
+    tail.rotation.x = -Math.PI / 2; tail.scale.x = 0.3; g.add(tail);
+    add(g); koi.push({ g, tail, cx: pond.x, cz: pond.z, r, y: gy + 0.1, phase: i * 1.7, speed: rand(0.25, 0.4) });
+  });
+  // crystals: elongated glowing clusters
+  const crystalCols = [0xc77dff, 0x9be7ff, 0xffc2d4, 0xffe9a8];
+  [[52, -1016], [54, -1038], [30, -1012], [24, -1022]].forEach(([cx, cz], ci) => {
+    for (let i = 0; i < 5; i++) {
+      const h = rand(1.2, 3.2);
+      const cry = mesh(new THREE.OctahedronGeometry(0.42, 0),
+        mat(crystalCols[(ci + i) % 4], { emissive: crystalCols[(ci + i) % 4],
+          emissiveIntensity: 0.85, transparent: true, opacity: 0.92, roughness: 0.2 }),
+        cx + rand(-1.1, 1.1), gy + h * 0.42, cz + rand(-1.1, 1.1), false);
+      cry.scale.set(0.7, h, 0.7); cry.rotation.set(rand(-0.25, 0.25), rand(0, 3), rand(-0.25, 0.25));
+      add(cry);
+    }
+    addCollider(cx, cz, 1.1);
+  });
+  // rainbow over the pond, whole (undamaged)
+  [0xff8fa3, 0xffb26b, 0xffe066, 0x95d5b2, 0x74c0e8, 0xb197fc].forEach((c, i) => {
+    const arc = mesh(new THREE.TorusGeometry(15 - i * 0.85, 0.42, 8, 48, Math.PI),
+      new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.5 }),
+      pond.x + 2, gy, pond.z - 2, false);
+    arc.rotation.y = 0.5; add(arc);
+  });
+  // light shafts + warm heart light
+  for (let i = 0; i < 5; i++) {
+    const shaft = mesh(new THREE.ConeGeometry(rand(1.6, 2.6), 17, 14, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0xffe9a8, transparent: true, opacity: 0.13,
+        blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }),
+      GROVE.x + rand(-13, 13), gy + 8.5, GROVE.z + rand(-13, 10), false);
+    shaft.rotation.z = 0.22; add(shaft);
+  }
+  const heartLight = new THREE.PointLight(0xffd98a, 60, 46, 1.6);
+  heartLight.position.set(GROVE.x, gy + 6, GROVE.z); add(heartLight);
+  const pondLight = new THREE.PointLight(0x9be7ff, 22, 24, 1.7);
+  pondLight.position.set(pond.x, gy + 3, pond.z); add(pondLight);
+  // bright flowers + grass (instanced, perf budget)
+  {
+    const dummy = new THREE.Object3D(), col = new THREE.Color();
+    const heads = new THREE.InstancedMesh(new THREE.SphereGeometry(0.19, 10, 8), mat(0xffffff), 420);
+    const stems = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.025, 0.04, 0.65, 6), mat(0x3f9c57), 420);
+    const cols = [0xff8fa3, 0xffd166, 0xc77dff, 0xffffff, 0x9be7ff, 0xffa26b];
+    let fi = 0, guard = 0;
+    while (fi < 420 && guard++ < 4000) {
+      const a = rand(0, Math.PI * 2), r = Math.sqrt(Math.random()) * 27;
+      const x = GROVE.x + Math.cos(a) * r, z = GROVE.z + Math.sin(a) * r;
+      if (Math.hypot(x - pond.x, z - pond.z) < pond.r + 1) continue;
+      const y = terrainHeightAt(x, z), sc = rand(0.9, 1.8);
+      dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(sc);
+      dummy.position.set(x, y + 0.32 * sc, z); dummy.updateMatrix(); stems.setMatrixAt(fi, dummy.matrix);
+      dummy.position.y = y + 0.7 * sc; dummy.scale.set(sc, sc * 0.55, sc); dummy.updateMatrix();
+      heads.setMatrixAt(fi, dummy.matrix); heads.setColorAt(fi, col.setHex(cols[fi % 6])); fi++;
+    }
+    add(stems); add(heads);
+    const grass = new THREE.InstancedMesh(new THREE.ConeGeometry(0.16, 0.7, 6), mat(0xffffff), 700);
+    for (let i = 0; i < 700; i++) {
+      const a = rand(0, Math.PI * 2), r = Math.sqrt(Math.random()) * 28;
+      const x = GROVE.x + Math.cos(a) * r, z = GROVE.z + Math.sin(a) * r;
+      dummy.position.set(x, terrainHeightAt(x, z) + 0.3, z);
+      dummy.rotation.set(rand(-0.18, 0.18), rand(0, 3), rand(-0.18, 0.18));
+      dummy.scale.setScalar(rand(0.8, 2.0)); dummy.updateMatrix();
+      grass.setMatrixAt(i, dummy.matrix);
+      grass.setColorAt(i, col.setHex([0x57b86b, 0x7ed491, 0x4fae5f][i % 3]));
+    }
+    add(grass);
+    // drifting fireflies / motes of light
+    const N = 130, arr = new Float32Array(N * 3);
+    for (let i = 0; i < N; i++) {
+      const a = rand(0, Math.PI * 2), r = Math.sqrt(Math.random()) * 26;
+      arr.set([GROVE.x + Math.cos(a) * r, gy + rand(0.7, 4.2), GROVE.z + Math.sin(a) * r], i * 3);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(arr, 3));
+    const motes = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xffe9a8, size: 0.22,
+      transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
+    add(motes);
+    northRefs.groveMotes = motes;
+  }
+  northRefs.grove = { x: GROVE.x, z: GROVE.z, pond, koi, heartLight };
+}
+/* Aurelia, the First Unicorn — quality baseline model: curved neck of
+   joined segments, pastel mane/tail, spiralled glowing horn, breathing,
+   ear twitch, head bow. Half light: soft emissive + halo, never geometric. */
+{
+  const g = new THREE.Group();
+  const gy = terrainHeightAt(GROVE.x, GROVE.z);
+  g.position.set(GROVE.x + 3, gy, GROVE.z - 4); g.rotation.y = 2.75; // faces the gap path
+  const coat = mat(0xfff8f2, { roughness: 0.55, emissive: 0xfff0dd, emissiveIntensity: 0.22 });
+  const shade = mat(0xf3e4ee, { roughness: 0.6, emissive: 0xe8d4f0, emissiveIntensity: 0.15 });
+  const gold = mat(0xf2c14e, { metalness: 0.65, roughness: 0.28, emissive: 0xaa7714, emissiveIntensity: 0.55 });
+  const pastel = [0xffc2d4, 0xc7a6ff, 0x9be7ff, 0xffd9ec, 0xb8f0d0].map(c =>
+    mat(c, { roughness: 0.7, emissive: c, emissiveIntensity: 0.18 }));
+  const bodyG = new THREE.Group(); g.add(bodyG);
+  const barrel = mesh(new THREE.SphereGeometry(1.05, 28, 22), coat, 0, 2.05, 0);
+  barrel.scale.set(0.82, 0.88, 1.45); bodyG.add(barrel);
+  const chest = mesh(new THREE.SphereGeometry(0.82, 24, 18), coat, 0, 2.1, 1.05);
+  chest.scale.set(0.85, 0.95, 0.95); bodyG.add(chest);
+  const rump = mesh(new THREE.SphereGeometry(0.88, 24, 18), coat, 0, 2.18, -1.05);
+  rump.scale.set(0.88, 0.95, 1.0); bodyG.add(rump);
+  const belly = mesh(new THREE.SphereGeometry(0.92, 24, 18), shade, 0, 1.78, 0, false);
+  belly.scale.set(0.78, 0.72, 1.35); bodyG.add(belly);
+  // faint star marking on each flank
+  [-1, 1].forEach(s => {
+    const star = mesh(new THREE.OctahedronGeometry(0.34, 0),
+      mat(0xffe9a8, { emissive: 0xffd166, emissiveIntensity: 0.9 }), s * 0.84, 2.3, -0.55, false);
+    star.scale.set(0.18, 1, 1); bodyG.add(star);
+  });
+  // curved neck: joined spheres along an arc, tapering to the head
+  const neckPts = [[0, 2.45, 1.25, 0.62], [0, 2.95, 1.55, 0.55], [0, 3.45, 1.72, 0.47],
+    [0, 3.9, 1.8, 0.4], [0, 4.28, 1.82, 0.34]];
+  neckPts.forEach(([x, y, z, r]) => {
+    const seg = mesh(new THREE.SphereGeometry(r, 22, 18), coat, x, y, z);
+    seg.scale.set(0.82, 1.05, 1.0); bodyG.add(seg);
+  });
+  const headG = new THREE.Group(); headG.position.set(0, 4.42, 1.86); bodyG.add(headG);
+  const skull = mesh(new THREE.SphereGeometry(0.42, 24, 18), coat, 0, 0.05, 0.05);
+  skull.scale.set(0.78, 0.92, 1.15); headG.add(skull);
+  const muzzlePts = [new THREE.Vector2(0.30, 0), new THREE.Vector2(0.27, 0.35),
+    new THREE.Vector2(0.21, 0.68), new THREE.Vector2(0.16, 0.92)];
+  const muzzle = mesh(new THREE.LatheGeometry(muzzlePts, 18), shade, 0, -0.14, 0.32);
+  muzzle.rotation.x = Math.PI / 2 - 0.18; headG.add(muzzle);
+  [-1, 1].forEach(s => {
+    headG.add(mesh(new THREE.SphereGeometry(0.045, 10, 8), mat(0x8a5a6e), s * 0.1, -0.3, 1.18, false)); // nostril
+    const eye = mesh(new THREE.SphereGeometry(0.075, 14, 12),
+      mat(0x3a2a4a, { emissive: 0x6a4ac9, emissiveIntensity: 0.5 }), s * 0.27, 0.16, 0.38, false);
+    headG.add(eye);
+    headG.add(mesh(new THREE.SphereGeometry(0.028, 8, 6),
+      new THREE.MeshBasicMaterial({ color: 0xffffff }), s * 0.29, 0.21, 0.44, false));
+    // lashes: three tiny swept cones
+    for (let l = 0; l < 3; l++) {
+      const lash = mesh(new THREE.ConeGeometry(0.016, 0.14, 6), mat(0x4a3550),
+        s * (0.3 + l * 0.03), 0.26, 0.36 - l * 0.05, false);
+      lash.rotation.z = s * -0.9; headG.add(lash);
+    }
+    const cheek = mesh(new THREE.SphereGeometry(0.11, 12, 10),
+      mat(0xffc2d4, { transparent: true, opacity: 0.75 }), s * 0.3, -0.06, 0.42, false);
+    cheek.scale.set(0.4, 0.7, 1); headG.add(cheek);
+  });
+  const ears = [];
+  [-1, 1].forEach(s => {
+    const earG = new THREE.Group(); earG.position.set(s * 0.24, 0.42, -0.08); headG.add(earG);
+    const ear = mesh(new THREE.ConeGeometry(0.13, 0.52, 12), coat, 0, 0.24, 0);
+    ear.scale.z = 0.55; earG.add(ear);
+    const inner = mesh(new THREE.ConeGeometry(0.075, 0.36, 10), mat(0xffc2d4), 0, 0.2, 0.045, false);
+    inner.scale.z = 0.4; earG.add(inner);
+    earG.rotation.z = s * -0.28; ears.push(earG);
+  });
+  // spiralled glowing horn: tapered core + helix tube winding around it
+  const hornG = new THREE.Group(); hornG.position.set(0, 0.38, 0.3); hornG.rotation.x = 0.42; headG.add(hornG);
+  const hornCore = mesh(new THREE.ConeGeometry(0.13, 1.35, 16),
+    mat(0xfff3d6, { emissive: 0xffd98a, emissiveIntensity: 1.1, roughness: 0.3 }), 0, 0.62, 0, false);
+  hornG.add(hornCore);
+  {
+    const pts = [];
+    for (let i = 0; i <= 60; i++) {
+      const t = i / 60, a = t * Math.PI * 7, r = 0.145 * (1 - t * 0.82);
+      pts.push(new THREE.Vector3(Math.cos(a) * r, 0.04 + t * 1.22, Math.sin(a) * r));
+    }
+    const spiral = new THREE.Mesh(
+      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 90, 0.032, 8), gold);
+    spiral.castShadow = false; hornG.add(spiral);
+  }
+  const hornGlow = mesh(new THREE.SphereGeometry(0.55, 16, 12),
+    new THREE.MeshBasicMaterial({ color: 0xffe9a8, transparent: true, opacity: 0.3,
+      blending: THREE.AdditiveBlending, depthWrite: false }), 0, 0.75, 0, false);
+  hornG.add(hornGlow);
+  const hornLight = new THREE.PointLight(0xffd98a, 14, 13, 1.8);
+  hornLight.position.set(0, 0.8, 0.3); hornG.add(hornLight);
+  // pastel mane: layered teardrops down the neck curve + forelock
+  const mane = [];
+  neckPts.forEach(([x, y, z, r], i) => {
+    for (let k = 0; k < 3; k++) {
+      const tuft = mesh(new THREE.SphereGeometry(0.34 - i * 0.03, 14, 12),
+        pastel[(i + k) % pastel.length],
+        (k - 1) * 0.16, y + 0.18 - k * 0.3, z - r * 0.78 - k * 0.1);
+      tuft.scale.set(0.55, 1.7, 0.8); tuft.rotation.x = 0.35; bodyG.add(tuft); mane.push(tuft);
+    }
+  });
+  for (let k = 0; k < 3; k++) {
+    const fore = mesh(new THREE.SphereGeometry(0.2, 12, 10), pastel[k],
+      (k - 1) * 0.13, 0.52, 0.18 - Math.abs(k - 1) * 0.06, false);
+    fore.scale.set(0.6, 1.5, 0.7); fore.rotation.x = 0.5; headG.add(fore); mane.push(fore);
+  }
+  // legs: upper + joint + lower + fetlock feathering + golden hoof
+  [[-0.48, 0.95], [0.48, 0.95], [-0.52, -1.05], [0.52, -1.05]].forEach(([lx, lz], i) => {
+    const upper = mesh(new THREE.CapsuleGeometry(0.21, 0.72, 8, 14), coat, lx, 1.42, lz);
+    upper.rotation.x = i < 2 ? 0.06 : -0.1; bodyG.add(upper);
+    bodyG.add(mesh(new THREE.SphereGeometry(0.19, 14, 12), coat, lx, 0.98, lz + (i < 2 ? 0.05 : -0.08)));
+    const lower = mesh(new THREE.CapsuleGeometry(0.125, 0.62, 8, 12), shade, lx, 0.58, lz + (i < 2 ? 0.06 : -0.06));
+    bodyG.add(lower);
+    const feather = mesh(new THREE.SphereGeometry(0.2, 12, 10), pastel[i % pastel.length],
+      lx, 0.24, lz - 0.12, false);
+    feather.scale.set(0.8, 1.1, 1.0); bodyG.add(feather);
+    const hoof = mesh(new THREE.CylinderGeometry(0.17, 0.19, 0.2, 14), gold, lx, 0.1, lz + 0.04);
+    bodyG.add(hoof);
+  });
+  // flowing pastel tail: joined teardrops on a curve
+  const tailG = new THREE.Group(); tailG.position.set(0, 2.55, -1.75); bodyG.add(tailG);
+  for (let i = 0; i < 7; i++) {
+    const t = i / 6;
+    const seg = mesh(new THREE.SphereGeometry(0.34 - t * 0.1, 14, 12), pastel[i % pastel.length],
+      Math.sin(t * 2.2) * 0.16, -t * 1.85, -0.18 - Math.sin(t * Math.PI) * 0.42);
+    seg.scale.set(0.62, 1.65, 0.8); seg.rotation.x = -0.25 + t * 0.3; tailG.add(seg);
+  }
+  // soft halo of half-light around her
+  const halo = mesh(new THREE.SphereGeometry(2.6, 20, 14),
+    new THREE.MeshBasicMaterial({ color: 0xfff0dd, transparent: true, opacity: 0.1,
+      blending: THREE.AdditiveBlending, depthWrite: false }), 0, 2.5, 0, false);
+  halo.scale.set(0.85, 1.05, 1.25); g.add(halo);
+  groveGroup.add(g);
+  addCollider(g.position.x, g.position.z, 1.7);
+  aureliaRefs = { g, bodyG, headG, ears, tailG, mane, hornGlow, hornLight, halo,
+    x: g.position.x, z: g.position.z, bowT: 0, greeted: false };
+  northRefs.aurelia = aureliaRefs;
+}
+refreshGroveGate();
 
 /* ---- Hollow + lake + meadow denizens (every creature talkable) ---- */
 function placeDenizen(g, x, z, rotY, hover = 0) {
@@ -3816,85 +4190,71 @@ function buyItem(item, price, label) {
 }
 function aureliaDialogue() {
   const who = "Aurelia, the First Unicorn";
-  // lb00005: she is far away and not reachable in this slice; if somehow
-  // reached, she gives nothing yet. Her piece of the world comes later.
-  if (!S.bracelet) return [
-    { who, text: `…A reader, so far from the village. Not yet, ${name()}. The kingdom must be listened back to life one piece at a time — village, meadows, and only much later, me.` },
-    { who, text: "Go back and help your neighbors. Learn their names. When the road south opens, it will be because you earned every mile of it." },
+  // lb00032 M13: reachable only after M12 (grove gated, Wick waits at gap).
+  if (!groveUnlocked(S)) return [
+    { who, text: `Not yet, ${name()}. The forest must teach you how to look first — silence, leaning flowers, drifting light. Then Fern will bow, and the gap will open.` },
   ];
-  if (S.questStep < 4) return [
-    { who, text: `…A reader. In my grove. How long it has been, ${name()}. I am Aurelia, the first of my kind, and I have been listening to the kingdom forget itself.` },
-    { who, text: "You found the quiet place before the village taught you why it is quiet. Go back first: Luma by her lantern needs a listener, and a small fountain needs waking. Small kindnesses first, brave reader. Then come and find me again." },
-  ];
-  if (S.aureliaStep === 1) {
-    const missing = [["luma", "Luma"], ["poppy", "Poppy"], ["oak", "Old Oak"], ["biscuit", "Biscuit"]]
-      .filter(([k]) => !S.aureliaClues[k]).map(([, n]) => n).join(", ");
-    return [
-      { who, text: `You followed your heart here, ${name()}, and your heart is a good compass. But my gift is given to a listener, and listening is learned from others.` },
-      { who, text: `Go and hear what ${missing} know${missing.includes(",") ? "" : "s"} of me. Each holds a piece. When you carry all four pieces, return — and I will know you are ready.` },
-    ];
-  }
-  if (S.aureliaStep === 2 || S.aureliaStep === 3 || S.aureliaStep === 4) return [
-    { who, text: `There you are. I heard you coming long before the trees did — not your footsteps, ${name()}. Your listening. It sounds like rain after a dry summer.` },
-    { who, text: "I am Aurelia, the First Unicorn. When the great bell sang, I walked every region of this kingdom. Then, one by one, everyone stopped visiting. Stopped talking. Stopped noticing. A song with no listeners cannot hold its magic — so the magic thinned, and the forgetting began." },
-    { who, text: "There is no monster to fight, little mystic-to-be. There is only a kingdom to remind. And reminding is slow, kind work: one faded place at a time, mended by someone who first stopped to hear it." },
-    { who, text: "I have kept this bracelet since the bell first rang. It turns listening into mending — Mend, the oldest spell. Will you wear it, and promise to listen before you mend?", choices: [
+  if (S.act3.m13 < 2) {
+    if (northRefs.aurelia) northRefs.aurelia.bowT = 2.6; // she bows her head
+    const offer = () => [{ who, text: "I have kept this bracelet since the bell first rang. It turns listening into mending — Mend, the oldest spell. It will not do the listening for you. Will you wear it, and promise to listen before you mend?", choices: [
       { label: "I promise to listen 💛", action: () => grantBracelet() },
       { label: "Will it fix everything?", lines: [
-        { who, text: "No. And that is its honesty. The bracelet will not ring the bell for you, or wake a whole region with one wave. It mends one small place at a time — an arch, a lantern, a sapling — the way kindness actually works." },
-        { who, text: "But small places, mended and remembered, are how a kingdom comes back. Now — will you wear it?", choices: [
-          { label: "Yes. I'll mend them one by one ✨", action: () => grantBracelet() },
+        { who, text: "One at a time, brave reader. That is how listening works." },
+        { who, text: "No bracelet rings the bell for you, or wakes a whole region with one wave. It mends one small place at a time — a sapling, a lantern, an arch — the way kindness actually works. Small places, mended and remembered, are how a kingdom comes back." },
+        { who, text: "Now, brave reader. Will you wear it?", choices: [
+          { label: "I promise to listen 💛", action: () => grantBracelet() },
+          { label: "One at a time ✨", action: () => grantBracelet() },
         ] },
       ] },
-    ] },
-  ];
-  if (S.aureliaStep === 5) {
-    const left = mendTargets.filter(t => !S.mended.includes(t.id)).map(t => t.name).join(", ");
+    ] }];
     return [
-      { who, text: `The bracelet suits you, ${name()}. It glows when you are near a place that is ready to be remembered.` },
-      { who, text: `Still faded, still waiting: ${left}. Walk up to each one, listen a moment, then Mend. ${S.mended.length} of 3 are awake again.` },
+      { who, text: `…${name()}. You came through the quiet the kind way — walking, listening, earning every mile. I heard your listening long before the trees heard your footsteps. It sounds like rain after a dry summer.` },
+      { who, text: "I am Aurelia, the First Unicorn. The first one who ever listened on purpose. Look around you: this grove is whole — pond, crystals, rainbow — because I never left it. Hold that thought, brave reader. It is not entirely a kind one." },
+      { who, text: "When the great bell sang, I walked every region of this kingdom. Village, meadows, Hollow, lake, forest — I carried one voice to another, and the song held the magic the way a heartbeat holds a body.", choices: [
+        { label: "What happened to the song?", lines: [
+          { who, text: "Nobody broke it. That is the truth nobody wants, because a monster would be easier. One by one, everyone stopped visiting. Stopped talking. Stopped noticing. A song with no listeners cannot hold its magic — so the magic thinned, and the forgetting began." },
+        ] },
+        { label: "Why is the grove still whole?", lines: [
+          { who, text: "Because I stayed. My presence kept this one small place remembered — and let everywhere else fade. A kept grove and a forgotten kingdom. Do you see? Even the First Listener stopped listening." },
+        ] },
+      ] },
+      { who, text: "Here is my part, and I will not hide it from you: when the visiting thinned, I withdrew here and trusted the bell to call everyone back. I waited. I listened to the kingdom forget itself, from a safe, whole, beautiful distance. I stayed away too long too." },
+      { who, text: "There is no monster to fight, little mystic-to-be. There is only a kingdom to remind. And reminding is slow, kind work: one faded place at a time, mended by someone who first stopped to hear it. You have been doing exactly that, all the long way north." },
+      { who, text: "Fern bowed at the gap and would not enter. Wick waited with her — did you notice? The last steps had to be yours alone, so the promise would be yours alone too.", choices: [
+        { label: "I'm ready, Aurelia 🦄", lines: offer() },
+        { label: "Why me?", lines: [
+          { who, text: "Because you knocked on doors. Because you asked flowers and frogs and old mushrooms, and answered when they asked you back. The book did not choose a hero, brave reader. It chose a listener." },
+          ...offer(),
+        ] },
+      ] },
     ];
   }
-  if (S.aureliaStep === 6) return [
-    { who, text: `I felt each one wake, ${name()}. The arch blooming. The lantern breathing light again. The sapling remembering green. Do you understand now what the bracelet really does?` },
-    { who, text: "It does nothing alone. It only lends your listening a pair of hands. The kingdom was never broken — it was unheard. And you, brave reader, are teaching it to hear itself again.", choices: [
-      { label: "Tell her everything 🦄", action: () => {
-          S.aureliaStep = 7; S.inventory.gems += 30; S.inventory.gold += 20; S.inventory.honeyCake += 2;
-          addStoryPage("One Small Place at a Time",
-            "Aurelia says the bracelet does nothing alone — it lends listening a pair of hands. The arch, the lantern, and the sapling woke because someone stopped to hear them first. The kingdom was never broken. It was unheard.");
-          
-          sparkleBurst(player.position.x, 2.4, player.position.z, 0xffd166, 90, 2.6);
-          AudioMagic.groveSwell(); setTimeout(() => AudioMagic.bell(), 1100);
-          setTimeout(() => toast("🎉 Quest complete: Aurelia's Gift!<br>+30 gems 💎 · +20 gold 🪙 · 2 Honey Cakes 🍰<br>Kingdom Heart is glowing 💛", 5600), 700);
-          markDirty(); refreshHud();
-          return [
-            { who, text: "Take these, with my thanks — pieces of lost light, for the road ahead. There are other regions, other faded places, and one great silent bell. But tonight, the forest is less quiet than yesterday." },
-            { who, text: `Come and visit me whenever you like, ${name()}. Visiting is the whole spell, after all.` },
-          ];
-        } },
-    ] },
-  ];
   return [
-    { who, text: `Welcome back to the grove, ${name()}. The sapling told me you waved at it on your way in. It is very proud.` },
-    { who, text: "The bell still waits, and so do the other regions. Mend what you find, listen to everyone, and the song will find its way home — one small place at a time." },
+    { who, text: `Welcome back to the grove, ${name()}. The koi have been practicing their rainbow. The sapling at the grove's edge asks after you — it is very proud of knowing a mystic.` },
+    { who, text: "The bell still waits, and so do the other regions. Mend what you find, listen to everyone, and the song will find its way home — one small place at a time. Come and visit whenever you like. Visiting is the whole spell, after all." },
   ];
 }
 function grantBracelet() {
   if (!S.bracelet) {
     S.bracelet = true; S.transformed = true; S.mendUnlocked = true;
-    S.inventory.bracelet = 1; S.aureliaStep = 5;
-    setMysticClothes();
-    addStoryPage("Aurelia's Gift",
-      "Aurelia gave me her bracelet and my clothes changed — deep violet, gold, a cape like dusk. The bracelet turns listening into mending: Mend, the oldest spell. It will not fix everything at once. One small place at a time.");
+    S.inventory.bracelet = 1; S.aureliaStep = 5; S.groveFound = true;
+    S.act3.m13 = 2; // M13 complete; Wick may rejoin now
+    setMysticClothes(); // violet dress, gold sash, cape, circlet, bracelet — visible
+    addStoryPage("Half Light, Entirely Kind",
+      "She is half light and entirely kind. She said she stayed away too long too. Even the First Listener stopped listening. Then she gave me the bracelet.");
     sparkleBurst(player.position.x, 2.2, player.position.z, 0xc7a6ff, 130, 2.8);
     sparkleBurst(player.position.x, 1.2, player.position.z, 0xffd166, 90, 2.2);
     AudioMagic.transformSwell();
-    setTimeout(() => toast("✨ Aurelia's bracelet is yours!<br>New spell: <b>Mend</b> — walk up to a faded place and press E.<br>Mend 3 places: flower arch · forest lantern · sleepy sapling", 6200), 800);
-    markDirty(); refreshHud();
+    setTimeout(() => questToast("complete", "M13 · Aurelia",
+      "The bracelet is yours. New spell: Mend — walk up to a faded place and mend it.",
+      "🔔 Aurelia's Bracelet · ✨ Mend learned · 🧚 Wick rejoins you"), 800);
+    markDirty(); refreshHud(); saveNow();
+    placeWickAtShoulder(); // Wick waited with Fern; now she rejoins
   }
   return [
-    { who: "Aurelia, the First Unicorn", text: "Look at you. The book knew what it was doing when it chose its reader. Deep violet and gold — a mystic of the Listening Kingdom." },
-    { who: "Aurelia, the First Unicorn", text: "Now practice, gently. Three faded places wait nearby: the flower arch where the forest begins, a dark lantern deep among the trees, and a sleepy sapling at this grove's edge. Mend all three, then come back and tell me." },
+    { who: "Aurelia, the First Unicorn", text: "Look at you. The book knew what it was doing when it chose its reader. Deep violet and gold, cape like dusk, circlet like a small moon — a mystic of the Listening Kingdom." },
+    { who: "Wicka “Wick”", text: "I WAITED. With Fern. Politely. For AGES. Fern bowed the whole time — and look at you now! A mystic! I knew it. I noticed it first. That's my whole job." },
+    { who: "Aurelia, the First Unicorn", text: "Now practice, gently, on the road home. Three faded places wait along the way: a sleepy sapling at this grove's edge, a dark lantern deep in the hidden forest, and a faded flower arch at the forest entrance. Mend all three, then come back and tell me." },
   ];
 }
 function mendPlace(target) {
@@ -4919,9 +5279,15 @@ function wickHints() {
   else if (S.act3.m11 === 1) text = ["Silver prints vanish when stared at. What holds shy things steady?",
     "Through the arch, across the silver stream. The prints lead to Silverhoof Hollow — tracker folk, root-burrows, every door welcome — then north-east to rune-stone 3. Magic glasses (G) hold the prints steady.",
     "Cross the silver stream on the stepping stones, follow the silver hoofprints through Silverhoof Hollow, and listen to rune-stone 3."][t-1];
-  else text = ["Three notes, one chord, a doorway that was always there. What is waking?",
-    "The hidden forest interior waits past rune-stone 3 — birds silent in a ring. That lesson keeps until you're ready.",
-    "Visit the trackers, explore the wide land, let the kingdom wake. She is still far, and the finding is still earned."][t-1];
+  else if (S.act3.m12 < 2) text = ["Birds go silent in a ring in the hidden forest. What did Heron teach you?",
+    "Beyond rune-stone 3: walk toward the silence, then follow flowers leaning toward rain-and-roses, then fireflies drifting one way. Fern waits at the gap.",
+    "Silence ring, leaning flowers, firefly drift — in that order, gently. Talk to Fern at the gap."][t-1];
+  else if (S.act3.m13 < 2) text = ["I wait with Fern at the gap. Some promises are made alone — whose?",
+    "Through the gap, north along the golden path. Pond, crystals, rainbow — and her. I'll be right here when you come back.",
+    "Enter the grove alone and talk to Aurelia. Listen first. That's the whole spell."][t-1];
+  else text = ["A mystic! With a bracelet that hums! What does it glow near?",
+    "Faded places on the road home: sapling, lantern, arch. Walk up close and Mend.",
+    "Mend the three faded places, then return to Aurelia and tell her everything."][t-1];
   startDialogue([{ who: "Wicka “Wick”", text }], wick.g.position.clone().add(new THREE.Vector3(0, 1, 0)));
   markDirty();
 }
@@ -4981,12 +5347,35 @@ interactables.push(
   { id: "fern-gap", label: () => "🦌 Talk to Fern at the gap",
     pos: () => new THREE.Vector3(40, 1.6, -980), r: 6,
     act: () => { const a3 = S.act3;
-      if (a3.m11 >= 2 && a3.m12 < 2) { a3.m12 = 2; a3.glasses2 = true;
-        toast("👓 Magic Glasses tier 2 — hidden paths shimmer now ✨", 5200); markDirty(); refreshHud(); }
-      startDialogue([
+      const justDone = a3.m11 >= 2 && a3.m12 < 2;
+      if (justDone) { a3.m12 = 2; a3.glasses2 = true; refreshGroveGate();
+        sparkleBurst(40, 3, -994, 0xffd166, 110, 3);
+        AudioMagic.groveSwell();
+        setTimeout(() => questToast("complete", "M12 · The Hidden Forest",
+          "Fern bows. The leaning trunks lean aside — the grove is open.",
+          "👓 Magic Glasses tier 2 — hidden paths shimmer ✨"), 700);
+        setTimeout(() => questToast("new", "M13 · Aurelia",
+          "Through the gap, alone. Wick will wait here with Fern."), 5200);
+        markDirty(); refreshHud(); saveNow(); }
+      const lines = justDone ? [
         { who: "Fern the Deer", text: "You found the way by listening, reader. The forest wasn't hiding. You learned how to look." },
-        { who: "Fern the Deer", text: "Beyond this gap I will not go. She is there, and she is waiting, and the last steps are yours alone — when you are ready, not before." }],
-        new THREE.Vector3(40, 3, -980)); } },
+        { who: "Fern the Deer", text: "Beyond this gap I will not go. She is there, and she is waiting, and the last steps are yours alone — when you are ready, not before. See? The trees lean aside for a listener." },
+        { who: "Wicka “Wick”", text: "And I'll wait right here with Fern. Me. Waiting. Quietly. …Okay, mostly quietly. Go on, brave reader. I'll be here when you come back — that's a promise, and promises are visiting in advance." },
+      ] : a3.m13 >= 2 ? [
+        { who: "Fern the Deer", text: `A mystic, walking out of the grove. Violet and gold, and the bracelet humming like a tiny bell. We waited, Wick and I. It was worth every quiet minute, ${name()}.` },
+      ] : a3.m12 >= 2 ? [
+        { who: "Fern the Deer", text: "The gap stands open, reader. She is there, and she is waiting. The last steps are yours alone — Wick and I will keep the gap for you." },
+        { who: "Wicka “Wick”", text: "Waiting! With Fern! Go on — I'll notice everything you tell me when you're back. Every single thing." },
+      ] : [
+        { who: "Fern the Deer", text: "Soft feet, reader. The trunks lean together here, and I bow to what I will not enter. The forest still has lessons for you — silence, leaning flowers, drifting light. Learn how to look, and the gap will know you." },
+      ];
+      startDialogue(lines, new THREE.Vector3(38, 3.2, -979)); } },
+  { id: "aurelia", label: () => "🦄 Talk to Aurelia, the First Unicorn",
+    pos: () => new THREE.Vector3(northRefs.aurelia.x, 3.4, northRefs.aurelia.z), r: 6.5,
+    when: () => groveUnlocked(S),
+    act: () => { if (northRefs.aurelia) northRefs.aurelia.bowT = 2.6;
+      startDialogue(aureliaDialogue(),
+        new THREE.Vector3(northRefs.aurelia.x, terrainHeightAt(northRefs.aurelia.x, northRefs.aurelia.z) + 4.6, northRefs.aurelia.z)); } },
   { id: "windmill-door", label: () => "🚪 E Knock — the Windmill (Miller Wren's)",
     pos: () => new THREE.Vector3(19.9, 1.4, -69), r: 4.2,
     act: () => { AudioMagic.knock(); startDialogue([{ who: "🌾 Miller Wren's note", text: "Knock, knock… a note flutters on the windmill door: “Gone to Tobin's market — flour's in the sacks, help yourself to the view. Back when the visiting is regular. — Wren.” The sails turn, patient as ever." }], new THREE.Vector3(19.9, 3, -69)); } },
@@ -5481,7 +5870,7 @@ function showMap() {
     <p class="empty-note">Parchment from Tobin, drawn as you walk. Fog hides where you have not visited yet. 🏡 houses, 🏮 lit lanterns, ▲ you.</p>`);
   const cv = $("mapCanvas"); if (!cv) return;
   const ctx = cv.getContext("2d");
-  const X = x => (x + 280) / 640 * 620, Y = z => (z + 560) / 640 * 560;
+  const X = x => (x + 280) / 640 * 620, Y = z => (z + 1100) / 1220 * 560; // lb00032: map reaches the grove
   ctx.fillStyle = "#f3e2b8"; ctx.fillRect(0, 0, 620, 560);
   ctx.fillStyle = "#b8d9a8"; ctx.fillRect(8, 8, 604, 544);
   // water
@@ -6197,6 +6586,7 @@ function swapIntoWorld() {
     camYaw = S.camYaw || 0; camPitch = 0.42;
   }
   openingActive = false; openingPhase = "done";
+  refreshGroveGate(); // lb00032: grove gate follows THIS story's M12 state
   if (S.fountainRepaired) S.act2.wickJoined = true; placeWickAtShoulder();
   try {
     applyOutfit();                     // ordinary -> kingdom clothes, in the light
@@ -6843,7 +7233,15 @@ function animate() {
 
   /* Wick: companion follow (joins end of M2), glow-pings talkable denizens */
   wick.g.visible = S.act2.wickJoined && !openingActive;
-  if (wick.g.visible) {
+  if (wick.g.visible && wickWaitsAtGap(S, player.position.x, player.position.z)) {
+    // lb00032: Wick waits with Fern at the gap; heroine enters alone.
+    const gy2 = terrainHeightAt(GROVE.gapX, GROVE.gapZ);
+    wick.g.position.set(GROVE.gapX + 2.2, gy2 + 2.3 + Math.sin(t * 2.4) * 0.14, GROVE.gapZ + 1.5);
+    wick.g.rotation.y = angleLerp(wick.g.rotation.y, Math.PI, 1 - Math.pow(0.01, dt));
+    const wf2 = Math.sin(t * 30) * 0.8;
+    wick.wings[0].rotation.y = wf2; wick.wings[1].rotation.y = -wf2;
+    wick.wings[2].rotation.y = wf2 * 0.8; wick.wings[3].rotation.y = -wf2 * 0.8;
+  } else if (wick.g.visible) {
     const anchor = wickAnchor(player.position.x, player.position.z, player.rotation.y);
     const wk = 1 - Math.pow(0.002, dt);
     const ws = wickFollowStep(wick.g.position, anchor, dt);
@@ -6921,6 +7319,41 @@ function animate() {
       heartglowOrbs.visible = !!S.inventory.heartglow;
       if (northRefs.rune2) northRefs.rune2.glow.material.opacity = S.act3.rune2 ? 0.3 : 0.14 + Math.sin(t * 2 + 1) * 0.05;
       if (northRefs.rune3) northRefs.rune3.glow.material.opacity = S.act3.rune3 ? 0.34 : 0.16 + Math.sin(t * 2 + 2) * 0.06;
+      { // lb00032 Aurelia life: breathing, ear twitch, head bow, tail/mane sway
+        const A = northRefs.aurelia;
+        if (A && groveGroup.visible) {
+          const breathe = 1 + Math.sin(t * 1.15) * 0.012;
+          A.bodyG.scale.set(breathe, 1 + Math.sin(t * 1.15) * 0.008, 1);
+          const pd = Math.hypot(player.position.x - A.x, player.position.z - A.z);
+          if (pd < 13 && !A.greeted) { A.greeted = true; A.bowT = 2.6; AudioMagic.groveSwell();
+            toast("🦄 The grove is whole — light, koi, crystals, a rainbow that lands. And she is turning toward you…", 5600); }
+          if (pd > 20) A.greeted = false;
+          A.bowT = Math.max(0, A.bowT - dt);
+          const bow = A.bowT > 0 ? Math.sin(Math.min(1, (2.6 - A.bowT) / 0.7) * Math.PI * 0.5)
+            * Math.min(1, A.bowT / 0.8) : 0;
+          A.headG.rotation.x = bow * 0.52 + Math.sin(t * 0.7) * 0.03;
+          A.headG.rotation.y = pd < 16 ? clamp(angleDiff(A.g.rotation.y,
+            Math.atan2(player.position.x - A.x, player.position.z - A.z)), -0.55, 0.55) * 0.55 : Math.sin(t * 0.4) * 0.08;
+          const twitch = Math.sin(t * 0.83) > 0.965 ? Math.sin(t * 42) * 0.3 : 0;
+          A.ears[0].rotation.x = twitch; A.ears[1].rotation.x = Math.sin(t * 0.61) > 0.97 ? Math.sin(t * 38) * 0.3 : 0;
+          A.tailG.rotation.z = Math.sin(t * 1.3) * 0.14; A.tailG.rotation.x = Math.sin(t * 0.9) * 0.05;
+          A.mane.forEach((m, i) => { m.rotation.z = Math.sin(t * 1.6 + i * 0.7) * 0.05; });
+          A.hornGlow.material.opacity = 0.24 + Math.sin(t * 2.4) * 0.1;
+          A.hornLight.intensity = 12 + Math.sin(t * 2.4) * 4;
+          A.halo.material.opacity = 0.08 + Math.sin(t * 1.15) * 0.025;
+          for (const k of northRefs.grove.koi) {
+            const a = t * k.speed + k.phase;
+            k.g.position.set(k.cx + Math.cos(a) * k.r, k.y + Math.sin(t * 1.8 + k.phase) * 0.05, k.cz + Math.sin(a) * k.r);
+            k.g.rotation.y = -a; k.tail.rotation.y = Math.sin(t * 8 + k.phase) * 0.6;
+          }
+          if (northRefs.groveMotes) northRefs.groveMotes.rotation.y = t * 0.016;
+          if (northRefs.fernGap) { // Fern bows at the gap, ears alive
+            northRefs.fernGap.headG.rotation.x = (groveUnlocked(S) ? 0.55 : 0.42) + Math.sin(t * 0.8) * 0.04;
+            northRefs.fernGap.ears[0].rotation.x = Math.sin(t * 0.9) > 0.96 ? Math.sin(t * 40) * 0.25 : 0;
+            northRefs.fernGap.tail.rotation.z = Math.sin(t * 2.6) * 0.3;
+          }
+        }
+      }
       for (const pr of HOOFPRINTS) { // vanish/reappear; glasses steady them
         pr.mat.opacity = S.act2.glassesOn ? 0.95 : 0.25 + 0.7 * Math.max(0, Math.sin(t * 0.9 + pr.phase));
         if (!pr.seen && S.act3.m11 === 1 && Math.hypot(player.position.x - pr.x, player.position.z - pr.z) < 3.2) {
@@ -7030,7 +7463,9 @@ function objectiveTextMain() {
         ? "🔔 The Clearing of Bells: cross the north stream into the denser patch. Find rune-stone 2."
         : "🔔 Two notes harmonize. Whisper to the silent wind-chimes in the Clearing of Bells.";
       if (a.m11 === 1) return `🐾 The Silver Hoofprints: through the arch, cross the silver stream, follow the silver prints past Silverhoof Hollow to rune-stone 3. (${a.prints || 0} prints noticed — magic glasses hold them steady)`;
-      return "♪♪♪ The chord is complete and the hidden-forest doorway stands open. Rest, visit the trackers, explore the wide land — the forest interior is the next lesson.";
+      if (a.m12 < 2) return "🌫️ The Hidden Forest: beyond rune-stone 3, walk toward the silence, follow leaning flowers and drifting fireflies to Fern at the gap.";
+      if (a.m13 < 2) return "🦄 Aurelia: through Fern's gap, alone — Wick waits with Fern. Enter the grove and listen.";
+      return "✨ Mend is yours, mystic. Return to Fern and Wick at the gap, then mend the faded places on the road home — sapling, lantern, arch. One at a time.";
     }
   }
 }
@@ -7059,7 +7494,8 @@ function showJournal() {
     return `<div class="quest ${q.state === "done" ? "done" : ""}"><b>${q.title}</b><span class="st">${st}</span><p>${body}</p>${pin}</div>`;
   });
   if (S.act2.m6 >= 3 || S.act2.m7 > 0) quests.push(`<div class="quest"><b>🤍 Whispers heard</b><p>${[["oak","Old Oak"],["biscuit","Biscuit"],["morel","Old Morel"],["daisies","Dai, Zia & Sy"],["heron","Heron"]].map(([k,n]) => `${S.act2.whispers[k] ? "💛" : "🤍"} ${n}`).join(" · ")} · Elder Marigold last</p></div>`);
-  if (S.bracelet) quests.push(`<div class="quest done"><b>🔔 A bracelet from far away</b><span class="st">✅ Kept</span><p>You carry a bracelet from an earlier telling. The road to its giver is long, and still being earned — nothing earned is ever taken away.</p></div>`);
+  if (S.bracelet && S.act3.m13 < 2) quests.push(`<div class="quest done"><b>🔔 A bracelet from far away</b><span class="st">✅ Kept</span><p>You carry a bracelet from an earlier telling. The road to its giver is long, and still being earned — nothing earned is ever taken away.</p></div>`);
+  if (S.act3.m13 >= 2) quests.push(`<div class="quest done"><b>🔔 Aurelia's Bracelet · ✨ Mend</b><span class="st">✅ Mystic</span><p>Violet and gold, cape and circlet. Mend turns listening into repair — one small place at a time. Mended so far: ${S.mended.length}/3 on the road home.</p></div>`);
   const pages = S.storyPages.length
     ? S.storyPages.map(p => `<div class="story-page"><b>${p.title}</b><br>${p.text}</div>`).join("")
     : `<p class="empty-note">Story Pages you discover by listening will be written here.</p>`;
@@ -7180,5 +7616,5 @@ window.__lastBell = {
   nextDialogue: () => $("bubbleNext").click(),
   choose: i => document.querySelectorAll("#bubbleChoices button")[i]?.click(),
   dialogueText: () => dialogue ? $("bubbleName").textContent + ": " + $("bubbleText").textContent : null,
-  saveNow, wick, wickAnchor, wickFollowStep, resolveCameraBoom, interiorPadAt, promptLabel, isTouchDevice, placeWickAtShoulder, northRefs, act3Stage, m8SuppliesReady, version: "lb00031", chests: CHEST_DEFS, openChest, creatures: CREATURE_TALK, signs: SIGNS, waterAt, get water() { return window.__water; }, aurelia, mendTargets, mendPlace, grantBracelet, objectiveText, terrainHeightAt, slopeSpeedFactor, softBound, whisperCount, canRevealName, hiddenCreatures, toggleGlasses, interactables, get openingPhase() { return openingPhase; }, tapBook: tapGlowingBook, enterWorld, showNameBox, openingWatchdogAction, uiOpen, dialogueKeyAction, get namePromptCount() { return namePromptCount; }, get enteringWorld() { return enteringWorld; },
+  saveNow, wick, wickAnchor, wickFollowStep, resolveCameraBoom, interiorPadAt, promptLabel, isTouchDevice, placeWickAtShoulder, northRefs, act3Stage, m8SuppliesReady, version: "lb00032", chests: CHEST_DEFS, openChest, creatures: CREATURE_TALK, signs: SIGNS, waterAt, get water() { return window.__water; }, aurelia, groveGroup, refreshGroveGate, groveUnlocked, inGrove, wickWaitsAtGap, GROVE, mendTargets, mendPlace, grantBracelet, objectiveText, terrainHeightAt, slopeSpeedFactor, softBound, whisperCount, canRevealName, hiddenCreatures, toggleGlasses, interactables, get openingPhase() { return openingPhase; }, tapBook: tapGlowingBook, enterWorld, showNameBox, openingWatchdogAction, uiOpen, dialogueKeyAction, get namePromptCount() { return namePromptCount; }, get enteringWorld() { return enteringWorld; },
 };

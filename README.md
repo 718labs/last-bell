@@ -263,3 +263,22 @@ Verify: `node tests/lb00018-harness.mjs`.
 - Dense forest expanse beyond rune-stone 3 (bounds z-1080), clue signs
   (silence/leaning flowers/firefly drift), ruby+sapphire chests, Fern at
   the gap completes M12 + glasses tier 2. Grove/Aurelia not built.
+
+## lb00032 — M13 Aurelia
+- Grove beyond Fern's gap (40,-1025): undamaged — golden path, koi pond,
+  crystals, whole rainbow, light shafts, fireflies. Ringed by solid great
+  trees; three leaning trunks block the gap until M12 completes, then lean
+  aside. Before M12 grove/Aurelia do not render and are not reachable.
+- Aurelia quality-baseline model: curved joined neck, pastel mane/tail,
+  spiralled glowing horn (helix tube), breathing, ear twitch, head bow,
+  tail/mane sway, koi swimming. Fern model now waits/bows at the gap.
+- Long talk-bubble conversation with choices incl. "I promise to listen" /
+  "Will it fix everything?" → "One at a time, brave reader. That is how
+  listening works." Truth includes her part (stayed away too long).
+- Bracelet + mystic transformation (violet/gold, cape, circlet, bracelet
+  visible) + Mend learned, Story Page, quest toast/journal/objective,
+  save persists (slot switch re-gates grove).
+- Wick waits with Fern at the gap; heroine enters alone; Wick rejoins
+  after the bracelet. Map projection now reaches the grove.
+- Harness tests/lb00032-harness.mjs (23) + boot-test (23). Visual feel
+  unproven headless — needs Akito/Alyssa playtest. Close/reopen to update.
