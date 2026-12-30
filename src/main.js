@@ -1,4 +1,4 @@
-// The Last Bell of the Listening Kingdom — Aurelia arc (lb00004).
+// The Last Bell of the Listening Kingdom — the long way to Aurelia (lb00005).
 // Terra Engine: vendored Three.js + dual-slot SaveSystem (@terra/engine-state).
 // Clean game code; plain materials only (Desktop Safari lesson from Hell Creek).
 import * as THREE from "three";
@@ -19,13 +19,26 @@ const freshState = () => ({
   questStep: 0, // 0 not started,1 ask flower+tree,2 gather petals,3 return to fountain,4 done
   talked: {}, clues: { flower: false, tree: false },
   petalsCollected: [], fountainRepaired: false, chestOpened: false,
-  inventory: { gems: 0, gold: 0, moonpetal: 0, honeyCake: 0, starlightJar: 0, bracelet: 0 },
+  inventory: { gems: 0, gold: 0, moonpetal: 0, honeyCake: 0, starlightJar: 0, bracelet: 0,
+    magicGlasses: 0, dewdrop: 0, clover: 0, apple: 0, songBubble: 0, lostPage: 0, meadowMap: 0,
+    lanternOil: 0, carrot: 0, seeds: 0 },
   storyPages: [],
-  // Aurelia arc: 0 locked,1 gather clues,2 find grove,3 talk Aurelia,
-  // 4 bracelet/Mend (legacy label),5 mend 3 places,6 return to Aurelia,7 done
+  // Aurelia arc: 0 locked,1 ask around/help/clues/journey,2 deep forest,
+  // 3 talk Aurelia,4 bracelet/Mend (legacy),5 mend 3,6 return,7 done.
+  // She is NOT the next step after the intro (Akito, Dec 30): she is learned
+  // of gradually, the quest is earned by helping, the forest is far away and
+  // hidden, and the grove inside it is hard to find. See S.journey.
   aureliaStep: 0, aureliaClues: { luma: false, poppy: false, oak: false, biscuit: false },
   groveFound: false, bracelet: false, transformed: false, mendUnlocked: false,
   mended: [],
+  journey: {
+    heard: { luma: false, poppy: false, oak: false, biscuit: false, door: false, owl: false },
+    helps: { lanterns: false, cousins: false, clovers: false, frog: false, hedgehog: false, owl: false },
+    lanternsLit: [], dewdrops: [], cousinsWatered: [], cloversFound: [],
+    bubbles: [], apples: [], pagesFound: [], interiorVisited: false,
+    questKnown: false, glasses: false, forestFound: false, runes: 0,
+    areas: {}, chests: {}, lore: {}, migratedNote: false,
+  },
 });
 let S = Object.assign(freshState(), saveSystem.load() || {});
 S.inventory = Object.assign(freshState().inventory, S.inventory);
@@ -34,6 +47,31 @@ S.aureliaClues = Object.assign({ luma: false, poppy: false, oak: false, biscuit:
 if (!Array.isArray(S.mended)) S.mended = [];
 if (!Array.isArray(S.storyPages)) S.storyPages = [];
 if (S.fountainRepaired && !S.aureliaStep) S.aureliaStep = 1; // lb00003 save migration
+/* lb00005 migration: Aurelia/grove moved far south and are not reachable in
+   this slice (Akito: build the world one piece at a time; she is a later
+   piece). Nobody loses anything earned: bracelet/transform/mends are kept.
+   Anyone saved deep in the old forest is brought back to the village. */
+{
+  const fresh = freshState().journey;
+  S.journey = Object.assign(fresh, S.journey || {});
+  S.journey.heard = Object.assign(fresh.heard, S.journey.heard);
+  S.journey.helps = Object.assign(fresh.helps, S.journey.helps);
+  for (const k of ["lanternsLit", "dewdrops", "cousinsWatered", "cloversFound", "bubbles", "apples", "pagesFound"])
+    if (!Array.isArray(S.journey[k])) S.journey[k] = [];
+  for (const k of ["areas", "chests", "lore"]) if (!S.journey[k] || typeof S.journey[k] !== "object") S.journey[k] = {};
+  if (S.aureliaStep >= 2 || S.groveFound || S.bracelet) {
+    // they already heard the name in lb00004 — keep that knowledge, no objective
+    S.journey.questKnown = true;
+    Object.keys(S.journey.heard).forEach(k => S.journey.heard[k] = true);
+  }
+  if (Array.isArray(S.pos) && S.pos[1] < -40 && S.pos[0] < 60) {
+    S.pos = [0, 14]; S.journey.migratedNote = true;
+  }
+}
+S.act2 = Object.assign({ wickJoined: false, m3: 0, houses: [], m4: 0, invites: {}, marketOpen: false,
+  hideSeekDay: "", wickHintQuest: "", wickHintTier: 0, meadowSeen: false }, S.act2 || {});
+if (!Array.isArray(S.act2.houses)) S.act2.houses = [];
+if (S.fountainRepaired) S.act2.wickJoined = true; // Wick retro-fit (bible 12.7)
 let saveTimer = 0;
 function saveNow() { S.pos = [player.position.x, player.position.z]; S.facing = player.rotation.y; S.camYaw = camYaw; saveSystem.save(S); }
 function markDirty() { saveTimer = Math.min(saveTimer || 1.2, 1.2); }
@@ -151,8 +189,23 @@ function mesh(geo, material, x = 0, y = 0, z = 0, cast = true, recv = false) {
   const m = new THREE.Mesh(geo, material); m.position.set(x, y, z);
   m.castShadow = cast; m.receiveShadow = recv; return m;
 }
-const colliders = []; // {x,z,r}
-const addCollider = (x, z, r) => colliders.push({ x, z, r });
+const colliders = []; // {x,z,r,gate?} — gate colliders only block while gateClosed()
+const addCollider = (x, z, r, gate = null) => {
+  const c = { x: x + (buildOffset ? buildOffset.x : 0), z: z + (buildOffset ? buildOffset.z : 0), r, gate };
+  colliders.push(c); return c;
+};
+/* World-building offset: the Thick Forest + grove were authored around
+   z=-35..-95 (lb00004). In lb00005 they are built far south (offset applied
+   to every scene.add + collider while active) — kept, beautiful, and not
+   reachable in this slice. The journey lands are built in between. */
+let buildOffset = null;
+{
+  const rawAdd = scene.add.bind(scene);
+  scene.add = (...objs) => {
+    if (buildOffset) objs.forEach(o => { if (o && o.position) { o.position.x += buildOffset.x; o.position.z += buildOffset.z; } });
+    return rawAdd(...objs);
+  };
+}
 
 /* ---------------- World building ---------------- */
 const WORLD_R = 42;
@@ -208,8 +261,8 @@ for (let i = 0; i < 9; i++) {
 {
   const cols = [0xff8fa3, 0xffb26b, 0xffe066, 0x95d5b2, 0x74c0e8, 0xb197fc];
   cols.forEach((c, i) => {
-    const arc = mesh(new THREE.TorusGeometry(46 - i * 1.15, 0.55, 8, 48, Math.PI),
-      new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.4, fog: false }), -14, 0, -78, false);
+    const arc = mesh(new THREE.TorusGeometry(34 - i * 1.15, 0.55, 8, 48, Math.PI),
+      new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.38 }), -18, 0, -72, false);
     scene.add(arc);
   });
 }
@@ -307,7 +360,9 @@ function makeLantern(x, z, lit = true) {
   const bulb = mesh(new THREE.SphereGeometry(0.24, 16, 12), glowMat, 0, 0, 0, false);
   bulb.scale.y = 1.2; lamp.add(bulb);
   lamp.add(mesh(new THREE.CylinderGeometry(0.26, 0.18, 0.1, 10), mat(0x4a7a8c), 0, -0.3, 0));
-  lanternGlows.push({ mat: glowMat, bulb, phase: rand(0, 6.28), lit });
+  const entry = { mat: glowMat, bulb, phase: rand(0, 6.28), lit };
+  lanternGlows.push(entry);
+  g.userData.glow = entry;
   scene.add(g); addCollider(x, z, 0.32);
   return g;
 }
@@ -339,7 +394,12 @@ makeHouse(11.5, 8, -0.85, 0xe8f4ff, 0x7a6fc9);
 makeHouse(-14, -8, 1.25, 0xffe8f0, 0x4a9c8c);
 makeHouse(14, -10, -1.2, 0xf3ffe8, 0xd9a441);
 makeLantern(3.2, 11); makeLantern(-3.4, 3.5); makeLantern(4.6, -4.5);
-makeLantern(-4.8, -13); makeLantern(8.5, -17.5, false); makeLantern(-8, 14.5);
+makeLantern(-4.8, -13); makeLantern(-8, 14.5);
+// three dark lanterns Luma will ask about (help chain: relight them)
+const darkLanterns = [[8.5, -17.5], [16.5, -24], [-18.5, -21]].map(([x, z], i) => {
+  const g = makeLantern(x, z, false);
+  return { g, x, z, i, glow: g.userData.glow };
+});
 const treeSpots = [
   [-9.5, 17.5, 1.1], [10.5, 19, 1.25], [-17, 2, 1.3], [18, 1, 1.15], [-9, -17, 1.35],
   [12, -20, 1.2], [-18, -15, 1.45], [19, -18, 1.4], [-4, -25, 1.3], [10, -28, 1.5],
@@ -351,7 +411,7 @@ treeSpots.forEach(([x, z, s], i) => makeTree(x, z, s, (i % 5 - 2) * 0.012));
 for (let i = 0; i < 30; i++) {
   const a = (i / 30) * Math.PI * 2 + rand(-0.05, 0.05), r = WORLD_R + rand(1.5, 4);
   const bx = Math.cos(a) * r, bz = Math.sin(a) * r;
-  if (bz < -WORLD_R + 4 && Math.abs(bx) < 7.5) continue; // opening: path into the Thick Forest
+  if (bz < -WORLD_R + 4 && Math.abs(bx) < 10) continue; // opening: old road south to Rainbow Meadows
   makeTree(bx, bz, rand(1.5, 2.1), rand(-0.02, 0.02), false, true);
 }
 // grass tufts (instanced cones) + decorative flowers (instanced heads/stems)
@@ -730,12 +790,611 @@ const oak = makeTree(-11, -3.5, 2.05, 0.01, true);
   mouth.rotation.z = Math.PI; face.add(mouth);
 }
 
-/* ---------------- The Thick Forest + Aurelia's Grove (lb00004) ----------------
-   South of Lantern Village (negative z): a winding path through dense,
-   joined-canopy forest, faded quiet patches, and a hidden grove where
-   Aurelia, the First Unicorn, waits. Same modeling baseline as the village:
-   curved joined forms, purposeful placement, plain Safari-safe materials. */
-const GROVE = new THREE.Vector3(2, 0, -80);
+/* ---------------- Rainbow Meadows + Mirror Pond edge (lb00005) ----------------
+   The next story piece tangent to the entry: Lantern Village life expands
+   south into Rainbow Meadows and the Mirror Pond edge. Aurelia is only a
+   whisper here — learned late, never an objective. The old road continues
+   past a fallen tree into forest patches far away: a promise, not yet a
+   place she can reach. Desktop first, iPad second; modeling baseline holds. */
+const JOURNEY_PATH = [[0, -34], [6, -48], [-4, -62], [8, -76], [2, -88]];
+function journeyPathX(z) {
+  for (let i = 0; i < JOURNEY_PATH.length - 1; i++) {
+    const [x1, z1] = JOURNEY_PATH[i], [x2, z2] = JOURNEY_PATH[i + 1];
+    if (z <= z1 && z >= z2) return x1 + (x2 - x1) * ((z1 - z) / (z1 - z2));
+  }
+  return 2;
+}
+const journeyChests = [], loreStones = [];
+function makeTreasureChest(x, z, rotY, id) {
+  const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = rotY; scene.add(g);
+  const wood = mat(0x9c6644), woodDark = mat(0x7d4f33), gold = mat(0xf2c14e, { metalness: 0.55, roughness: 0.35 });
+  g.add(mesh(new THREE.BoxGeometry(1.5, 0.85, 1.0), wood, 0, 0.43, 0, true, true));
+  [-0.55, 0.55].forEach(bx => g.add(mesh(new THREE.BoxGeometry(0.16, 0.9, 1.04), woodDark, bx, 0.45, 0)));
+  const lid = new THREE.Group(); lid.position.set(0, 0.85, -0.5); g.add(lid);
+  const lidMesh = mesh(new THREE.CylinderGeometry(0.52, 0.52, 1.5, 18, 1, false, 0, Math.PI), wood, 0, 0, 0.5);
+  lidMesh.rotation.z = Math.PI / 2; lidMesh.rotation.y = Math.PI / 2; lid.add(lidMesh);
+  lid.add(mesh(new THREE.BoxGeometry(0.18, 0.14, 1.06), gold, 0, 0.48, 0.5));
+  g.add(mesh(new THREE.BoxGeometry(0.34, 0.42, 0.12), gold, 0, 0.72, 0.53));
+  g.add(mesh(new THREE.SphereGeometry(0.09, 10, 8), mat(0xe2725b), 0, 0.72, 0.6, false));
+  addCollider(x, z, 1.0);
+  const entry = { g, lid, x, z, id, opening: false };
+  if (S.journey.chests[id]) lid.rotation.x = -1.85;
+  journeyChests.push(entry);
+  return entry;
+}
+function makePickup(kind, x, z, i, build) {
+  const g = new THREE.Group(); g.position.set(x, 0, z); scene.add(g);
+  const glow = mesh(new THREE.SphereGeometry(0.55, 16, 12),
+    new THREE.MeshBasicMaterial({ color: 0xfff3b0, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false }), 0, 1.0, 0, false);
+  g.add(glow); build(g);
+  return { g, x, z, i, kind };
+}
+const dewdropPickups = [[-12, -15.5], [-20.5, -24.5], [-12.5, -27]].map(([x, z], i) =>
+  makePickup("dewdrop", x, z, i, g => {
+    const drop = mesh(new THREE.SphereGeometry(0.3, 16, 12),
+      mat(0x74c0e8, { transparent: true, opacity: 0.9, emissive: 0x2a7aa8, emissiveIntensity: 0.8 }), 0, 1.0, 0, false);
+    drop.scale.set(0.8, 1.25, 0.8); g.add(drop);
+    g.add(mesh(new THREE.ConeGeometry(0.16, 0.4, 12), mat(0x9be7ff, { emissive: 0x4ab8e8, emissiveIntensity: 0.7 }), 0, 1.45, 0, false));
+  }));
+const cloverPickups = [[14, 16.5], [-20, 14], [18.5, -15]].map(([x, z], i) =>
+  makePickup("clover", x, z, i, g => {
+    for (let k = 0; k < 4; k++) {
+      const a = k / 4 * Math.PI * 2;
+      const leaf = mesh(new THREE.SphereGeometry(0.24, 12, 8),
+        mat(0x57b86b, { emissive: 0x2f7d4f, emissiveIntensity: 0.55 }), Math.cos(a) * 0.24, 1.0, Math.sin(a) * 0.24, false);
+      leaf.scale.set(1, 0.35, 1); g.add(leaf);
+    }
+    g.add(mesh(new THREE.CylinderGeometry(0.035, 0.05, 0.7, 7), mat(0x4d9c58), 0, 0.65, 0, false));
+  }));
+// Poppy's grey cousins, waiting for dewdrops
+const cousinFlowers = [[-8.2, 2.8], [-2.4, 9.8], [-9.2, 10.6]].map(([x, z], i) => {
+  const f = makeFlower(x, z, 1.25, 0xaab3ad, 0x8b948e);
+  return { ...f, x, z, i };
+});
+function applyCousinVisuals() {
+  const cols = [0xc77dff, 0xffd166, 0xff8fa3];
+  cousinFlowers.forEach((f, i) => {
+    const done = S.journey.cousinsWatered.includes(i);
+    f.petals.forEach(p => p.material = mat(done ? cols[i] : 0xaab3ad));
+    f.head.children[f.head.children.length - 1].material = mat(done ? 0xffe29a : 0x8b948e);
+    f.g.scale.setScalar(done ? 1.5 : 1.25);
+  });
+}
+applyCousinVisuals();
+function applyDarkLanterns() {
+  darkLanterns.forEach(l => {
+    const lit = S.journey.lanternsLit.includes(l.i);
+    l.glow.lit = lit;
+    l.glow.mat.color.setHex(lit ? 0xffe6a3 : 0xb8bcc4);
+    l.glow.mat.emissive.setHex(lit ? 0xffc65c : 0x222222);
+    l.glow.mat.emissiveIntensity = lit ? 1.4 : 0;
+  });
+}
+applyDarkLanterns();
+
+let windmillBlades = null;
+const bees = [];
+{
+  // meadow ground, fading from village green to pond-side deep green
+  const geo = new THREE.CircleGeometry(58, 64); geo.rotateX(-Math.PI / 2);
+  const pos = geo.attributes.position, colors = [];
+  const cA = new THREE.Color(0x7ed491), cB = new THREE.Color(0x57b86b), cC = new THREE.Color(0xa8ecc0), tmp = new THREE.Color();
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i) * 0.78, z = pos.getZ(i) - 62;
+    const n = 0.5 + 0.5 * Math.sin(x * 0.24 + z * 0.19) * Math.cos(z * 0.21 - x * 0.13);
+    tmp.copy(cA).lerp(n > 0.55 ? cC : cB, Math.abs(n - 0.5) * 1.4);
+    colors.push(tmp.r, tmp.g, tmp.b);
+  }
+  geo.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+  const ground = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }));
+  ground.scale.x = 0.78; ground.position.set(0, -0.045, -62); ground.receiveShadow = true; scene.add(ground);
+
+  // old road south + faint spurs to dead ends (chest / lore / rainbow foot)
+  const dummy = new THREE.Object3D(), col = new THREE.Color();
+  const roadCurve = new THREE.CatmullRomCurve3(JOURNEY_PATH.map(([x, z]) => new THREE.Vector3(x, 0, z)));
+  const spurs = [
+    [[6, -54], [15, -56], [23, -58]], [[-2, -64], [-13, -65], [-21, -66]],
+    [[4, -82], [-9, -84], [-22, -84]], [[8, -76], [15, -74], [19, -71]],
+  ];
+  const discCount = 150 + spurs.length * 34;
+  const road = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 18), mat(0xe9d8a8, { roughness: 1 }), discCount);
+  let di = 0;
+  for (let i = 0; i < 150; i++, di++) {
+    const p = roadCurve.getPoint(i / 149);
+    dummy.position.set(p.x + rand(-0.3, 0.3), 0.018 + i * 0.0002, p.z + rand(-0.3, 0.3));
+    dummy.rotation.set(-Math.PI / 2, 0, rand(0, 3)); dummy.scale.set(rand(1.6, 2.1), rand(1.4, 1.9), 1);
+    dummy.updateMatrix(); road.setMatrixAt(di, dummy.matrix);
+    road.setColorAt(di, col.setHex(i % 6 === 0 ? 0xdcc9a0 : 0xe9d8a8));
+  }
+  spurs.forEach(pts => {
+    const c = new THREE.CatmullRomCurve3(pts.map(([x, z]) => new THREE.Vector3(x, 0, z)));
+    for (let i = 0; i < 34; i++, di++) {
+      const p = c.getPoint(i / 33);
+      dummy.position.set(p.x + rand(-0.25, 0.25), 0.016 + i * 0.0002, p.z + rand(-0.25, 0.25));
+      dummy.rotation.set(-Math.PI / 2, 0, rand(0, 3)); dummy.scale.setScalar(rand(1.0, 1.4));
+      dummy.updateMatrix(); road.setMatrixAt(di, dummy.matrix);
+      road.setColorAt(di, col.setHex(0xe2d2ac));
+    }
+  });
+  road.receiveShadow = true; scene.add(road);
+  // milestone stones: the road remembers being walked
+  [[3.4, -44, "1"], [-7, -58, "2"], [11, -72, "3"], [-1, -85, "4"]].forEach(([x, z]) => {
+    const st = mesh(new THREE.CylinderGeometry(0.42, 0.55, 1.15, 9), mat(0xb8c4c0), x, 0.55, z, true, true);
+    st.rotation.z = rand(-0.06, 0.06); scene.add(st); addCollider(x, z, 0.55);
+    scene.add(mesh(new THREE.SphereGeometry(0.09, 10, 8),
+      mat(0xffd166, { emissive: 0xe8b84d, emissiveIntensity: 0.9 }), x, 1.18, z, false));
+  });
+
+  // meadow trees + flower drifts + grass (instanced where dense)
+  const meadowTrees = [
+    [-14, -42, 1.3], [15, -44, 1.45], [-20, -52, 1.6], [21, -52, 1.35], [-13, -58, 1.25],
+    [16, -63, 1.55], [-24, -72, 1.7], [25, -80, 1.5], [-8, -74, 1.3], [14, -86, 1.4],
+    [-27, -44, 1.8], [28, -64, 1.75], [-29, -82, 1.9], [29, -44, 1.65],
+  ];
+  meadowTrees.forEach(([x, z, s], i) => makeTree(x, z, s, (i % 5 - 2) * 0.012, i % 4 === 0));
+  const grass = new THREE.InstancedMesh(new THREE.ConeGeometry(0.15, 0.6, 6), mat(0xffffff), 650);
+  for (let i = 0; i < 650; i++) {
+    const x = rand(-31, 31), z = rand(-89, -36);
+    dummy.position.set(x, 0.26, z); dummy.rotation.set(rand(-0.18, 0.18), rand(0, 3), rand(-0.18, 0.18));
+    dummy.scale.setScalar(rand(0.8, 1.8)); dummy.updateMatrix();
+    grass.setMatrixAt(i, dummy.matrix);
+    grass.setColorAt(i, col.setHex([0x63c273, 0x8fd694, 0x57b86b, 0xa8ecc0][i % 4]));
+  }
+  scene.add(grass);
+  const fHeads = new THREE.InstancedMesh(new THREE.SphereGeometry(0.18, 12, 8), mat(0xffffff), 320);
+  const fStems = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.025, 0.04, 0.62, 6), mat(0x4d9c58), 320);
+  const rainbowCols = [0xff8fa3, 0xffb26b, 0xffe066, 0x95d5b2, 0x74c0e8, 0xb197fc, 0xffffff];
+  for (let i = 0; i < 320; i++) {
+    // drifts banded by x, so the meadow itself is a soft rainbow
+    const band = i % 7, x = -27 + band * 9 + rand(-3.6, 3.6), z = rand(-88, -38);
+    const s = rand(0.9, 1.7);
+    dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(s);
+    dummy.position.set(x, 0.31 * s, z); dummy.updateMatrix(); fStems.setMatrixAt(i, dummy.matrix);
+    dummy.position.y = 0.66 * s; dummy.scale.set(s, s * 0.55, s); dummy.updateMatrix();
+    fHeads.setMatrixAt(i, dummy.matrix);
+    fHeads.setColorAt(i, col.setHex(rainbowCols[band]));
+  }
+  scene.add(fStems, fHeads);
+  // bees working the drifts: purposeful little orbits, never aimless
+  for (let i = 0; i < 9; i++) {
+    const bee = new THREE.Group();
+    const body = mesh(new THREE.SphereGeometry(0.16, 14, 10), mat(0xffd166), 0, 0, 0, false);
+    body.scale.set(0.9, 0.85, 1.25); bee.add(body);
+    [-0.06, 0.07].forEach(dz => {
+      const stripe = mesh(new THREE.TorusGeometry(0.145, 0.035, 8, 16), mat(0x4a3826), 0, 0, dz, false);
+      bee.add(stripe);
+    });
+    [-1, 1].forEach(s => {
+      const wing = mesh(new THREE.SphereGeometry(0.13, 12, 8),
+        new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.6, roughness: 0.2 }),
+        s * 0.16, 0.14, -0.02, false);
+      wing.scale.set(1.3, 0.25, 0.7); bee.add(wing);
+    });
+    scene.add(bee);
+    bees.push({ g: bee, cx: rand(-22, 22), cz: rand(-84, -44), r: rand(2.2, 4.2), ph: rand(0, 6.28), sp: rand(0.5, 0.85) });
+  }
+
+  // Mirror Pond: still water, lily pads, koi, reeds — the meadow's quiet heart
+  const pond = mesh(new THREE.CircleGeometry(9.5, 40),
+    mat(0x6ec6e8, { transparent: true, opacity: 0.9, roughness: 0.18, emissive: 0x2a7aa8, emissiveIntensity: 0.25 }),
+    -16, 0.04, -85, false, true);
+  pond.rotation.x = -Math.PI / 2; pond.scale.set(1, 0.72, 1); scene.add(pond);
+  const sand = mesh(new THREE.RingGeometry(9.2, 10.2, 40), mat(0xeadfc0), -16, 0.03, -85, false, true);
+  sand.rotation.x = -Math.PI / 2; sand.scale.set(1, 0.72, 1); scene.add(sand);
+  for (let i = 0; i < 11; i++) {
+    const pad = mesh(new THREE.CircleGeometry(rand(0.45, 0.85), 14), mat(0x4fae5f),
+      -16 + rand(-7, 7), 0.08, -85 + rand(-4.6, 4.6), false);
+    pad.rotation.x = -Math.PI / 2; scene.add(pad);
+    if (i % 3 === 0) scene.add(mesh(new THREE.SphereGeometry(0.16, 10, 8),
+      mat(0xffa26b, { emissive: 0xe2725b, emissiveIntensity: 0.55 }),
+      -16 + rand(-7.4, 7.4), 0.1, -85 + rand(-4.8, 4.8), false));
+  }
+  for (let i = 0; i < 16; i++) {
+    const a = rand(0, Math.PI * 2);
+    const reed = mesh(new THREE.CylinderGeometry(0.03, 0.055, rand(1.1, 1.8), 6), mat(0x5fae6e),
+      -16 + Math.cos(a) * 9.7, 0.65, -85 + Math.sin(a) * 7.0);
+    reed.rotation.z = rand(-0.14, 0.14); scene.add(reed);
+  }
+  addCollider(-16, -85, 6.8);
+
+  // the windmill: flour for the village, sails turning slow and steady
+  {
+    const wm = new THREE.Group(); wm.position.set(21, 0, -71); wm.rotation.y = -0.5; scene.add(wm);
+    const towerPts = [];
+    for (let i = 0; i <= 8; i++) { const t = i / 8; towerPts.push(new THREE.Vector2(2.3 - t * 0.85, t * 6.4)); }
+    wm.add(mesh(new THREE.LatheGeometry(towerPts, 22), mat(0xfff1d6), 0, 0, 0, true, true));
+    wm.add(mesh(new THREE.ConeGeometry(2.15, 2.0, 22), mat(0xe2725b), 0, 7.3, 0));
+    wm.add(mesh(new THREE.SphereGeometry(0.26, 12, 10), mat(0xf2c14e), 0, 8.45, 0));
+    const door = mesh(new THREE.CylinderGeometry(0.55, 0.55, 1.7, 16), mat(0x9c6644), 0, 0.85, 2.02);
+    door.scale.z = 0.32; wm.add(door);
+    [[-1.15, 3.4, 1.55, -0.65], [1.15, 3.4, 1.55, 0.65], [0, 5.2, 1.62, 0]].forEach(([wx, wy, wz, ry]) => {
+      const win = new THREE.Group(); win.position.set(wx, wy, wz); win.rotation.y = ry; wm.add(win);
+      win.add(mesh(new THREE.TorusGeometry(0.4, 0.09, 10, 22), mat(0xffffff)));
+      win.add(mesh(new THREE.CircleGeometry(0.4, 22),
+        mat(0xffdf8e, { emissive: 0xffb84d, emissiveIntensity: 0.8 }), 0, 0, 0.01, false));
+    });
+    windmillBlades = new THREE.Group(); windmillBlades.position.set(0, 6.1, 1.95); wm.add(windmillBlades);
+    for (let i = 0; i < 4; i++) {
+      const arm = new THREE.Group(); arm.rotation.z = i * Math.PI / 2; windmillBlades.add(arm);
+      arm.add(mesh(new THREE.CylinderGeometry(0.07, 0.09, 3.6, 8), mat(0x8a6248), 0, 1.8, 0));
+      const sail = mesh(new THREE.BoxGeometry(1.05, 2.7, 0.06), mat(0xfff7e0), 0.62, 2.15, 0.05, false);
+      arm.add(sail);
+      arm.add(mesh(new THREE.BoxGeometry(1.05, 0.14, 0.08), mat(0xe2725b), 0.62, 3.42, 0.05, false));
+    }
+    windmillBlades.add(mesh(new THREE.SphereGeometry(0.34, 16, 12), mat(0xf2c14e, { metalness: 0.5, roughness: 0.35 }), 0, 0, 0.12));
+    addCollider(21, -71, 2.5);
+  }
+
+  // boundary: a fallen great tree across the old road + hedge + sign.
+  // Beyond it, forest patches in the distance — a promise for a later piece.
+  {
+    const trunk = mesh(new THREE.CylinderGeometry(0.85, 1.05, 17, 14), mat(0x8a6248), 2, 0.95, -91, true, true);
+    trunk.rotation.z = Math.PI / 2; trunk.rotation.y = 0.06; scene.add(trunk);
+    for (let i = 0; i < 7; i++) {
+      const blob = mesh(new THREE.SphereGeometry(rand(1.1, 1.7), 16, 12),
+        mat([0x478f5e, 0x57b86b, 0x3f9c57][i % 3]), -5 + i * 2.4, rand(1.9, 2.7), -91.4 + rand(-0.5, 0.5));
+      blob.scale.y = 0.75; scene.add(blob);
+    }
+    for (let x = -33; x <= 33; x += 3.1) {
+      if (Math.abs(x - 2) > 8.5) {
+        const hedge = mesh(new THREE.SphereGeometry(rand(1.5, 2.1), 16, 12),
+          mat([0x3f9c57, 0x478f5e, 0x35784a][Math.abs(x * 7 | 0) % 3]), x, 1.0, -91.5);
+        hedge.scale.y = 0.8; scene.add(hedge);
+      }
+      addCollider(x, -91.5, 1.7);
+    }
+    // distant forest patches south of the boundary (seen, not reached)
+    for (let i = 0; i < 26; i++) {
+      const x = rand(-46, 46), z = rand(-138, -100), s = rand(2.0, 3.1);
+      const pine = new THREE.Group(); pine.position.set(x, 0, z); scene.add(pine);
+      pine.add(mesh(new THREE.CylinderGeometry(0.22 * s, 0.4 * s, 2.2 * s, 8), mat(0x6b4a36), 0, 1.1 * s, 0, false));
+      for (let k = 0; k < 3; k++) {
+        const cone = mesh(new THREE.ConeGeometry((1.9 - k * 0.45) * s, 2.6 * s, 12),
+          mat([0x2f7d4f, 0x35784a, 0x478f5e][k % 3]), 0, (2.6 + k * 1.5) * s, 0, false);
+        pine.add(cone);
+      }
+    }
+    const sign = new THREE.Group(); sign.position.set(7.5, 0, -88.5); sign.rotation.y = 0.35; scene.add(sign);
+    sign.add(mesh(new THREE.CylinderGeometry(0.09, 0.13, 2.6, 9), mat(0x6b4a36), 0, 1.3, 0));
+    const cv = document.createElement("canvas"); cv.width = 760; cv.height = 190;
+    const c = cv.getContext("2d");
+    c.fillStyle = "#5a4230"; c.fillRect(0, 0, 760, 190);
+    c.strokeStyle = "#f2c14e"; c.lineWidth = 7; c.strokeRect(12, 12, 736, 166);
+    c.fillStyle = "#fff7e0"; c.font = "700 52px Georgia, serif"; c.textAlign = "center"; c.textBaseline = "middle";
+    c.fillText("🌲 The Old Road — not yet, brave reader", 380, 95);
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+    sign.add(mesh(new THREE.BoxGeometry(3.6, 0.9, 0.1),
+      new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85 }), 0.2, 2.25, 0, false));
+    addCollider(7.5, -88.5, 0.4);
+  }
+  // side hedges so the meadow feels held, not fenced
+  for (let z = -38; z >= -90; z -= 6) {
+    [-33.5, 33.5].forEach(x => {
+      const hedge = mesh(new THREE.SphereGeometry(rand(1.9, 2.6), 16, 12),
+        mat([0x478f5e, 0x57b86b, 0x3f9c57][Math.abs(z * 3 | 0) % 3]), x + rand(-0.8, 0.8), 1.1, z + rand(-1.2, 1.2));
+      hedge.scale.y = 0.85; scene.add(hedge);
+      addCollider(x, z, 2.0);
+    });
+  }
+  makeTreasureChest(24.5, -58, -0.7, "meadowEast");
+  makeTreasureChest(-24.5, -83, 0.8, "pondWest");
+  // lore stones: small true things the kingdom remembers
+  [[-21.5, -65.2, "rainbow", "🌈 The Rainbow's Foot",
+    "At the rainbow's foot the grass is always warm. Old Oak says rainbows used to end at a different village every day, just to visit. Visiting, he says, is the whole spell."],
+   [17.5, -45.5, "road", "🪨 The Old Road",
+    "The old road south was worn smooth by visiting feet — fairies to the windmill, rabbits to the pond, and once, long ago, a white unicorn who walked every region. Nobody remembers her name. Almost nobody."],
+   [-9.5, -79.5, "pond", "🪞 The Mirror Pond",
+    "The Mirror Pond shows you as the kingdom remembers you: a little braver, a little kinder. Pip the frog polishes it every morning by singing at it."]].forEach(([x, z, id, title, text]) => {
+    const st = mesh(new THREE.CylinderGeometry(0.55, 0.75, 1.6, 9), mat(0x9aa8a4), x, 0.78, z, true, true);
+    st.rotation.z = rand(-0.05, 0.05); scene.add(st); addCollider(x, z, 0.8);
+    scene.add(mesh(new THREE.SphereGeometry(0.1, 10, 8),
+      mat(0x9be7ff, { emissive: 0x4ab8e8, emissiveIntensity: 1.1 }), x, 1.45, z + 0.55, false));
+    loreStones.push({ x, z, id, title, text });
+  });
+}
+/* ---- Meadow + village denizens (lb00005): hedgehog, frog, owl, shop, interior ---- */
+const bubblePickups = [[-9.5, -80.5], [-23, -88], [-5, -72]].map(([x, z], i) =>
+  makePickup("bubble", x, z, i, g => {
+    const b = mesh(new THREE.SphereGeometry(0.42, 18, 14),
+      new THREE.MeshStandardMaterial({ color: 0xbfeaff, transparent: true, opacity: 0.45, roughness: 0.1, emissive: 0x74c0e8, emissiveIntensity: 0.5 }), 0, 1.05, 0, false);
+    g.add(b);
+    g.add(mesh(new THREE.SphereGeometry(0.11, 10, 8),
+      mat(0xffffff, { emissive: 0xffffff, emissiveIntensity: 1.0 }), -0.15, 1.28, 0.3, false));
+  }));
+const applePickups = [[18, -60], [24.5, -69], [10.5, -78.5], [-13.5, -53]].map(([x, z], i) =>
+  makePickup("apple", x, z, i, g => {
+    const a = mesh(new THREE.SphereGeometry(0.3, 16, 12), mat(0xe24a5b, { roughness: 0.45 }), 0, 0.95, 0, false);
+    a.scale.y = 0.92; g.add(a);
+    g.add(mesh(new THREE.CylinderGeometry(0.03, 0.045, 0.3, 7), mat(0x6b4a36), 0, 1.32, 0, false));
+    const leaf = mesh(new THREE.SphereGeometry(0.16, 10, 8), mat(0x57b86b), 0.16, 1.4, 0, false);
+    leaf.scale.set(1.4, 0.3, 0.7); leaf.rotation.z = 0.5; g.add(leaf);
+  }));
+const pagePickups = [[-20.2, -63.8], [22.8, -55.8], [-17.5, -39.5]].map(([x, z], i) =>
+  makePickup("page", x, z, i, g => {
+    const p = mesh(new THREE.BoxGeometry(0.55, 0.72, 0.05), mat(0xfff7e0, { emissive: 0xffe9a8, emissiveIntensity: 0.35 }), 0, 1.05, 0, false);
+    p.rotation.set(-0.25, 0.4, 0.08); g.add(p);
+    for (let k = 0; k < 3; k++)
+      g.add(mesh(new THREE.BoxGeometry(0.38, 0.045, 0.02), mat(0x8a7a5c), 0.02, 1.2 - k * 0.16, 0.05, false));
+  }));
+function refreshPickups() {
+  const show = S.fountainRepaired;
+  dewdropPickups.forEach(p => p.g.visible = show && !S.journey.dewdrops.includes(p.i));
+  cloverPickups.forEach(p => p.g.visible = show && !S.journey.cloversFound.includes(p.i));
+  bubblePickups.forEach(p => p.g.visible = show && !S.journey.bubbles.includes(p.i));
+  applePickups.forEach(p => p.g.visible = show && !S.journey.apples.includes(p.i));
+  pagePickups.forEach(p => p.g.visible = show && !S.journey.pagesFound.includes(p.i));
+}
+
+function makeHedgehog() {
+  const g = new THREE.Group();
+  const body = mesh(new THREE.SphereGeometry(0.55, 20, 16), mat(0x8a6a4e), 0, 0.48, 0);
+  body.scale.set(0.95, 0.82, 1.2); g.add(body);
+  for (let i = 0; i < 46; i++) {
+    const a = rand(0, Math.PI * 2), e = rand(-0.15, 1.05);
+    const spike = mesh(new THREE.ConeGeometry(0.075, 0.42, 7), mat(i % 3 ? 0x6b4a36 : 0xa8845e),
+      Math.cos(a) * Math.cos(e) * 0.5, 0.48 + Math.sin(e) * 0.44, Math.sin(a) * Math.cos(e) * 0.62 - 0.08, false);
+    spike.rotation.set(Math.sin(a) * 0.9, 0, -Math.cos(a) * 0.9); g.add(spike);
+  }
+  const face = mesh(new THREE.SphereGeometry(0.34, 18, 14), mat(0xf3d9b8), 0, 0.5, 0.58);
+  face.scale.set(0.9, 0.85, 1); g.add(face);
+  const snout = mesh(new THREE.ConeGeometry(0.16, 0.42, 12), mat(0xf3d9b8), 0, 0.44, 0.95);
+  snout.rotation.x = Math.PI / 2.15; g.add(snout);
+  g.add(mesh(new THREE.SphereGeometry(0.07, 10, 8), mat(0x4a2e2e), 0, 0.5, 1.14, false));
+  [-1, 1].forEach(s => {
+    g.add(mesh(new THREE.SphereGeometry(0.055, 10, 8), mat(0x33241a), s * 0.15, 0.62, 0.84, false));
+    const cheek = mesh(new THREE.SphereGeometry(0.09, 10, 8), mat(0xffc2d4), s * 0.24, 0.46, 0.78, false);
+    cheek.scale.set(1, 0.7, 0.6); g.add(cheek);
+    g.add(mesh(new THREE.SphereGeometry(0.13, 12, 8), mat(0x8a6a4e), s * 0.34, 0.12, 0.42));
+    g.add(mesh(new THREE.SphereGeometry(0.13, 12, 8), mat(0x8a6a4e), s * 0.34, 0.12, -0.42));
+  });
+  // spectacles: Bramble is a scholar of apples
+  [-1, 1].forEach(s => {
+    const ring = mesh(new THREE.TorusGeometry(0.11, 0.02, 8, 18), mat(0xf2c14e, { metalness: 0.5, roughness: 0.35 }), s * 0.15, 0.62, 0.9, false);
+    g.add(ring);
+  });
+  return { g };
+}
+const hedgehog = makeHedgehog();
+hedgehog.g.position.set(14.5, 0, -65.5); hedgehog.g.rotation.y = -0.6; scene.add(hedgehog.g);
+addCollider(14.5, -65.5, 0.8);
+
+function makeFrog() {
+  const g = new THREE.Group();
+  const skin = mat(0x63c273), belly = mat(0xe8f7d8);
+  const body = mesh(new THREE.SphereGeometry(0.52, 20, 16), skin, 0, 0.42, 0);
+  body.scale.set(1.05, 0.82, 0.95); g.add(body);
+  const bel = mesh(new THREE.SphereGeometry(0.42, 18, 14), belly, 0, 0.36, 0.22, false);
+  bel.scale.set(0.85, 0.75, 0.7); g.add(bel);
+  [-1, 1].forEach(s => {
+    const stalk = mesh(new THREE.SphereGeometry(0.17, 14, 10), skin, s * 0.26, 0.86, 0.22);
+    g.add(stalk);
+    g.add(mesh(new THREE.SphereGeometry(0.11, 12, 10), mat(0xffffff), s * 0.26, 0.92, 0.32, false));
+    g.add(mesh(new THREE.SphereGeometry(0.06, 10, 8), mat(0x263238), s * 0.26, 0.94, 0.41, false));
+    const cheek = mesh(new THREE.SphereGeometry(0.1, 10, 8), mat(0xffc2d4), s * 0.42, 0.52, 0.34, false);
+    cheek.scale.set(1, 0.7, 0.6); g.add(cheek);
+    const thigh = mesh(new THREE.SphereGeometry(0.3, 16, 12), skin, s * 0.55, 0.3, -0.18);
+    thigh.scale.set(0.7, 0.85, 1.25); g.add(thigh);
+    const foot = mesh(new THREE.SphereGeometry(0.2, 12, 8), skin, s * 0.52, 0.1, 0.38);
+    foot.scale.set(1.1, 0.4, 1.5); g.add(foot);
+    g.add(mesh(new THREE.CapsuleGeometry(0.07, 0.3, 6, 10), skin, s * 0.3, 0.28, 0.42));
+  });
+  const mouth = mesh(new THREE.TorusGeometry(0.26, 0.035, 8, 18, Math.PI), mat(0x35784a), 0, 0.58, 0.46, false);
+  mouth.rotation.z = Math.PI; mouth.rotation.x = -0.25; g.add(mouth);
+  // a tiny crown of pond flowers: Pip is royalty, by acclamation
+  for (let i = 0; i < 5; i++) {
+    const a = i / 5 * Math.PI * 2;
+    g.add(mesh(new THREE.SphereGeometry(0.09, 10, 8), mat([0xff8fa3, 0xffd166, 0xc77dff][i % 3]),
+      Math.cos(a) * 0.24, 1.02, Math.sin(a) * 0.24 + 0.05, false));
+  }
+  return { g };
+}
+const frog = makeFrog();
+frog.g.position.set(-8.2, 0.1, -82.5); frog.g.rotation.y = 0.9; scene.add(frog.g);
+{ // Pip's lily throne
+  const pad = mesh(new THREE.CircleGeometry(1.15, 20), mat(0x4fae5f), -8.2, 0.07, -82.5, false, true);
+  pad.rotation.x = -Math.PI / 2; scene.add(pad);
+}
+addCollider(-8.2, -82.5, 0.85);
+
+function makeOwl() {
+  const g = new THREE.Group();
+  const feather = mat(0x9c7a5c), dark = mat(0x75513c), cream = mat(0xfff3e0);
+  const body = mesh(new THREE.SphereGeometry(0.58, 22, 18), feather, 0, 0.72, 0);
+  body.scale.set(0.95, 1.18, 0.9); g.add(body);
+  const bel = mesh(new THREE.SphereGeometry(0.46, 18, 14), cream, 0, 0.62, 0.3, false);
+  bel.scale.set(0.85, 1.1, 0.65); g.add(bel);
+  for (let i = 0; i < 7; i++)
+    g.add(mesh(new THREE.SphereGeometry(0.07, 8, 6), dark, rand(-0.24, 0.24), rand(0.3, 0.95), 0.52, false));
+  const headG = new THREE.Group(); headG.position.set(0, 1.52, 0.05); g.add(headG);
+  const head = mesh(new THREE.SphereGeometry(0.5, 22, 18), feather, 0, 0, 0);
+  head.scale.set(1.05, 0.92, 0.92); headG.add(head);
+  [-1, 1].forEach(s => {
+    const disc = mesh(new THREE.CircleGeometry(0.27, 20), cream, s * 0.22, 0.05, 0.42, false);
+    headG.add(disc);
+    headG.add(mesh(new THREE.SphereGeometry(0.11, 14, 10), mat(0x3a2a1e), s * 0.22, 0.06, 0.47, false));
+    headG.add(mesh(new THREE.SphereGeometry(0.04, 8, 6),
+      mat(0xffffff, { emissive: 0xffffff, emissiveIntensity: 1.1 }), s * 0.25, 0.12, 0.55, false));
+    const tuft = mesh(new THREE.ConeGeometry(0.11, 0.42, 10), dark, s * 0.34, 0.5, -0.02);
+    tuft.rotation.z = -s * 0.35; headG.add(tuft);
+    const wing = mesh(new THREE.SphereGeometry(0.42, 16, 12), dark, s * 0.55, 0.72, -0.05);
+    wing.scale.set(0.38, 1.25, 0.85); wing.rotation.z = s * 0.18; g.add(wing);
+    g.add(mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.3, 7), mat(0xf2c14e), s * 0.2, 0.02, 0.12));
+  });
+  const beak = mesh(new THREE.ConeGeometry(0.11, 0.28, 10), mat(0xf2a65a), 0, -0.12, 0.48, false);
+  beak.rotation.x = Math.PI / 1.7; headG.add(beak);
+  // spectacles + a book under one wing: the Librarian of the Old Road
+  [-1, 1].forEach(s => headG.add(mesh(new THREE.TorusGeometry(0.19, 0.025, 8, 20),
+    mat(0xf2c14e, { metalness: 0.55, roughness: 0.3 }), s * 0.22, 0.06, 0.5, false)));
+  const book = mesh(new THREE.BoxGeometry(0.5, 0.68, 0.14), mat(0x7a4a8c), 0.62, 0.55, 0.25);
+  book.rotation.set(0.2, -0.4, 0.15); g.add(book);
+  g.add(mesh(new THREE.BoxGeometry(0.44, 0.6, 0.15), mat(0xfff7e0), 0.63, 0.56, 0.26, false));
+  return { g, headG };
+}
+const owl = makeOwl();
+{ // perch: a bent branch on a stout post by the pond road
+  const post = mesh(new THREE.CylinderGeometry(0.16, 0.24, 2.5, 10), mat(0x8a6248), 12.5, 1.25, -81.5, true, true);
+  scene.add(post); addCollider(12.5, -81.5, 0.45);
+  const branch = mesh(new THREE.CylinderGeometry(0.11, 0.16, 2.6, 9), mat(0x75513c), 12.5, 2.55, -81.5);
+  branch.rotation.z = Math.PI / 2.15; scene.add(branch);
+  owl.g.position.set(12.5, 2.62, -81.5); owl.g.rotation.y = -0.35; scene.add(owl.g);
+  makeTree(16.5, -84.5, 1.5, 0.01, true);
+}
+
+/* ---- Mabel's Market stall (village shop) ---- */
+const mabel = makeFairy();
+{
+  const stall = new THREE.Group(); stall.position.set(12.2, 0, 1.5); stall.rotation.y = -0.95; scene.add(stall);
+  const wood = mat(0x9c6644), woodDark = mat(0x7d4f33);
+  stall.add(mesh(new THREE.BoxGeometry(3.4, 0.18, 1.5), wood, 0, 1.05, 0, true, true));
+  stall.add(mesh(new THREE.BoxGeometry(3.2, 0.85, 1.3), woodDark, 0, 0.55, 0, true, true));
+  [[-1.6, -0.65], [1.6, -0.65], [-1.6, 0.65], [1.6, 0.65]].forEach(([x, z]) =>
+    stall.add(mesh(new THREE.CylinderGeometry(0.07, 0.09, 2.9, 8), woodDark, x, 1.45, z)));
+  for (let i = 0; i < 7; i++) {
+    const stripe = mesh(new THREE.BoxGeometry(0.58, 0.07, 2.1),
+      mat(i % 2 ? 0xfff7e0 : 0xe2725b), -1.74 + i * 0.58, 3.0, 0, false);
+    stripe.rotation.x = 0.32; stall.add(stripe);
+  }
+  // wares: honey cakes, moonpetal jars, starlight jars, apples
+  for (let i = 0; i < 4; i++) {
+    const cake = mesh(new THREE.CylinderGeometry(0.24, 0.27, 0.2, 14), mat(0xf2c14e), -1.25 + i * 0.55, 1.25, 0.35, false);
+    stall.add(cake);
+    stall.add(mesh(new THREE.SphereGeometry(0.09, 10, 8), mat(0xe24a5b), -1.25 + i * 0.55, 1.4, 0.35, false));
+  }
+  for (let i = 0; i < 3; i++) {
+    const jar = mesh(new THREE.CylinderGeometry(0.19, 0.22, 0.5, 12),
+      mat(0xfff3b0, { transparent: true, opacity: 0.75, emissive: 0xffd166, emissiveIntensity: 0.55 }), 0.75 + i * 0.5, 1.4, -0.3, false);
+    stall.add(jar);
+    stall.add(mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.09, 12), woodDark, 0.75 + i * 0.5, 1.69, -0.3, false));
+  }
+  for (let i = 0; i < 5; i++)
+    stall.add(mesh(new THREE.SphereGeometry(0.17, 12, 10), mat(0xe24a5b), 0.6 + (i % 3) * 0.36, 1.3 + Math.floor(i / 3) * 0.28, 0.42, false));
+  const cv = document.createElement("canvas"); cv.width = 640; cv.height = 150;
+  const c = cv.getContext("2d");
+  c.fillStyle = "#5a4230"; c.fillRect(0, 0, 640, 150);
+  c.strokeStyle = "#f2c14e"; c.lineWidth = 6; c.strokeRect(10, 10, 620, 130);
+  c.fillStyle = "#fff7e0"; c.font = "700 56px Georgia, serif"; c.textAlign = "center"; c.textBaseline = "middle";
+  c.fillText("🧺 Tobin's Market", 320, 78);
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+  stall.add(mesh(new THREE.BoxGeometry(2.6, 0.62, 0.08),
+    new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85 }), 0, 2.45, 0.78, false));
+  addCollider(12.2, 1.5, 1.9);
+  mabel.g.position.set(11.2, 2.0, 0.2); mabel.g.rotation.y = 2.2; scene.add(mabel.g);
+}
+
+/* ---- Fairy-house interior: Granny Wren's cozy room (enter via the door) ---- */
+const INT = { x: 90, z: 20 };
+const granny = makeFairy();
+{
+  const room = new THREE.Group(); room.position.set(INT.x, 0, INT.z); scene.add(room);
+  const wood = mat(0x9c6644), woodDark = mat(0x7d4f33), wallM = mat(0xffe8f0);
+  for (let i = 0; i < 9; i++)
+    room.add(mesh(new THREE.BoxGeometry(15, 0.12, 1.28), mat(i % 2 ? 0xb8845a : 0xa8764e), 0, -0.06, -5.2 + i * 1.3, false, true));
+  room.add(mesh(new THREE.BoxGeometry(15, 6.5, 0.4), wallM, 0, 3.25, -5.9, false, true));
+  room.add(mesh(new THREE.BoxGeometry(0.4, 6.5, 12), wallM, -7.5, 3.25, 0, false, true));
+  room.add(mesh(new THREE.BoxGeometry(0.4, 6.5, 12), wallM, 7.5, 3.25, 0, false, true));
+  room.add(mesh(new THREE.BoxGeometry(15, 0.4, 12.4), mat(0xe2725b), 0, 6.6, 0, false));
+  // round window with warm light + flower box
+  const win = new THREE.Group(); win.position.set(-3.6, 3.7, -5.65); room.add(win);
+  win.add(mesh(new THREE.TorusGeometry(1.05, 0.14, 10, 26), mat(0xffffff)));
+  win.add(mesh(new THREE.CircleGeometry(1.05, 26),
+    mat(0xffdf8e, { emissive: 0xffb84d, emissiveIntensity: 0.95 }), 0, 0, 0.02, false));
+  win.add(mesh(new THREE.BoxGeometry(0.09, 2.0, 0.06), mat(0xffffff), 0, 0, 0.05, false));
+  win.add(mesh(new THREE.BoxGeometry(2.0, 0.09, 0.06), mat(0xffffff), 0, 0, 0.05, false));
+  // fireplace with a gentle fire
+  const fp = new THREE.Group(); fp.position.set(4.6, 0, -5.2); room.add(fp);
+  fp.add(mesh(new THREE.BoxGeometry(2.6, 3.4, 1.1), mat(0xb8a49a), 0, 1.7, 0, true, true));
+  fp.add(mesh(new THREE.BoxGeometry(1.5, 1.5, 0.3), mat(0x4a3226), 0, 0.95, 0.48, false));
+  fp.add(mesh(new THREE.BoxGeometry(3.0, 0.22, 1.35), woodDark, 0, 2.15, 0.1));
+  [-0.35, 0.3].forEach((dx, i) => {
+    const log = mesh(new THREE.CylinderGeometry(0.14, 0.16, 1.0, 9), woodDark, dx, 0.32, 0.62);
+    log.rotation.z = Math.PI / 2; log.rotation.y = i * 0.5; fp.add(log);
+  });
+  const fire = mesh(new THREE.ConeGeometry(0.5, 1.15, 14),
+    mat(0xffa26b, { transparent: true, opacity: 0.9, emissive: 0xe2725b, emissiveIntensity: 1.6 }), 0, 0.95, 0.62, false);
+  fp.add(fire); room.userData.fire = fire;
+  const fireLight = new THREE.PointLight(0xffc98a, 14, 13, 1.8);
+  fireLight.position.set(4.6, 1.6, -4.2); room.add(fireLight);
+  // table + chairs + teapot + honey cakes
+  const table = new THREE.Group(); table.position.set(-1.2, 0, -0.6); room.add(table);
+  table.add(mesh(new THREE.CylinderGeometry(1.35, 1.35, 0.14, 22), wood, 0, 1.12, 0, true, true));
+  table.add(mesh(new THREE.CylinderGeometry(0.16, 0.3, 1.1, 10), woodDark, 0, 0.55, 0));
+  const pot = mesh(new THREE.SphereGeometry(0.34, 16, 12), mat(0x74c0e8), -0.4, 1.45, 0.15);
+  pot.scale.y = 0.85; table.add(pot);
+  table.add(mesh(new THREE.ConeGeometry(0.1, 0.4, 10), mat(0x74c0e8), -0.78, 1.5, 0.15, false)).children;
+  table.children[table.children.length - 1].rotation.z = 1.1;
+  [0.45, 0.85].forEach((dx, i) => {
+    table.add(mesh(new THREE.CylinderGeometry(0.24, 0.27, 0.2, 14), mat(0xf2c14e), dx, 1.3, -0.3 + i * 0.55, false));
+  });
+  [[-2.9, -0.6, Math.PI / 2], [0.5, -0.6, -Math.PI / 2]].forEach(([x, z, ry]) => {
+    const chair = new THREE.Group(); chair.position.set(x, 0, z); chair.rotation.y = ry; room.add(chair);
+    chair.add(mesh(new THREE.BoxGeometry(0.85, 0.12, 0.85), wood, 0, 0.72, 0, true, true));
+    chair.add(mesh(new THREE.BoxGeometry(0.85, 1.15, 0.12), wood, 0, 1.35, -0.4));
+    [[-0.35, -0.35], [0.35, -0.35], [-0.35, 0.35], [0.35, 0.35]].forEach(([lx, lz]) =>
+      chair.add(mesh(new THREE.CylinderGeometry(0.055, 0.07, 0.72, 8), woodDark, lx, 0.36, lz)));
+    addCollider(INT.x + x, INT.z + z, 0.55);
+  });
+  addCollider(INT.x - 1.2, INT.z - 0.6, 1.45);
+  // bed with a quilt + pillow, bookshelf full of stories, rug
+  const bed = new THREE.Group(); bed.position.set(-5.6, 0, -3.6); room.add(bed);
+  bed.add(mesh(new THREE.BoxGeometry(2.2, 0.55, 3.6), woodDark, 0, 0.42, 0, true, true));
+  bed.add(mesh(new THREE.BoxGeometry(2.05, 0.34, 3.45), mat(0xfff7e0), 0, 0.85, 0, false, true));
+  bed.add(mesh(new THREE.BoxGeometry(2.1, 0.2, 2.3), mat(0xc77dff), 0, 0.98, 0.55, false));
+  bed.add(mesh(new THREE.BoxGeometry(2.1, 0.14, 0.7), mat(0xff8fa3), 0, 1.04, -0.35, false));
+  const pillow = mesh(new THREE.SphereGeometry(0.55, 16, 12), mat(0xffffff), 0, 1.08, -1.35, false);
+  pillow.scale.set(1.35, 0.45, 0.85); bed.add(pillow);
+  bed.add(mesh(new THREE.BoxGeometry(2.2, 1.5, 0.18), wood, 0, 1.0, -1.85));
+  addCollider(INT.x - 5.6, INT.z - 3.6, 1.7);
+  const shelf = new THREE.Group(); shelf.position.set(6.9, 0, 0.8); shelf.rotation.y = -Math.PI / 2; room.add(shelf);
+  shelf.add(mesh(new THREE.BoxGeometry(3.6, 4.6, 0.5), woodDark, 0, 2.3, -0.2, true, true));
+  const bookCols = [0xe2725b, 0x74c0e8, 0xffd166, 0x95d5b2, 0xc77dff, 0xff8fa3, 0x4a9c8c];
+  for (let row = 0; row < 4; row++) {
+    shelf.add(mesh(new THREE.BoxGeometry(3.4, 0.12, 0.62), wood, 0, 0.55 + row * 1.08, 0.05));
+    let bx = -1.55;
+    while (bx < 1.45) {
+      const bw = rand(0.16, 0.3), bh = rand(0.62, 0.88);
+      shelf.add(mesh(new THREE.BoxGeometry(bw, bh, 0.42),
+        mat(bookCols[(bx * 10 + row * 3 | 0) % bookCols.length < 0 ? 0 : Math.abs(bx * 10 + row * 3 | 0) % bookCols.length]),
+        bx + bw / 2, 0.61 + row * 1.08 + bh / 2, 0.08, false));
+      bx += bw + 0.035;
+    }
+  }
+  addCollider(INT.x + 6.9, INT.z + 0.8, 1.3);
+  const rug = mesh(new THREE.CircleGeometry(2.6, 30), mat(0xffd9ec), -0.6, 0.03, 1.6, false, true);
+  rug.rotation.x = -Math.PI / 2; rug.scale.set(1.25, 0.85, 1); room.add(rug);
+  // exit door on the south wall + a sleeping cat by the fire
+  const doorG = new THREE.Group(); doorG.position.set(0, 0, 5.85); room.add(doorG);
+  doorG.add(mesh(new THREE.BoxGeometry(15, 6.5, 0.4), wallM, 0, 3.25, 0.35, false, true));
+  const doorMesh = mesh(new THREE.CylinderGeometry(0.62, 0.62, 2.1, 16), mat(0x9c6644), 0, 1.05, 0);
+  doorMesh.scale.z = 0.3; doorG.add(doorMesh);
+  const doorTop = mesh(new THREE.SphereGeometry(0.62, 16, 12), mat(0x9c6644), 0, 2.1, 0);
+  doorTop.scale.set(1, 0.8, 0.3); doorG.add(doorTop);
+  doorG.add(mesh(new THREE.SphereGeometry(0.09, 10, 8), mat(0xf2c14e), 0.38, 1.1, -0.2, false));
+  const cat = new THREE.Group(); cat.position.set(3.4, 0, -3.4); cat.rotation.y = 0.7; room.add(cat);
+  const catBody = mesh(new THREE.SphereGeometry(0.5, 18, 14), mat(0xf2a65a), 0, 0.3, 0);
+  catBody.scale.set(1.15, 0.62, 0.95); cat.add(catBody);
+  cat.add(mesh(new THREE.SphereGeometry(0.32, 16, 12), mat(0xf2a65a), 0.48, 0.38, 0.18));
+  [-1, 1].forEach(s => {
+    const ear = mesh(new THREE.ConeGeometry(0.11, 0.26, 10), mat(0xf2a65a), 0.48 + s * 0.16, 0.68, 0.18, false);
+    ear.rotation.z = -s * 0.25; cat.add(ear);
+  });
+  const tail = mesh(new THREE.TorusGeometry(0.42, 0.09, 8, 18, Math.PI * 1.2), mat(0xe08a4a), -0.35, 0.22, -0.2, false);
+  tail.rotation.x = Math.PI / 2; cat.add(tail);
+  room.userData.catBody = catBody;
+  granny.g.position.set(INT.x - 2.6, 1.9, INT.z - 2.2); granny.g.rotation.y = 0.8; scene.add(granny.g);
+  makeTreasureChest(INT.x + 5.9, INT.z + 4.3, -2.2, "grannyRoom");
+}
+
+/* ---------------- The Thick Forest + Aurelia's Grove (far away) ----------------
+   KEEP, but far (Akito, Dec 30): Aurelia and the grove are a later piece of
+   the world, built one piece at a time. They sit ~180 units south of the
+   fountain — miles of land, big forest patches, a hidden grove — and are
+   NOT reachable in lb00005: the old road is blocked at the Mirror Pond edge
+   and no objective points here. Authored locally around z=-35..-95, built
+   with buildOffset so every mesh/collider lands far south. */
+const FOREST_OFFSET = { x: -8, z: -100 };
+buildOffset = FOREST_OFFSET;
+const GROVE_LOCAL = { x: 2, z: -80 }; // authored coords inside the forest block
+const GROVE = new THREE.Vector3(2 + FOREST_OFFSET.x, 0, -80 + FOREST_OFFSET.z); // world coords
 const FOREST_PATH = [
   [0, -33], [-3.5, -42], [3.5, -51], [-3, -60], [3, -69], [2, -77],
 ];
@@ -749,7 +1408,7 @@ function forestPathX(z) {
 let forestFireflies, forestFireflyBase = [];
 {
   // forest floor: deep moss greens with faded grey quiet patches
-  const geo = new THREE.CircleGeometry(42, 64); geo.rotateX(-Math.PI / 2);
+  const geo = new THREE.CircleGeometry(36, 64); geo.rotateX(-Math.PI / 2);
   const pos = geo.attributes.position, colors = [];
   const cA = new THREE.Color(0x4d9c58), cB = new THREE.Color(0x35784a),
     cC = new THREE.Color(0x6db36e), cGrey = new THREE.Color(0x8b9a90), tmp = new THREE.Color();
@@ -762,7 +1421,7 @@ let forestFireflies, forestFireflyBase = [];
       const d = Math.hypot(x - px, z - pz);
       if (d < 7) tmp.lerp(cGrey, clamp((7 - d) / 7, 0, 1) * 0.75);
     }
-    const gd = Math.hypot(x - GROVE.x, z - GROVE.z);
+    const gd = Math.hypot(x - GROVE_LOCAL.x, z - GROVE_LOCAL.z);
     if (gd < 15) tmp.lerp(new THREE.Color(0x8fd694), clamp((15 - gd) / 15, 0, 1) * 0.65);
     colors.push(tmp.r, tmp.g, tmp.b);
   }
@@ -837,7 +1496,7 @@ let forestFireflies, forestFireflyBase = [];
   while (fi < 280) {
     const x = rand(-27, 27), z = rand(-90, -35);
     if (Math.abs(x - forestPathX(z)) < 2.7) continue;
-    if (Math.hypot(x - GROVE.x, z - GROVE.z) < 6) continue;
+    if (Math.hypot(x - GROVE_LOCAL.x, z - GROVE_LOCAL.z) < 6) continue;
     dummy.position.set(x, 0.38, z); dummy.rotation.set(rand(-0.22, 0.22), rand(0, 3), rand(-0.22, 0.22));
     dummy.scale.setScalar(rand(0.8, 1.9)); dummy.updateMatrix();
     ferns.setMatrixAt(fi, dummy.matrix);
@@ -851,7 +1510,7 @@ let forestFireflies, forestFireflyBase = [];
   while (hi < 180) {
     const x = rand(-25, 25), z = rand(-90, -36);
     if (Math.abs(x - forestPathX(z)) < 2.4) continue;
-    const inGrove = Math.hypot(x - GROVE.x, z - GROVE.z) < 13;
+    const inGrove = Math.hypot(x - GROVE_LOCAL.x, z - GROVE_LOCAL.z) < 13;
     const s = rand(0.9, inGrove ? 2.0 : 1.4);
     dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(s);
     dummy.position.set(x, 0.3 * s, z); dummy.updateMatrix(); fStems.setMatrixAt(hi, dummy.matrix);
@@ -892,8 +1551,8 @@ let forestFireflies, forestFireflyBase = [];
   const N = 240, arr = new Float32Array(N * 3); forestFireflyBase = [];
   for (let i = 0; i < N; i++) {
     const inGrove = i > 150;
-    const x = inGrove ? GROVE.x + rand(-12, 12) : rand(-25, 25);
-    const z = inGrove ? GROVE.z + rand(-12, 12) : rand(-90, -36);
+    const x = inGrove ? GROVE_LOCAL.x + rand(-12, 12) : rand(-25, 25);
+    const z = inGrove ? GROVE_LOCAL.z + rand(-12, 12) : rand(-90, -36);
     forestFireflyBase.push([x, rand(0.5, 3.8), z, rand(0, 6.28)]);
     arr.set([x, forestFireflyBase[i][1], z], i * 3);
   }
@@ -906,34 +1565,34 @@ let forestFireflies, forestFireflyBase = [];
 
   /* The hidden grove: clearing, ring of great trees, pond, crystals, rainbow */
   const clearing = mesh(new THREE.CircleGeometry(13.5, 44), mat(0x8fd694, { roughness: 1 }),
-    GROVE.x, 0.025, GROVE.z, false, true);
+    GROVE_LOCAL.x, 0.025, GROVE_LOCAL.z, false, true);
   clearing.rotation.x = -Math.PI / 2; scene.add(clearing);
   const clearingRing = mesh(new THREE.RingGeometry(12.6, 13.5, 44), mat(0xffd9ec),
-    GROVE.x, 0.035, GROVE.z, false, true);
+    GROVE_LOCAL.x, 0.035, GROVE_LOCAL.z, false, true);
   clearingRing.rotation.x = -Math.PI / 2; scene.add(clearingRing);
   for (let i = 0; i < 16; i++) {
     const a = (i / 16) * Math.PI * 2;
     if (Math.abs(a - Math.PI / 2) < 0.42) continue; // the way in, from the village
-    makeTree(GROVE.x + Math.cos(a) * 15.5, GROVE.z + Math.sin(a) * 15.5,
+    makeTree(GROVE_LOCAL.x + Math.cos(a) * 15.5, GROVE_LOCAL.z + Math.sin(a) * 15.5,
       rand(1.9, 2.4), rand(-0.01, 0.02), true, false, { deep: true });
   }
   // crescent pond with lily pads + glowing koi dots
   const gPond = mesh(new THREE.CircleGeometry(4.4, 32),
     mat(0x6ec6e8, { transparent: true, opacity: 0.9, roughness: 0.2, emissive: 0x2a7aa8, emissiveIntensity: 0.3 }),
-    GROVE.x - 7.5, 0.05, GROVE.z - 3.5, false, true);
+    GROVE_LOCAL.x - 7.5, 0.05, GROVE_LOCAL.z - 3.5, false, true);
   gPond.rotation.x = -Math.PI / 2; gPond.scale.set(1, 0.72, 1); scene.add(gPond);
   for (let i = 0; i < 6; i++) {
     const pad = mesh(new THREE.CircleGeometry(rand(0.35, 0.6), 14), mat(0x4fae5f),
-      GROVE.x - 7.5 + rand(-3, 3), 0.09, GROVE.z - 3.5 + rand(-2, 2), false);
+      GROVE_LOCAL.x - 7.5 + rand(-3, 3), 0.09, GROVE_LOCAL.z - 3.5 + rand(-2, 2), false);
     pad.rotation.x = -Math.PI / 2; scene.add(pad);
     scene.add(mesh(new THREE.SphereGeometry(0.14, 10, 8),
       mat(0xffa26b, { emissive: 0xe2725b, emissiveIntensity: 0.6 }),
-      GROVE.x - 7.5 + rand(-3.2, 3.2), 0.1, GROVE.z - 3.5 + rand(-2.2, 2.2), false));
+      GROVE_LOCAL.x - 7.5 + rand(-3.2, 3.2), 0.1, GROVE_LOCAL.z - 3.5 + rand(-2.2, 2.2), false));
   }
-  addCollider(GROVE.x - 7.5, GROVE.z - 3.5, 3.6);
+  addCollider(GROVE_LOCAL.x - 7.5, GROVE_LOCAL.z - 3.5, 3.6);
   // crystals catching the light
   [[9.5, -6], [11, -1], [-11.5, 3], [8, 6.5], [-9, -9.5]].forEach(([dx, dz], ci) => {
-    const cg = new THREE.Group(); cg.position.set(GROVE.x + dx, 0, GROVE.z + dz); scene.add(cg);
+    const cg = new THREE.Group(); cg.position.set(GROVE_LOCAL.x + dx, 0, GROVE_LOCAL.z + dz); scene.add(cg);
     const cCols = [0xc7a6ff, 0x9be7ff, 0xffb3d9];
     for (let k = 0; k < 4; k++) {
       const cr = mesh(new THREE.OctahedronGeometry(rand(0.32, 0.62)),
@@ -942,20 +1601,20 @@ let forestFireflies, forestFireflyBase = [];
       cr.scale.y = rand(1.8, 2.6); cr.rotation.set(rand(-0.25, 0.25), rand(0, 3), rand(-0.25, 0.25));
       cg.add(cr);
     }
-    addCollider(GROVE.x + dx, GROVE.z + dz, 0.9);
+    addCollider(GROVE_LOCAL.x + dx, GROVE_LOCAL.z + dz, 0.9);
   });
   // rainbow standing behind the grove
   [0xff8fa3, 0xffb26b, 0xffe066, 0x95d5b2, 0x74c0e8, 0xb197fc].forEach((c, i) => {
     scene.add(mesh(new THREE.TorusGeometry(15 - i * 0.85, 0.42, 8, 48, Math.PI),
-      new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.5, fog: false }),
-      GROVE.x, 0, GROVE.z - 14, false));
+      new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.5 }),
+      2, 0, -94, false));
   });
   // shafts of golden light through the canopy
   [[-4, -4], [5, -7], [0, 3]].forEach(([dx, dz]) => {
     const shaft = mesh(new THREE.ConeGeometry(2.6, 15, 18, 1, true),
       new THREE.MeshBasicMaterial({ color: 0xfff0c0, transparent: true, opacity: 0.1,
         blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }),
-      GROVE.x + dx, 7.5, GROVE.z + dz, false);
+      GROVE_LOCAL.x + dx, 7.5, GROVE_LOCAL.z + dz, false);
     shaft.rotation.z = 0.16; scene.add(shaft);
   });
   // forest signpost at the village edge
@@ -1095,9 +1754,9 @@ function makeAurelia() {
   return { g, headG, body, mane, tail, legs, halo, ring, hornLight, hornTip };
 }
 const aurelia = makeAurelia();
-aurelia.g.position.set(GROVE.x, 0, GROVE.z - 4.5);
+aurelia.g.position.set(2, 0, -84.5); // local; offset lands her at the far grove
 scene.add(aurelia.g);
-addCollider(GROVE.x, GROVE.z - 4.5, 1.9);
+addCollider(2, -84.5, 1.9);
 
 /* ---- Mend targets: three faded places the bracelet can wake ---- */
 const mendTargets = [];
@@ -1124,7 +1783,7 @@ const mendTargets = [];
       Math.cos(a) * 2.95, 3.45 + Math.sin(a) * 2.95, -0.15, false);
     leaf.scale.set(1.4, 0.35, 0.7); leaf.rotation.z = a; arch.add(leaf); archFlowers.push(leafM);
   }
-  mendTargets.push({ id: "arch", name: "the faded flower arch", x: 0, z: -39.5, y: 3.4, r: 4.6,
+  mendTargets.push({ id: "arch", name: "the faded flower arch", x: -8, z: -139.5, y: 3.4, r: 4.6,
     apply(done) {
       archM.color.setHex(done ? 0x8a5a3a : 0x8b948e);
       const cols = [0xff8fa3, 0xffd166, 0xc7a6ff, 0xffffff, 0xffa26b];
@@ -1146,7 +1805,7 @@ const mendTargets = [];
   const lampLight = new THREE.PointLight(0xffc98a, 0, 12, 1.8);
   lampLight.position.set(0.82, 2.4, 0); lampG.add(lampLight);
   addCollider(-6.8, -54, 0.45);
-  mendTargets.push({ id: "lantern", name: "the dark forest lantern", x: -6.2, z: -54, y: 2.4, r: 3.6,
+  mendTargets.push({ id: "lantern", name: "the dark forest lantern", x: -14.2, z: -154, y: 2.4, r: 3.6,
     apply(done) {
       lampBulbM.color.setHex(done ? 0xffe6a3 : 0xb8bcc4);
       lampBulbM.emissive.setHex(done ? 0xffc65c : 0x222222);
@@ -1173,7 +1832,7 @@ const mendTargets = [];
       Math.cos(a) * rand(0.7, 1.25), rand(2.3, 3.5), Math.sin(a) * rand(0.7, 1.25), false));
   }
   addCollider(-5.5, -75.5, 0.7);
-  mendTargets.push({ id: "sapling", name: "the sleepy sapling", x: -5.5, z: -75.5, y: 2.6, r: 3.8,
+  mendTargets.push({ id: "sapling", name: "the sleepy sapling", x: -13.5, z: -175.5, y: 2.6, r: 3.8,
     apply(done) {
       sapBarkM.color.setHex(done ? 0x8a6248 : 0x8b8d90);
       sapLeafMats.forEach((m, i) => m.color.setHex(done
@@ -1185,6 +1844,8 @@ const mendTargets = [];
 }
 function applyMendVisuals() { mendTargets.forEach(t => t.apply(S.mended.includes(t.id))); }
 applyMendVisuals();
+buildOffset = null; // everything after this is built in world coordinates
+refreshPickups();
 
 if (S.fountainRepaired) setFountainRepaired(false);
 refreshPetals();
@@ -1201,26 +1862,29 @@ function toast(msg, ms = 3400) {
   clearTimeout(toast._t); toast._t = setTimeout(() => el.hidden = true, ms);
 }
 const aureliaClueCount = () => Object.values(S.aureliaClues).filter(Boolean).length;
-const kingdomHeart = () => (S.fountainRepaired ? 1 : 0) + (S.groveFound ? 1 : 0) +
-  (S.bracelet ? 1 : 0) + S.mended.length + (S.aureliaStep >= 7 ? 1 : 0);
-const KINGDOM_HEART_MAX = 7;
-function objectiveText() {
+const heardCount = () => Object.values(S.journey.heard).filter(Boolean).length;
+const villageHelpCount = () => ["lanterns", "cousins", "clovers"].filter(k => S.journey.helps[k]).length;
+const meadowHelpCount = () => ["frog", "hedgehog", "owl"].filter(k => S.journey.helps[k]).length;
+const helpCount = () => villageHelpCount() + meadowHelpCount();
+const KINGDOM_HEART_MAX = 9; // fountain + 6 helps + the whisper + meadows explored
+const kingdomHeart = () => Math.min(KINGDOM_HEART_MAX,
+  (S.fountainRepaired ? 1 : 0) + helpCount() + (S.journey.questKnown ? 1 : 0) +
+  (S.journey.areas.meadows ? 1 : 0) + (S.bracelet ? 1 : 0));
+function objectiveTextOld() {
   if (S.questStep < 4) return [
     "✨ Talk to the fairy by the lantern — she looks worried.",
     `🌸 Ask Poppy the flower and Old Oak about the fountain. (${(S.clues.flower ? 1 : 0) + (S.clues.tree ? 1 : 0)}/2)`,
     `🌙 Gather moonpetals: ${S.petalsCollected.length}/3 — follow their glow!`,
     "⛲ Bring the moonpetals to the dry fountain.",
   ][S.questStep];
-  return [
-    "🎉 The fountain sings again! Explore, talk, and open your Journal 📖",
-    `🦄 Find Aurelia: ask Luma, Poppy, Old Oak and Biscuit what they know. (${aureliaClueCount()}/4 clues)`,
-    "🌲 Follow the winding path south into the Thick Forest. Listen for the quiet…",
-    "🦄 You found the hidden grove! Talk to Aurelia, the First Unicorn.",
-    "✨ Mend faded places with your bracelet — walk up and press E.",
-    `✨ Mend faded places with your bracelet: ${S.mended.length}/3 (flower arch, forest lantern, sleepy sapling)`,
-    "🦄 Return to Aurelia in the hidden grove and tell her what you mended.",
-    "🎉 Aurelia's gift is yours, and the kingdom is waking. More regions await…",
-  ][S.aureliaStep] || "✨ Explore the Listening Kingdom.";
+  // lb00005: no Aurelia objective. Ask around, help neighbors, learn slowly.
+  if (villageHelpCount() < 3)
+    return `💛 Ask around Lantern Village and help your neighbors (${villageHelpCount()}/3) — Luma's lanterns, Poppy's cousins, Biscuit's clovers. Knock on doors, visit Mabel's Market.`;
+  if (!S.journey.questKnown)
+    return "🧚 Return to Luma by her lantern — her wings are tingling about something…";
+  if (meadowHelpCount() < 3)
+    return `🌈 Explore Rainbow Meadows south on the old road. Help Bramble, Pip and the Owl Librarian (${meadowHelpCount()}/3).`;
+  return "🎉 Lantern Village and Rainbow Meadows glow again. The old road south is blocked for now — more of the kingdom awaits…";
 }
 function refreshHud() {
   $("hudName").textContent = "🌟 " + name();
@@ -1231,23 +1895,53 @@ function refreshHud() {
 }
 
 // Dialogue scripts: each returns lines; a line may carry choices [{label, lines|action}]
-function aureliaClueDone(which) {
-  if (S.aureliaClues[which]) return;
-  S.aureliaClues[which] = true; markDirty();
-  if (aureliaClueCount() >= 4 && S.aureliaStep === 1) {
-    S.aureliaStep = S.groveFound ? 3 : 2;
-    addStoryPage("The Way to Aurelia",
-      "Luma's lantern-light bends south. Poppy smells rain and roses on the wind. Old Oak's roots remember hoofbeats, and Biscuit found silver prints that vanish. Every clue points the same way: the winding path into the Thick Forest, toward a quiet place where the birds stop singing.");
-    setTimeout(() => toast(S.groveFound
-      ? "🦄 Every clue gathered — and you already found the grove!<br>Talk to Aurelia ✨"
-      : "🦄 Every clue gathered!<br>🌲 Follow the winding path south into the Thick Forest.", 5200), 700);
-  } else if (S.aureliaStep === 1) {
-    setTimeout(() => toast(`🦄 Clue gathered (${aureliaClueCount()}/4) — keep listening…`), 500);
+function hearWhisper(who) {
+  if (!S.journey.heard[who]) { S.journey.heard[who] = true; markDirty(); }
+}
+function completeHelp(key, reward, toastMsg, pageTitle, pageText) {
+  if (S.journey.helps[key]) return false;
+  S.journey.helps[key] = true;
+  if (reward) reward();
+  if (pageTitle) addStoryPage(pageTitle, pageText);
+  setTimeout(() => toast(toastMsg, 5600), 650);
+  AudioMagic.repairSwell(); setTimeout(() => AudioMagic.bell(), 900);
+  markDirty(); refreshHud(); refreshPickups();
+  return true;
+}
+function enterInterior() {
+  player.position.set(INT.x, 0, INT.z + 4.2); player.rotation.y = Math.PI; camYaw = 0;
+  if (!S.journey.interiorVisited) {
+    S.journey.interiorVisited = true;
+    addStoryPage("Elder Marigold's Room",
+      "Inside the fairy house: a fire, a quilt, shelves of stories, and Elder Marigold, who remembers when every door in the village was knocked on daily. Visiting is the whole spell, she says.");
   }
-  refreshHud();
+  toast("🏡 Elder Marigold's cozy room. Talk, look at the books, warm your hands.", 4200);
+  markDirty();
+}
+function exitInterior() {
+  player.position.set(-8.6, 0, 10.6); player.rotation.y = 0.6; camYaw = 0;
+  toast("🌤️ Back in Lantern Village.", 2600);
+  markDirty();
+}
+function buyItem(item, price, label) {
+  if (S.inventory.gold < price) {
+    toast(`🪙 You need ${price} gold for ${label}. You have ${S.inventory.gold}. Treasure chests and kind deeds help!`, 4200);
+    AudioMagic.blip(false); return;
+  }
+  S.inventory.gold -= price; S.inventory[item]++;
+  AudioMagic.chestJingle();
+  sparkleBurst(player.position.x, 2.2, player.position.z, 0xffd166, 50, 1.8);
+  toast(`🍰 Bought ${label} for ${price} gold. Check your Bag 🎒`, 3600);
+  markDirty(); refreshHud();
 }
 function aureliaDialogue() {
   const who = "Aurelia, the First Unicorn";
+  // lb00005: she is far away and not reachable in this slice; if somehow
+  // reached, she gives nothing yet. Her piece of the world comes later.
+  if (!S.bracelet) return [
+    { who, text: `…A reader, so far from the village. Not yet, ${name()}. The kingdom must be listened back to life one piece at a time — village, meadows, and only much later, me.` },
+    { who, text: "Go back and help your neighbors. Learn their names. When the road south opens, it will be because you earned every mile of it." },
+  ];
   if (S.questStep < 4) return [
     { who, text: `…A reader. In my grove. How long it has been, ${name()}. I am Aurelia, the first of my kind, and I have been listening to the kingdom forget itself.` },
     { who, text: "You found the quiet place before the village taught you why it is quiet. Go back first: Luma by her lantern needs a listener, and a small fountain needs waking. Small kindnesses first, brave reader. Then come and find me again." },
@@ -1480,6 +2174,9 @@ function clueDone(which) {
 /* ---- Talk bubble engine ---- */
 let dialogue = null; // {lines, idx, anchor:Vector3, onEnd}
 function startDialogue(lines, anchor, onEnd) {
+  if (!S.journey.questKnown) lines = lines.map(l => ({ ...l,
+    who: l.who.replace(/Aurelia, the First Unicorn/g, "A voice in the quiet"),
+    text: l.text.replace(/Aurelia/g, "the First Listener").replace(/the First Unicorn/g, "the First Listener") }));
   dialogue = { lines, idx: 0, anchor, onEnd };
   $("prompt").hidden = true; $("talkBtn").hidden = true;
   $("bubble").hidden = false; showLine();
@@ -1536,11 +2233,11 @@ const interactables = [
     act: () => { const first = !S.talked.fairy; S.talked.fairy = true;
       startDialogue(fairyDialogue(), fairy.g.position.clone().add(new THREE.Vector3(0, 1.1, 0))); } },
   { id: "poppy", label: () => "💬 Talk to Poppy the Flower", pos: () => new THREE.Vector3(-5.2, 1.6, 6.8), r: 3.2,
-    act: () => { startDialogue(poppyDialogue(), new THREE.Vector3(-5.2, 3.1, 6.8), () => {}); S.talked.poppy = true; poppyOpen = 1; } },
+    act: () => { startDialogue(poppyDialogue(), new THREE.Vector3(-5.2, 3.1, 6.8), () => { if (S.act2.m4 === 1 && !S.act2.invites.poppy) { S.act2.invites.poppy = true; toast("🌸 Poppy accepts the escort to market! (" + Object.keys(S.act2.invites).length + "/4 invited)"); inviteCheck(); } }); S.talked.poppy = true; poppyOpen = 1; } },
   { id: "oak", label: () => "💬 Talk to Old Oak", pos: () => new THREE.Vector3(-9.6, 2, -2.6), r: 4.2,
-    act: () => { startDialogue(oakDialogue(), new THREE.Vector3(-9.8, 4.6, -2.7)); S.talked.oak = true; } },
+    act: () => { startDialogue(oakDialogue(), new THREE.Vector3(-9.8, 4.6, -2.7), () => { if (S.act2.m4 === 1 && !S.act2.invites.oak) { S.act2.invites.oak = true; toast("🌳 Old Oak rumbles yes to the market! (" + Object.keys(S.act2.invites).length + "/4 invited)"); inviteCheck(); } }); S.talked.oak = true; } },
   { id: "rabbit", label: () => "💬 Talk to Biscuit the Rabbit", pos: () => rabbit.g.position, r: 3.0,
-    act: () => { startDialogue(rabbitDialogue(), rabbit.g.position.clone().add(new THREE.Vector3(0, 1.7, 0))); S.talked.rabbit = true; } },
+    act: () => { startDialogue(rabbitDialogue(), rabbit.g.position.clone().add(new THREE.Vector3(0, 1.7, 0)), () => { if (S.act2.m4 === 1 && !S.act2.invites.biscuit) { S.act2.invites.biscuit = true; toast("🐰 Biscuit accepts — carrot stall promised! (" + Object.keys(S.act2.invites).length + "/4 invited)"); inviteCheck(); } }); S.talked.rabbit = true; } },
   { id: "door", label: () => "🚪 Knock on the fairy house door", pos: () => new THREE.Vector3(-9.4, 1.2, 8.6), r: 3.0,
     act: () => { startDialogue(doorDialogue(), new THREE.Vector3(-9.6, 3.0, 8.8)); S.talked.door = true; AudioMagic.bell(); } },
   { id: "chest", label: () => S.chestOpened ? "✨ The treasure chest (empty, but pretty)" : "🎁 Open the treasure chest!",
@@ -1558,11 +2255,11 @@ const interactables = [
     pos: () => new THREE.Vector3(0, 1.5, 0), r: 5.2,
     act: () => {
       if (S.questStep === 3) {
-        S.questStep = 4; S.fountainRepaired = true; if (!S.aureliaStep) S.aureliaStep = 1; S.inventory.moonpetal = Math.max(0, S.inventory.moonpetal - 3);
+        S.questStep = 4; S.fountainRepaired = true; S.act2.wickJoined = true; setTimeout(() => { if (!dialogue) startDialogue(wickJoinDialogue(), wick.g.position.clone().add(new THREE.Vector3(0,1,0))); }, 1600); if (!S.aureliaStep) S.aureliaStep = 1; S.inventory.moonpetal = Math.max(0, S.inventory.moonpetal - 3);
         S.inventory.gems += 25; S.inventory.starlightJar += 1; S.inventory.honeyCake += 3;
         setFountainRepaired(true); refreshPetals();
         addStoryPage("The Fountain Sings", "Three moonpetals, gathered where love still lingered, woke the fountain. Listening first, mending second — it works.");
-        setTimeout(() => toast("🎉 Quest complete: The Dry Fountain!<br>+25 gems 💎 · Starlight Jar 🏺 · 3 Honey Cakes 🍰<br>🦄 New quest: Find Aurelia — ask Luma, Poppy, Old Oak & Biscuit!", 6200), 700);
+        setTimeout(() => toast("🎉 Quest complete: The Dry Fountain!<br>+25 gems 💎 · Starlight Jar 🏺 · 3 Honey Cakes 🍰", 5200), 700);
         markDirty(); refreshHud();
       } else if (S.fountainRepaired) {
         AudioMagic.bell(); sparkleBurst(0, 3.2, 0, 0xbfeaff, 40, 1.6);
@@ -1584,6 +2281,159 @@ const interactables = [
     act: () => mendPlace(t),
   })),
 ];
+
+/* ---- Act II (lb00005, bible M3/M4 + Wick 12.7) ---- */
+const marigold = makeFairy(); marigold.g.position.set(-3.2, 2.0, 14.5); marigold.g.scale.setScalar(1.3); scene.add(marigold.g);
+const tobin = mabel; // partial-build stall fairy is Tobin the market fairy (bible 4.1)
+const wick = makeFairy(); wick.g.scale.setScalar(0.82); wick.g.position.set(2, 2.6, 12); scene.add(wick.g);
+const wren = makeFairy(); wren.g.scale.setScalar(0.68); wren.g.position.set(-16, 1.8, 12); scene.add(wren.g);
+const willa = makeFairy(); willa.g.scale.setScalar(0.68); willa.g.position.set(17, 1.8, -14); scene.add(willa.g);
+makeHouse(-19, 16, 1.9, 0xfff6e0, 0x7a6fc9); // fifth house for M3
+const houseLanterns = [...darkLanterns,
+  ...[[-12.8, 10.5], [13.2, 11.5]].map(([x, z], i) => { const g = makeLantern(x, z, false); return { g, x, z, i: i + 3, glow: g.userData.glow }; })];
+const HOUSE_REASONS = [
+  ["Pippa", "I stopped visiting my sister because she never visited me first. Then we both waited. Waiting is a terrible game."],
+  ["Juniper", "My best friend moved her house two trees over and I told myself that was too far. Two trees!"],
+  ["Sorrel", "I was embarrassed my garden faded. So I hid. Hiding made it fade more."],
+  ["Tansy", "We argued about a song — whose verse came first. I can't even remember the song now."],
+  ["Briar", "Nobody knocked, so I stopped leaving my light on. Then nobody could find my door to knock."],
+];
+function applyHouseLanterns() {
+  houseLanterns.forEach((l, i) => {
+    const lit = S.act2.houses.includes(i);
+    l.glow.lit = lit;
+    l.glow.mat.color.set(lit ? 0xffe6a3 : 0xb8bcc4);
+    l.glow.mat.emissive.set(lit ? 0xffc65c : 0x222222);
+    l.glow.mat.emissiveIntensity = lit ? 1.4 : 0;
+  });
+}
+applyHouseLanterns();
+function wickJoinDialogue() {
+  return [
+    { who: "Wicka “Wick”", text: `I'm Wick! Youngest lantern-keeper apprentice, best noticer in the village. Elder Marigold says I may come with you, ${name()} — if you'll have me.`, choices: [
+      { label: "Come with me, Wick! ✨", lines: [{ who: "Wicka “Wick”", text: "YES. I notice things — who looks talkable, which doors are knockable, where treasure glints. Press Q or tap Ask Wick when you're stuck. I won't solve things. I'll help you SEE them." }] },
+      { label: "What do you know about the fading?", lines: [{ who: "Wicka “Wick”", text: "Only what everyone knows: houses went dark one by one. Beyond the meadows? Rumors. I don't know more than you — we'll learn together." }] },
+    ]},
+  ];
+}
+function marigoldDialogue() {
+  if (S.questStep < 4) return [{ who: "Elder Marigold", text: `The fountain first, dear. Luma is by her lantern, worrying beautifully. Then come and see old Marigold.` }];
+  if (S.act2.m3 === 0) return [
+    { who: "Elder Marigold", text: `${name()}. I forget names mid-sentence, but I remember what matters: five houses in this village sit dark. Each fairy stopped visiting someone. Knock, listen, relight their lanterns — one lantern at a time.` },
+    { who: "Elder Marigold", text: "I rang the dusk bell as a girl. The last time, nobody came to listen, so I stopped going. Foolish old woman. Go on — five doors.", choices: [
+      { label: "I'll knock on all five. 🏮", action: () => { S.act2.m3 = 1; markDirty(); refreshHud(); return [{ who: "Elder Marigold", text: "Good. Wick will read the doors for you. And dear — ask each one why. The why is the whole quest." }]; } },
+      { label: "Why did everyone stop visiting?", lines: [{ who: "Elder Marigold", text: "Nobody decided to. That's the sorrow of it. One missed visit, then two, then the path forgot their feet." }] },
+    ]}];
+  if (S.act2.m3 === 1) return [{ who: "Elder Marigold", text: `${S.act2.houses.length} of five lanterns lit, dear. ${5 - S.act2.houses.length} doors still waiting for a knock.` }];
+  if (S.act2.m4 === 0) return [{ who: "Elder Marigold", text: "Five lights! Now Tobin is polishing unsold jars at his closed stall, poor lamb. A market is just visiting with excuses — go and help him reopen it." }];
+  return [{ who: "Elder Marigold", text: `The village sounds like itself again, ${name()}. Whatever is out there past the meadows — we'll face it listening.` }];
+}
+function houseDialogue(i) {
+  const [who, reason] = HOUSE_REASONS[i];
+  if (S.act2.houses.includes(i)) return [{ who, text: "My lantern's lit and my door is open. Come in any time — visiting is the whole spell." }];
+  if (S.act2.m3 !== 1) return [{ who: "A small voice inside", text: "…who's there? Nobody knocks anymore. (Elder Marigold by the plaza might know about the dark houses.)" }];
+  return [
+    { who, text: `You knocked! Nobody knocks. …You want to know why my lantern is dark? ${reason}` },
+    { who, text: "Will you light it again? I'll leave it on for visitors. Even — especially — the ones I'm cross with.", choices: [
+      { label: "Light the lantern 🏮", action: () => {
+          S.act2.houses.push(i); applyHouseLanterns();
+          sparkleBurst(houseLanterns[i].x, 2.4, houseLanterns[i].z, 0xffd166, 70, 2);
+          AudioMagic.repairSwell();
+          if (S.act2.houses.length >= 5) {
+            S.act2.m3 = 2; S.inventory.gold += 40; S.inventory.lanternOil += 2;
+            addStoryPage("One Lantern at a Time", "Every dark house had a reason. None of them was a good reason. All of them were real.");
+            setTimeout(() => toast("🎉 Quest complete: One Lantern at a Time!<br>+40 gold 🪙 · Lantern Oil ×2 🏮<br>Tobin at the market stall needs you…", 6000), 600);
+          } else setTimeout(() => toast(`🏮 Lantern lit! (${S.act2.houses.length}/5)`), 400);
+          markDirty(); refreshHud();
+          return [{ who, text: "Oh. Oh, look at that. It remembers how to glow. Thank you for knocking." }];
+        } },
+      { label: "Tell me more first", lines: [{ who, text: "That's the thing nobody does anymore — ask, and stay for the answer. …All right. Light it. I'll do my part." }] },
+    ]}];
+}
+function tobinDialogue() {
+  if (S.act2.m3 < 2) return [{ who: "Tobin the Market Fairy", text: "Closed, closed. Nobody visits, so nobody buys, so I polish jars. Polishing is visiting, in a way. A sad way." }];
+  if (S.act2.m4 === 0) return [
+    { who: "Tobin the Market Fairy", text: `${name()}! Five lanterns lit — the village is visiting again! But a market needs people. Invite them back for me: Poppy, Biscuit, the twins Wren & Willa, and Old Oak. Each one needs a reason.` },
+    { who: "Tobin the Market Fairy", text: "A market is just people visiting with excuses. Give them excuses.", choices: [
+      { label: "I'll invite them all! 🧺", action: () => { S.act2.m4 = 1; markDirty(); refreshHud(); return [{ who: "Tobin the Market Fairy", text: "Poppy needs an escort past the hedge. Biscuit wants a carrot stall promised. The twins are hiding, obviously. Old Oak just needs asking — nobody asks a tree." }]; } },
+    ]}];
+  if (S.act2.m4 === 1) {
+    const got = Object.keys(S.act2.invites).length;
+    return [{ who: "Tobin the Market Fairy", text: `${got} of 4 invited. ${["poppy","biscuit","twins","oak"].filter(k => !S.act2.invites[k]).map(k => ({poppy:"Poppy",biscuit:"Biscuit",twins:"the twins",oak:"Old Oak"})[k]).join(", ")} still to go.` }];
+  }
+  const buy = (item, price, label) => ({ label: `${label} — ${price} gold`, action: () => { buyItem(item, price, label); return [{ who: "Tobin the Market Fairy", text: "Pleasure doing visiting with you! Anything else?" }]; } });
+  return [
+    { who: "Tobin the Market Fairy", text: `Welcome to the Market of Visiting, ${name()}! Honey cakes 8, lantern oil 12, carrots 5, seeds 15, starlight jar 20. You have ${S.inventory.gold} gold.`, choices: [
+      buy("honeyCake", 8, "🍰 Honey Cake"), buy("lanternOil", 12, "🏮 Lantern Oil"),
+      buy("carrot", 5, "🥕 Carrot"), buy("seeds", 15, "🌱 Seeds"), buy("starlightJar", 20, "🏺 Starlight Jar"),
+      { label: "Just visiting 👋", lines: [{ who: "Tobin the Market Fairy", text: "Visiting is the whole point. Come back any time." }] },
+    ]}];
+}
+function inviteCheck() {
+  if (S.act2.m4 === 1 && Object.keys(S.act2.invites).length >= 4) {
+    S.act2.m4 = 2; S.act2.marketOpen = true; S.inventory.gems += 30;
+    addStoryPage("The Market of Visiting", "A market is just visiting with excuses. Tobin cried when everyone came. Then he sold them jars.");
+    setTimeout(() => toast("🎉 Quest complete: The Market of Visiting!<br>+30 gems 💎 · Tobin's shop is OPEN 🧺", 6000), 600);
+    AudioMagic.chestJingle();
+  }
+  markDirty(); refreshHud();
+}
+function wickHints() {
+  const key = objectiveText();
+  if (S.act2.wickHintQuest !== key) { S.act2.wickHintQuest = key; S.act2.wickHintTier = 0; }
+  S.act2.wickHintTier = Math.min(3, S.act2.wickHintTier + 1);
+  const t = S.act2.wickHintTier;
+  let text;
+  if (S.questStep < 4) text = ["Notice who looks worried, and who looks proud, and who looks old and rooted. They each know a piece.",
+    "Luma, Poppy, and Old Oak are all near the plaza. Flowers and trees talk here — try E near them.",
+    "Talk to Luma, then Poppy and Old Oak, gather 3 glowing moonpetals, sprinkle them in the fountain."][t-1];
+  else if (S.act2.m3 === 0) text = ["Someone old remembers how the village used to visit. Who keeps the Great Lantern?",
+    "Elder Marigold waits by the plaza's north lanterns.", "Talk to Elder Marigold — she'll ask you to relight five dark houses."][t-1];
+  else if (S.act2.m3 === 1) text = ["Dark lanterns mean someone inside stopped being visited. What do doors want?",
+    "Look for unlit lanterns by the fairy houses. I can read doors: knockable ones glow when you're close.",
+    `Knock on the dark houses (${S.act2.houses.length}/5 lit), listen to why, light each lantern.`][t-1];
+  else if (S.act2.m4 < 2) text = ["A closed stall and a fairy polishing jars. What does a market actually need?",
+    "Tobin needs people, not polish. Poppy, Biscuit, the twins, Old Oak — each wants a reason.",
+    "Talk to Tobin, then invite Poppy, Biscuit, Wren & Willa, and Old Oak back to the market."][t-1];
+  else text = ["The village glows. What's south, past the old road? I only know rumors — labeled as rumors.",
+    "Rainbow Meadows is south. Denizens there have their own struggles. I haven't been. We'll learn together.",
+    "Explore south into Rainbow Meadows, help who you find, and ask around. The story continues in the next piece."][t-1];
+  startDialogue([{ who: "Wicka “Wick”", text }], wick.g.position.clone().add(new THREE.Vector3(0, 1, 0)));
+  markDirty();
+}
+interactables.push(
+  { id: "marigold", label: () => "💬 Talk to Elder Marigold", pos: () => marigold.g.position, r: 3.6,
+    act: () => startDialogue(marigoldDialogue(), marigold.g.position.clone().add(new THREE.Vector3(0, 1.2, 0))) },
+  { id: "tobin", label: () => S.act2.marketOpen ? "🧺 Tobin's Market — shop" : "💬 Talk to Tobin the Market Fairy",
+    pos: () => new THREE.Vector3(11.2, 2, 0.2), r: 3.8,
+    act: () => startDialogue(tobinDialogue(), new THREE.Vector3(11.2, 3.4, 0.2)) },
+  { id: "wick", label: () => "🧚 Ask Wick", pos: () => wick.g.position, r: 3.2, act: () => wickHints() },
+  { id: "wren", label: () => "💬 Found Wren!", pos: () => wren.g.position, r: 3.0,
+    act: () => { const inv = S.act2.m4 === 1 && !S.act2.invites.twins;
+      if (inv) { S.act2.invites.twins = true; }
+      startDialogue([{ who: "Wren", text: inv ? "Found me! Willa's hiding too — find her and we'll BOTH come to market. Tobin promised honey cakes once. We remember." : "Found me! Hide-and-seek champions, me and Willa. Children still visit each other. That's why we're bright." }],
+        wren.g.position.clone().add(new THREE.Vector3(0, 1, 0)), () => inviteCheck()); } },
+  { id: "willa", label: () => "💬 Found Willa!", pos: () => willa.g.position, r: 3.0,
+    act: () => { const inv = S.act2.m4 === 1 && !S.act2.invites.twins;
+      if (inv) { S.act2.invites.twins = true; }
+      startDialogue([{ who: "Willa", text: inv ? "You found us! Market! Market! Tell Tobin the twins are coming and we're bringing our appetites." : "Shh! I'm hiding. …Okay you found me. Wren hides better. Don't tell her I said that." }],
+        willa.g.position.clone().add(new THREE.Vector3(0, 1, 0)), () => inviteCheck()); } },
+  ...houseLanterns.map((l, i) => ({
+    id: "house" + i, label: () => S.act2.houses.includes(i) ? `🏡 ${HOUSE_REASONS[i][0]}'s house (lit)` : "🚪 Knock — dark lantern",
+    pos: () => new THREE.Vector3(l.x, 1.5, l.z), r: 3.4,
+    act: () => { AudioMagic.bell(); startDialogue(houseDialogue(i), new THREE.Vector3(l.x, 3.2, l.z)); },
+  })),
+  { id: "interior-door", label: () => S.act2.m3 >= 2 ? "🏡 Enter Elder Marigold's house" : "🚪 A fairy house (dark)",
+    pos: () => new THREE.Vector3(-9.4, 1.2, 8.6), r: 2.6,
+    act: () => { if (S.act2.m3 >= 2) enterInterior(); else toast("Dark and quiet inside. Elder Marigold might know why the houses went dark."); } },
+  { id: "interior-exit", label: () => "🌤️ Step back outside", pos: () => new THREE.Vector3(INT.x, 1.2, INT.z + 5.2), r: 3.2,
+    act: () => exitInterior() },
+  { id: "granny", label: () => "💬 Talk to Elder Marigold", pos: () => granny.g.position, r: 3.6,
+    act: () => startDialogue([{ who: "Elder Marigold", text: "You came inside. Do you know how long since someone came inside? Sit. The kettle remembers how." },
+      { who: "Elder Marigold", text: "Visiting is the whole spell, dear. Everything else is just… lighting." }],
+      granny.g.position.clone().add(new THREE.Vector3(0, 1.2, 0))) },
+);
+
 let nearest = null, chestOpening = false, poppyOpen = 0;
 function updatePrompt() {
   if (dialogue || !S.started) { $("prompt").hidden = true; $("talkBtn").hidden = true; nearest = null; return; }
@@ -1628,6 +2478,9 @@ const ITEM_INFO = {
   moonpetal: { icon: "🌙", name: "Moonpetal", desc: "Glows with remembered songs. Scatter one for sparkles!", usable: true },
   honeyCake: { icon: "🍰", name: "Honey Cake", desc: "Luma's thank-you cake. Eating one makes hearts.", usable: true },
   starlightJar: { icon: "🏺", name: "Starlight Jar", desc: "A jar of captured starlight. Shake it for a sparkle shower!", usable: true },
+  lanternOil: { icon: "🏮", name: "Lantern Oil", desc: "For path lanterns and dark places. Wick approves.", usable: false },
+  carrot: { icon: "🥕", name: "Carrot", desc: "Biscuit currency. Also a snack.", usable: true },
+  seeds: { icon: "🌱", name: "Seeds", desc: "Planting comes later in the story. Keep them safe.", usable: false },
   bracelet: { icon: "🔔", name: "Aurelia's Bracelet", desc: "Turns listening into mending. Walk up to a faded place and press E to Mend it.", usable: true },
 };
 function openPanel(title, html) {
@@ -1665,7 +2518,7 @@ function showBag() {
       <p class="empty-note">Your bag is bottomless — carry as much as you find!</p>`
     : `<p class="empty-note">Your bag is empty for now. Treasure chests and kind deeds will fill it!</p>`);
 }
-function showJournal() {
+function showJournalOld() {
   const q = S.questStep;
   const questHtml = q === 0
     ? `<p class="empty-note">No quests yet. Someone in the village surely needs a listener… try Luma the fairy by her lantern. ✨</p>`
@@ -1692,7 +2545,7 @@ function showJournal() {
        : heart < KINGDOM_HEART_MAX ? "the kingdom is waking, one small place at a time."
        : "Lantern Village and the Thick Forest glow again. More regions await…"}</p>`);
 }
-function showHelp() {
+function showHelpOld() {
   openPanel("❓ How to Play", `<ul class="help-list">
     <li>🚶 <b>Walk:</b> WASD / arrow keys (desktop & iPad keyboard), or the round joystick</li>
     <li>🏃 <b>Run:</b> R key, Shift, or the Run button</li>
@@ -1709,6 +2562,7 @@ function showHelp() {
 $("journalBtn").onclick = showJournal;
 $("bagBtn").onclick = showBag;
 $("helpBtn").onclick = showHelp;
+$("wickBtn").onclick = () => { if (S.act2.wickJoined && !dialogue) wickHints(); else toast("🧚 Someone will join you soon — finish helping Luma first."); };
 let running = false;
 function setRun(v) { running = v; $("runBtn").classList.toggle("on", v); }
 $("runBtn").onclick = () => setRun(!running);
@@ -1727,6 +2581,7 @@ addEventListener("keydown", e => {
   if (e.key.toLowerCase() === "e" && nearest && !dialogue && $("panel").hidden) nearest.act();
   else if (e.key.toLowerCase() === "e" && dialogue) $("bubbleNext").click();
   if (e.key.toLowerCase() === "r") setRun(!running);
+  if (e.key.toLowerCase() === "q" && S.act2.wickJoined && !dialogue) wickHints();
   if (e.key.toLowerCase() === "j") $("panel").hidden ? showJournal() : closePanel();
   if (e.key.toLowerCase() === "b") $("panel").hidden ? showBag() : closePanel();
   if (e.key.toLowerCase() === "h") $("panel").hidden ? showHelp() : closePanel();
@@ -2174,7 +3029,7 @@ function updateOpening(dt, t) {
   girl.legL.rotation.x = swing; girl.legR.rotation.x = -swing;
   girl.armL.rotation.x = armLTarget !== null ? lerp(girl.armL.rotation.x, armLTarget, dt * 5) : -swing * 0.85;
   girl.armR.rotation.x = armRTarget !== null ? lerp(girl.armR.rotation.x, armRTarget, dt * 5) : swing * 0.85;
-  player.position.y = Math.abs(Math.cos(walkPhase)) * 0.09 * moveBlend + Math.sin(t * 1.8) * 0.012;
+  player.position.y = Math.abs(Math.cos(walkPhase)) * 0.035 * moveBlend; // model-only bob, never camera
   girl.dress.rotation.z = Math.sin(walkPhase) * 0.05 * moveBlend;
 
   // camera: scripted framing per beat + the player's drag pan as an offset
@@ -2339,8 +3194,16 @@ function animate() {
   const cz = player.position.z + Math.cos(camYaw) * Math.cos(camPitch) * camDist;
   const cy = 1.8 + Math.sin(camPitch) * camDist;
   if (!openingActive) {
-    camera.position.lerp(new THREE.Vector3(cx, Math.max(cy, 1.4), cz), 1 - Math.pow(0.001, dt));
-    camera.lookAt(player.position.x, player.position.y + 2.1, player.position.z);
+    // lb00005 camera fix: damped follow, fixed-height look target, stable
+    // horizon. Camera Y depends only on pitch — walking adds zero bounce.
+    if (!camera.userData.smooth) camera.userData.smooth = new THREE.Vector3(cx, Math.max(cy, 1.4), cz);
+    const k = 1 - Math.pow(0.004, dt);
+    camera.userData.smooth.x += (cx - camera.userData.smooth.x) * k;
+    camera.userData.smooth.z += (cz - camera.userData.smooth.z) * k;
+    camera.userData.smooth.y = Math.max(cy, 1.4);
+    camera.position.copy(camera.userData.smooth);
+    camera.lookAt(player.position.x, 2.1, player.position.z);
+    window.__camY = camera.position.y;
   }
 
   /* fairy: hovers by her lantern, drifts in a small circle, turns to player when near */
@@ -2506,6 +3369,28 @@ function animate() {
     }
   }
 
+  /* Wick: companion follow (joins end of M2), glow-pings talkable denizens */
+  wick.g.visible = S.act2.wickJoined && !openingActive;
+  if (wick.g.visible) {
+    const wx = player.position.x - Math.sin(player.rotation.y) * 1.6 + Math.cos(player.rotation.y) * 1.1;
+    const wz = player.position.z - Math.cos(player.rotation.y) * 1.6 - Math.sin(player.rotation.y) * 1.1;
+    const wk = 1 - Math.pow(0.01, dt);
+    wick.g.position.x += (wx - wick.g.position.x) * wk;
+    wick.g.position.z += (wz - wick.g.position.z) * wk;
+    wick.g.position.y = 2.5 + Math.sin(t * 2.4) * 0.16;
+    wick.g.rotation.y = angleLerp(wick.g.rotation.y, player.rotation.y, wk);
+    const wf = Math.sin(t * 30) * 0.8;
+    wick.wings[0].rotation.y = wf; wick.wings[1].rotation.y = -wf;
+    wick.wings[2].rotation.y = wf * 0.8; wick.wings[3].rotation.y = -wf * 0.8;
+    if (nearest && nearest.id !== "wick" && Math.random() < dt * 1.6) {
+      const np = nearest.pos();
+      sparkleBurst(np.x, np.y + 0.6, np.z, 0xffd9ec, 4, 0.35); // Wick's glow-ping: possibility, not solution
+    }
+    if (!S.act2.meadowSeen && player.position.z < -36) {
+      S.act2.meadowSeen = true; markDirty();
+      toast("🧚 Wick: “Rainbow Meadows! I've only heard rumors. Look — the flowers lean toward the road, like they're listening for visitors.”", 5600);
+    }
+  }
   promptTimer -= dt;
   if (promptTimer <= 0) { promptTimer = 0.15; updatePrompt(); }
   positionBubble();
@@ -2515,6 +3400,51 @@ function animate() {
 
   renderer.render(scene, camera);
 }
+
+/* ---- lb00005 objective/journal/help (graph order M2→M3→M4) ---- */
+function objectiveText() {
+  if (S.questStep < 4) return [
+    "✨ Talk to the fairy by the lantern — she looks worried.",
+    `🌸 Ask Poppy the flower and Old Oak about the fountain. (${(S.clues.flower ? 1 : 0) + (S.clues.tree ? 1 : 0)}/2)`,
+    `🌙 Gather moonpetals: ${S.petalsCollected.length}/3 — follow their glow!`,
+    "⛲ Bring the moonpetals to the dry fountain.",
+  ][S.questStep];
+  if (S.act2.m3 === 0) return "🏮 Elder Marigold by the plaza lanterns remembers how the village used to visit. Ask her.";
+  if (S.act2.m3 === 1) return `🏮 One Lantern at a Time: knock on the dark fairy houses, listen, relight. (${S.act2.houses.length}/5)`;
+  if (S.act2.m4 === 0) return "🧺 Tobin's market stall is closed and he's polishing unsold jars. Help him reopen it.";
+  if (S.act2.m4 === 1) return `🧺 The Market of Visiting: invite Poppy, Biscuit, Wren & Willa, and Old Oak back. (${Object.keys(S.act2.invites).length}/4)`;
+  return "🌈 The market glows. Explore south into Rainbow Meadows, help who you find, and ask around — the kingdom is bigger than the village. (Ask Wick: Q)";
+}
+function showJournal() {
+  const quests = [];
+  quests.push(`<div class="quest ${S.questStep >= 4 ? "done" : ""}"><b>⛲ M2 · The Dry Fountain</b><span class="st">${S.questStep >= 4 ? "✅ Done" : "⭐ Active"}</span><p>${S.questStep >= 4 ? "The fountain sings. Wick joined you — she notices things." : objectiveText()}</p></div>`);
+  if (S.questStep >= 4) quests.push(`<div class="quest ${S.act2.m3 >= 2 ? "done" : ""}"><b>🏮 M3 · One Lantern at a Time</b><span class="st">${S.act2.m3 >= 2 ? "✅ Done" : "⭐ Active"}</span><p>${S.act2.m3 >= 2 ? "Five houses lit, five reasons heard. Interiors are open." : objectiveText()}</p></div>`);
+  if (S.act2.m3 >= 2) quests.push(`<div class="quest ${S.act2.m4 >= 2 ? "done" : ""}"><b>🧺 M4 · The Market of Visiting</b><span class="st">${S.act2.m4 >= 2 ? "✅ Done" : "⭐ Active"}</span><p>${S.act2.m4 >= 2 ? "Tobin's shop is open. A market is visiting with excuses." : objectiveText()}</p></div>`);
+  if (S.bracelet) quests.push(`<div class="quest done"><b>🔔 A bracelet from far away</b><span class="st">✅ Kept</span><p>You carry a bracelet from an earlier telling. The road to its giver is long, and not yet built — nothing earned is ever taken away.</p></div>`);
+  const pages = S.storyPages.length
+    ? S.storyPages.map(p => `<div class="story-page"><b>${p.title}</b><br>${p.text}</div>`).join("")
+    : `<p class="empty-note">Story Pages you discover by listening will be written here.</p>`;
+  const heart = Math.min(4, (S.fountainRepaired ? 1 : 0) + (S.act2.m3 >= 2 ? 1 : 0) + (S.act2.m4 >= 2 ? 1 : 0) + (S.act2.meadowSeen ? 1 : 0));
+  openPanel("📖 " + name() + "'s Journal",
+    `<h3>Quests</h3>${quests.join("")}<h3>Story Pages</h3>${pages}
+     <h3>Kingdom Heart</h3>
+     <div class="heart-meter"><div class="heart-fill" style="width:${heart / 4 * 100}%"></div></div>
+     <p class="empty-note">${"💛".repeat(heart)}${"🤍".repeat(4 - heart)} — the near kingdom is waking. Far regions still sleep.</p>`);
+}
+function showHelp() {
+  openPanel("❓ How to Play", `<ul class="help-list">
+    <li>🚶 <b>Walk:</b> WASD / arrow keys, or the round joystick</li>
+    <li>🏃 <b>Run:</b> R key, Shift, or the Run button</li>
+    <li>👀 <b>Look around:</b> drag on the screen</li>
+    <li>💬 <b>Talk:</b> walk up to someone, then E or the Talk button. Flowers and trees talk too!</li>
+    <li>🧚 <b>Ask Wick (Q):</b> your fairy guide notices possibilities — talkable folk, knockable doors, glinting treasure. She reveals, never solves.</li>
+    <li>🏮 <b>Knock:</b> dark houses want visitors. Listen to why before you light.</li>
+    <li>🧺 <b>Market:</b> Tobin's shop sells honey cakes, lantern oil, carrots, seeds, jars.</li>
+    <li>🌈 <b>Explore:</b> south on the old road lies Rainbow Meadows. Far beyond, forest patches — a promise for later.</li>
+    <li>📖 <b>Journal (J)</b> · 🎒 <b>Bag (B)</b> · 🔊 <b>Sound</b> needs a tap on Safari</li>
+    <li>💾 Your story saves itself. 💛 There is no way to lose. Listen, help, mend.</li></ul>`);
+}
+
 refreshHud(); refreshSoundBtn();
 animate();
 boot("ready");
@@ -2528,5 +3458,5 @@ window.__lastBell = {
   nextDialogue: () => $("bubbleNext").click(),
   choose: i => document.querySelectorAll("#bubbleChoices button")[i]?.click(),
   dialogueText: () => dialogue ? $("bubbleName").textContent + ": " + $("bubbleText").textContent : null,
-  saveNow, version: "lb00004", aurelia, mendTargets, mendPlace, grantBracelet, objectiveText, get openingPhase() { return openingPhase; }, tapBook: tapGlowingBook,
+  saveNow, version: "lb00005", aurelia, mendTargets, mendPlace, grantBracelet, objectiveText, get openingPhase() { return openingPhase; }, tapBook: tapGlowingBook,
 };
