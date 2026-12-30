@@ -175,3 +175,19 @@ Verify: `node tests/lb00018-harness.mjs`.
 - M11 The Silver Hoofprints: large expanse beyond the arch — silver stream (stepping stones, fish), silver lake, 44 vanishing/reappearing hoofprints (magic glasses hold them steady), Silverhoof Hollow (root-burrow tracker folk: Sable, Grandmother Vetch, Nettle; 3 owned enterable houses, distinct turf-dome/antler architecture), rune-stone 3 completes the chord (+20 gems, Story Page), hidden-forest doorway revealed (M12 not yet entered; Aurelia still far). Map regions, signs in-world, objective/Wick hints track M11. Houses total 14.
 - Lantern Village proper cottages: bigger plaster/timber cottages with pitched roofs, chimneys+smoke, round doors, glowing windows, gardens, facing a cobbled plaza around the fountain with paths to cottages/market. Mushroom houses remain Mushroom Hollow only.
 - Harness tests/lb00022-harness.mjs. (lb00020 harness quest count superseded: journal now lists 13.)
+
+
+## lb00023 — tea, flower fields, seasons (Alyssa feedback)
+- Elder Marigold: old woman, silver bun, glasses, teacup in hand; invites her to
+  sit — E at the tea table/chair sits (knees bent, hands to cup), tea + snacks,
+  rested (+2 honey cakes), E or walk to stand.
+- Cottage hosts varied old/young, men/women, boy/girl (beards, glasses, caps,
+  sizes, colors) across Lantern Village, Mushroom Hollow, Silverhoof Hollow.
+- Flower fields, walkable, signed, talkable keepers: Lavender Field (purple
+  rows like France), Sunflower, Poppy, Bluebell, Daisy.
+- Seasons: in-world calendar (7 days/season, ~50s/day, HUD chip, saved),
+  foliage tints spring/summer/autumn/winter, winter snowfall, ponds/lakes
+  freeze walkable, flower heads dormant in winter, seasonal dialogue,
+  Four Seasons side quest (+40 gems). Engine-core candidate.
+- Frozen ice region noted for later in the story bible.
+- Harness: tests/lb00023-harness.mjs (35 assertions).

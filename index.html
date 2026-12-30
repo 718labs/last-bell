@@ -11,11 +11,11 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="src/style.css?v=20261230-lb00022">
+<link rel="stylesheet" href="src/style.css?v=20261230-lb00023">
 <script type="importmap">
 {"imports":{
-  "three":"./vendor/three.module.min.js?v=20261230-lb00022",
-  "@terra/engine-state":"./vendor/terra/engine-state/index.js?v=20261230-lb00022"
+  "three":"./vendor/three.module.min.js?v=20261230-lb00023",
+  "@terra/engine-state":"./vendor/terra/engine-state/index.js?v=20261230-lb00023"
 }}
 </script>
 </head>
@@ -49,7 +49,7 @@
 
 <!-- HUD -->
 <div id="hud" hidden>
-  <div id="statusPill"><span id="hudName"></span><span class="dot">·</span><span>💎 <b id="hudGems">0</b></span><span>🪙 <b id="hudGold">0</b></span><span id="hudBracelet" hidden title="Aurelia's bracelet — Mend faded places with E"> · 🔔 Mend</span></div>
+  <div id="statusPill"><span id="hudName"></span><span class="dot">·</span><span>💎 <b id="hudGems">0</b></span><span>🪙 <b id="hudGold">0</b></span><span class="dot">·</span><span id="hudSeason">🌸 Spring · Day 1</span><span id="hudBracelet" hidden title="Aurelia's bracelet — Mend faded places with E"> · 🔔 Mend</span></div>
   <div id="objective" hidden></div>
   <div id="hudButtons">
     <button id="mapBtn" type="button" title="Map (M)">🗺️<span>Map</span></button>
@@ -96,6 +96,6 @@
     addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
   }
 </script>
-<script type="module" src="src/main.js?v=20261230-lb00022"></script>
+<script type="module" src="src/main.js?v=20261230-lb00023"></script>
 </body>
 </html>

@@ -1,4 +1,4 @@
-// The Last Bell of the Listening Kingdom — the long way to Aurelia (lb00022).
+// The Last Bell of the Listening Kingdom — the long way to Aurelia (lb00023).
 // Terra Engine: vendored Three.js + dual-slot SaveSystem (@terra/engine-state).
 // Clean game code; plain materials only (Desktop Safari lesson from Hell Creek).
 import * as THREE from "three";
@@ -170,6 +170,35 @@ function act2Stage(a) {
 
 // Water: no walking ON water. Shallow = wade (slowed), deep = swim (body
 // lowered, slower), never drown, always crossable. Ellipse depth profile.
+/* lb00023 seasons (Alyssa) — engine-core candidate: in-world calendar.
+   1 kingdom day = 50s, 7 days/season, 4 seasons/year (~23 min/year). */
+const SEASONS = [
+  { id: "spring", name: "Spring", icon: "🌸", leaf: 0x86d96b, mix: 0.4, fog: 0xd8f0e0 },
+  { id: "summer", name: "Summer", icon: "☀️", leaf: 0x2f8c4f, mix: 0.3, fog: 0xcfe8ff },
+  { id: "autumn", name: "Autumn", icon: "🍂", leaf: 0xd94f30, mix: 0.82, fog: 0xf5ddba },
+  { id: "winter", name: "Winter", icon: "❄️", leaf: 0x9a8a7a, mix: 0.85, fog: 0xe4eef8 },
+];
+/* Per-world season config (Terra seasons plugin): each world sets its own
+   calendar + palette; engine/plugin owns cycle, tinting, particles, ice. */
+const SEASON_CONFIG = {
+  world: "last-bell", daysPerSeason: 7, secondsPerDay: 50, startSeason: "spring",
+  deciduous: true, evergreensUnchanged: true, leafFall: true, snowGroundRoofs: true,
+  frozenWater: ["pond", "lake"], warmClothing: true,
+};
+const DAYS_PER_SEASON = SEASON_CONFIG.daysPerSeason, SECONDS_PER_DAY = SEASON_CONFIG.secondsPerDay;
+function seasonAt(dayFloat) {
+  const d = Math.max(0, dayFloat || 0);
+  const idx = Math.floor(d / DAYS_PER_SEASON) % 4;
+  return { ...SEASONS[idx], index: idx, dayOfSeason: Math.floor(d % DAYS_PER_SEASON) + 1,
+    year: Math.floor(d / (DAYS_PER_SEASON * 4)) + 1 };
+}
+let currentSeason = seasonAt(0);
+const seasonLine = () => ({
+  spring: "Spring! The blossoms are showing off again.",
+  summer: "Summer — the whole kingdom smells like warm grass and honey.",
+  autumn: "Autumn. The trees are putting on their orange coats.",
+  winter: "Winter. The ponds freeze hard enough to walk on — try it, carefully!",
+})[currentSeason.id];
 const WATER_BODIES = [
   { id: "village-pond", x: -16, z: -20, rx: 5.2, rz: 5.2, maxDepth: 1.5, surfaceY: 0.04 },
   { id: "mirror-pond", x: -16, z: -85, rx: 9.5, rz: 6.84, maxDepth: 1.7, surfaceY: 0.04 },
@@ -198,6 +227,9 @@ function waterAt(x, z, fountainRepaired) {
     if (!best || depth > best.depth) best = { id: b.id, depth, surfaceY: b.surfaceY, flatFloorY: b.flatFloorY };
   }
   if (!best) return { id: null, depth: 0, state: "dry", targetY: 0, surfaceY: 0, speedFactor: 1 };
+  // lb00023 winter: ponds + lakes freeze walkable (streams keep flowing)
+  if (currentSeason.id === "winter" && /pond|lake/.test(best.id))
+    return { ...best, state: "dry", ice: true, targetY: best.surfaceY, speedFactor: 1.12 };
   const state = best.depth <= 0.03 ? "dry" : best.depth < 0.9 ? "wade" : "swim";
   const targetY = best.flatFloorY !== undefined ? best.flatFloorY
     : Math.max(best.surfaceY - best.depth, best.surfaceY - 1.18);
@@ -294,31 +326,31 @@ const doorPromptLabel = state => state === "open" ? "🚪 E Close door"
    Index = HOUSE_DEFS order: 0-3 village fairy, 4-8 mushroom Hollow, 9 fifth. */
 const ENTERABLE_HOUSES = {
   0: { owner: "Elder Marigold", room: "Elder Marigold's cozy room", pad: [340, -340], exit: [-9.4, 6.5], host: "Elder Marigold", chest: "grannyRoom" },
-  1: { owner: "Juniper", room: "Juniper's house", pad: [400, -340], exit: [10, 7.4], host: "Juniper", chest: "juniperRoom", theme: "lanterns",
+  1: { owner: "Juniper", look: { dress: 0x74c0e8, hair: 0x6b4a36, scale: 1.12 }, // young woman room: "Juniper's house", pad: [400, -340], exit: [10, 7.4], host: "Juniper", chest: "juniperRoom", theme: "lanterns",
        wall: 0xe8f4ff, accent: 0x7a6fc9, line: "A visitor! An actual visitor, through my actual door. Sit, sit — the kettle has been practicing for this." },
-  2: { owner: "Sorrel", room: "Sorrel's house", pad: [460, -340], exit: [-12.3, -7.7], host: "Sorrel", chest: "sorrelRoom", theme: "garden",
+  2: { owner: "Sorrel", look: { dress: 0x4a9c8c, hair: 0xd8d8d8, beard: true, glasses: true, scale: 1.18 }, // old man room: "Sorrel's house", pad: [460, -340], exit: [-12.3, -7.7], host: "Old Sorrel", chest: "sorrelRoom", theme: "garden",
        wall: 0xffe8f0, accent: 0x4a9c8c, line: "You knocked AND came in. Nobody does both anymore. Mind the garden books — I keep the outside inside, in case." },
-  4: { owner: "Bram's Bakery", room: "Inside Bram's Bakery", pad: [340, -400], exit: [150.7, -76.8], host: "Moss, Bram's apprentice", chest: "bakeryRoom", theme: "bakery",
+  4: { owner: "Bram's Bakery", look: { dress: 0xe2725b, hair: 0x5d4630, beard: true, scale: 1.1 }, room: "Inside Bram's Bakery", pad: [340, -400], exit: [150.7, -76.8], host: "Moss, Bram's apprentice", chest: "bakeryRoom", theme: "bakery",
        wall: 0xfff3e0, accent: 0xe2725b, line: "Warm, isn't it? Bram's outside, but the oven remembers visitors. Take a look around — flour on everything is normal." },
-  5: { owner: "Pella", room: "Pella's house", pad: [400, -400], exit: [164.1, -78.6], host: "Pella's sister Wisp", chest: "pellaRoom", theme: "paths",
+  5: { owner: "Pella", look: { dress: 0xc77dff, hair: 0x33241a, scale: 0.9 }, // girl room: "Pella's house", pad: [400, -400], exit: [164.1, -78.6], host: "Pella's sister Wisp", chest: "pellaRoom", theme: "paths",
        wall: 0xf3e8ff, accent: 0xc77dff, line: "Pella's out walking her paths. I'm Wisp. Come in, come in — she leaves the lantern lit for exactly this." },
-  3: { owner: "Tansy", room: "Tansy's house", pad: [520, -340], exit: [12.5, -9.4], host: "Tansy", chest: "tansyRoom", theme: "sewing",
+  3: { owner: "Tansy", look: { dress: 0xd9a441, hair: 0x33241a, cap: 0xe2725b, scale: 1.14 }, // young man room: "Tansy's house", pad: [520, -340], exit: [12.5, -9.4], host: "Tansy the Quilt-Maker", chest: "tansyRoom", theme: "sewing",
        wall: 0xf3ffe8, accent: 0xd9a441, line: "Come in, come in — mind the quilts. Every square is a visit somebody paid me. Yours gets sewn in tonight, if you stay for tea." },
-  6: { owner: "Old Morel", room: "Old Morel's house", pad: [460, -400], exit: [166.5, -64.2], host: "Old Morel's nephew Cap", chest: "morelRoom", theme: "feast",
+  6: { owner: "Old Morel", look: { dress: 0x8a9a5b, hair: 0xffffff, beard: true, glasses: true, scale: 1.05 }, // old man room: "Old Morel's house", pad: [460, -400], exit: [166.5, -64.2], host: "Old Morel's nephew Cap", chest: "morelRoom", theme: "feast",
        wall: 0xe8ffe8, accent: 0x4a9c8c, line: "Uncle Morel is out remembering feasts at people. Soup's on. Visiting is an ingredient, he says." },
-  7: { owner: "Gilly", room: "Gilly's mushroom house", pad: [520, -400], exit: [149, -58.7], host: "Gilly the Glowcap Gardener", chest: "gillyRoom", theme: "garden",
+  7: { owner: "Gilly", look: { dress: 0xffd166, hair: 0xe2725b, scale: 1.1 }, // young woman room: "Gilly's mushroom house", pad: [520, -400], exit: [149, -58.7], host: "Gilly the Glowcap Gardener", chest: "gillyRoom", theme: "garden",
        wall: 0xfff8e0, accent: 0xd9a441, line: "A visitor! The glowcaps told me — they lean toward good news. I tend every light in the Hollow. Sit, the soup is mostly mushrooms and entirely welcome." },
-  8: { owner: "Fenwick", room: "Fenwick's mushroom house", pad: [580, -400], exit: [160.6, -85], host: "Fenwick the Toadstool Postman", chest: "fenwickRoom", theme: "post",
+  8: { owner: "Fenwick", look: { dress: 0xff8fa3, hair: 0x6b4a36, cap: 0x4a7a8c, scale: 1.12 }, // young man room: "Fenwick's mushroom house", pad: [580, -400], exit: [160.6, -85], host: "Fenwick the Toadstool Postman", chest: "fenwickRoom", theme: "post",
        wall: 0xffe8f0, accent: 0xff8fa3, line: "Post! Oh — a person, even better. I carried letters between every region, once. Now I sort them and wait. Yours is the first knock in ages, and it counts as mail." },
-  9: { owner: "Mother Bramble", room: "Mother Bramble's crooked house", pad: [580, -340], exit: [-92.5, -146.5], host: "Mother Bramble the Witch", chest: "witchRoom", theme: "potions",
+  9: { owner: "Mother Bramble", look: { dress: 0x5a4a8c, hair: 0xb8b8c8, glasses: true, scale: 1.2 }, // old woman room: "Mother Bramble's crooked house", pad: [580, -340], exit: [-92.5, -146.5], host: "Mother Bramble the Witch", chest: "witchRoom", theme: "potions",
        wall: 0xe8e0f4, accent: 0x7a6fc9, line: "Mind the crooked step, reader. The house leans because it is listening. Sit. Potions, or questions? Both cost the same: a little of your story." },
-  11: { owner: "Sable the Tracker", room: "Sable's root-burrow", pad: [700, -340], exit: [24, -652], host: "Sable the Tracker", chest: "sableRoom", theme: "paths",
+  11: { owner: "Sable the Tracker", look: { dress: 0x8a6248, hair: 0x33241a, cap: 0x4a9c8c, scale: 1.16 }, room: "Sable's root-burrow", pad: [700, -340], exit: [24, -652], host: "Sable the Tracker", chest: "sableRoom", theme: "paths",
        wall: 0xf3ead9, accent: 0x8a6248, line: "Soft feet, kind eyes. You followed the silver prints — or they followed you. Sit. Trackers read the ground the way you read that book." },
-  12: { owner: "Grandmother Vetch", room: "Grandmother Vetch's root-burrow", pad: [760, -340], exit: [44, -654], host: "Grandmother Vetch", chest: "vetchRoom", theme: "garden",
+  12: { owner: "Grandmother Vetch", look: { dress: 0x63a86b, hair: 0xffffff, glasses: true, scale: 1.08 }, // old woman room: "Grandmother Vetch's root-burrow", pad: [760, -340], exit: [44, -654], host: "Grandmother Vetch", chest: "vetchRoom", theme: "garden",
        wall: 0xe8f4e0, accent: 0x4a9c8c, line: "A visitor, all the way past the silver stream. The Hollow stopped expecting knocks, dear. Yours just proved the trail still works both ways." },
-  13: { owner: "Nettle", room: "Nettle's root-burrow", pad: [820, -340], exit: [34, -676], host: "Nettle the Young Tracker", chest: "nettleRoom", theme: "lanterns",
+  13: { owner: "Nettle", look: { dress: 0xffd166, hair: 0xe2725b, scale: 0.85 }, // girl room: "Nettle's root-burrow", pad: [820, -340], exit: [34, -676], host: "Nettle the Young Tracker", chest: "nettleRoom", theme: "lanterns",
        wall: 0xfff3d6, accent: 0xd9a441, line: "You came through the arch! Nobody comes through the arch. Did the prints vanish on you? They do that. Glasses make them behave — Sable taught me." },
-  10: { owner: "Briar", room: "Briar's house", pad: [640, -340], exit: [-18.6, 14.2], host: "Briar", chest: "briarRoom", theme: "music",
+  10: { owner: "Briar", look: { dress: 0x95d5b2, hair: 0x8a5a3c, cap: 0x7a6fc9, scale: 0.82 }, // boy room: "Briar's house", pad: [640, -340], exit: [-18.6, 14.2], host: "Briar the Song-Keeper Boy", chest: "briarRoom", theme: "music",
        wall: 0xfff6e0, accent: 0x7a6fc9, line: "You came in! Nobody comes in. I keep the village songs in jars so they don't fade — listen, this one is almost still humming." },
 };
 const LOCKED_HOUSES = {}; // lb00019: every house welcome; refusal is rare + story-reasoned (tower/windmill only)
@@ -409,6 +441,9 @@ function questStates(S) {
       `Visit inside every house in the kingdom. (${(side.houses || []).length}/14)`, true),
     q("side-witch", "🧙 Side · The Witch in the Witchwood", S.questStep >= 4,
       !!side.witch, "Find Mother Bramble's crooked house deep in the western woods.", true),
+    q("side-seasons", "🍂 Side · Four Seasons", true,
+      Object.keys(side.seasonsSeen || {}).length >= 4,
+      `Live through spring, summer, autumn and winter in the kingdom. (${Object.keys(side.seasonsSeen || {}).length}/4)`, true),
     q("side-fish", "🐠 Side · Small Ears", S.questStep >= 1,
       !!(side.fish && side.fish.goldie && side.fish.mina),
       `Talk to Goldie at the village pond and Mina at Mirror Lake. (${(side.fish?.goldie ? 1 : 0) + (side.fish?.mina ? 1 : 0)}/2)`, true),
@@ -572,7 +607,7 @@ const freshState = () => ({
     m5: 0, m6: 0, m7: 0, whispers: {}, glassesOn: false,
     expanseSeen: false, hollowSeen: false, lakeSeen: false },
   // lb00016 Act III long road: M8 prepare, M9 first patch, M10 bells
-  side: { houses: [], witch: false, fish: {}, housesReward: false, fishReward: false },
+  side: { houses: [], witch: false, fish: {}, housesReward: false, fishReward: false, seasonsSeen: {}, seasonsReward: false }, dayFloat: 0,
   pinnedQuest: "",
   act3: { m8: 0, supplies: false, hoot: false, ribbon: false,
     m9: 0, rune1: false, fern: false, m10: 0, rune2: false, chimes: false, m11: 0, prints: 0, rune3: false },
@@ -621,7 +656,8 @@ S.act3 = Object.assign({ m8: 0, supplies: false, hoot: false, ribbon: false,
   m9: 0, rune1: false, fern: false, m10: 0, rune2: false, chimes: false, m11: 0, prints: 0, rune3: false }, S.act3 || {});
 if (S.fountainRepaired) S.act2.wickJoined = true; // Wick retro-fit (bible 12.7)
 if (S.act3.m10 >= 2 && S.act3.m11 === 0) S.act3.m11 = 1; // lb00022 M11 opens
-S.side = Object.assign({ houses: [], witch: false, fish: {}, housesReward: false, fishReward: false }, S.side || {});
+S.side = Object.assign({ houses: [], witch: false, fish: {}, housesReward: false, fishReward: false, seasonsSeen: {}, seasonsReward: false }, S.side || {});
+if (typeof S.dayFloat !== "number") S.dayFloat = 0;
 if (!Array.isArray(S.side.houses)) S.side.houses = [];
 if (!S.side.fish || typeof S.side.fish !== "object") S.side.fish = {};
 if (typeof S.pinnedQuest !== "string") S.pinnedQuest = "";
@@ -1387,13 +1423,23 @@ function makeGirl() {
     dressM, sashM, shoeM, bowM, cape, capeM, circlet, circletGem, bracelet, braceletGlow };
 }
 const girl = makeGirl();
+{ // lb00023 warm clothing in winter: scarf + hat (shown by applySeason)
+  const wc = new THREE.Group(); wc.visible = false; girl.g.add(wc);
+  const scarf = mesh(new THREE.TorusGeometry(0.3, 0.13, 10, 22), mat(0xe24a5b), 0, 1.82, 0, false);
+  scarf.rotation.x = Math.PI / 2; wc.add(scarf);
+  wc.add(mesh(new THREE.BoxGeometry(0.24, 0.55, 0.08), mat(0xe24a5b), 0.18, 1.45, 0.3, false));
+  const hat = mesh(new THREE.SphereGeometry(0.42, 18, 12, 0, Math.PI * 2, 0, Math.PI / 2), mat(0xe24a5b), 0, 2.32, -0.02, false);
+  hat.scale.y = 0.8; wc.add(hat);
+  wc.add(mesh(new THREE.SphereGeometry(0.13, 12, 10), mat(0xffffff), 0, 2.72, -0.02, false));
+  window.__winterClothes = wc;
+}
 const player = girl.g;
 player.position.set(S.pos[0], 0, S.pos[1]); player.rotation.y = S.facing || Math.PI;
 scene.add(player);
 
-function makeFairy() {
+function makeFairy(look = {}) { // lb00023 varied hosts: old/young, men/women, boy/girl
   const g = new THREE.Group();
-  const skin = mat(0xffe0bd), dressM = mat(0xffb3d9), hairM = mat(0xf2c14e);
+  const skin = mat(look.skin || 0xffe0bd), dressM = mat(look.dress || 0xffb3d9), hairM = mat(look.hair || 0xf2c14e);
   const dressPts = [];
   for (let i = 0; i <= 8; i++) { const t = i / 8; dressPts.push(new THREE.Vector2(0.34 - t * 0.18, t * 0.55)); }
   g.add(mesh(new THREE.LatheGeometry(dressPts, 20), dressM, 0, -0.55, 0));
@@ -1405,9 +1451,15 @@ function makeFairy() {
   [-0.085, 0.085].forEach(x => headG.add(mesh(new THREE.SphereGeometry(0.032, 10, 8), mat(0x33241a), x, 0.02, 0.26, false)));
   const smile = mesh(new THREE.TorusGeometry(0.06, 0.016, 8, 14, Math.PI), mat(0xb45a6e), 0, -0.07, 0.26, false);
   smile.rotation.z = Math.PI; headG.add(smile);
-  headG.add(mesh(new THREE.SphereGeometry(0.13, 14, 10), hairM, 0, 0.3, -0.13));
-  // flower crown
-  for (let i = 0; i < 6; i++) {
+  headG.add(mesh(new THREE.SphereGeometry(0.13, 14, 10), hairM, 0, 0.3, -0.13)); // bun
+  if (look.beard) { const b = mesh(new THREE.SphereGeometry(0.2, 14, 10), hairM, 0, -0.22, 0.14, false); b.scale.set(0.95, 1.25, 0.7); headG.add(b); }
+  if (look.glasses) [-1, 1].forEach(sd => {
+    const lens = mesh(new THREE.TorusGeometry(0.085, 0.014, 8, 18), mat(0x6b4a36), sd * 0.09, 0.02, 0.27, false);
+    headG.add(lens);
+  });
+  if (look.cap) { const c = mesh(new THREE.SphereGeometry(0.27, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat(look.cap), 0, 0.1, -0.02, false); c.scale.y = 0.75; headG.add(c); }
+  // flower crown (not for bearded/capped hosts)
+  for (let i = 0; i < (look.beard || look.cap ? 0 : 6); i++) {
     const a = (i / 6) * Math.PI * 2;
     headG.add(mesh(new THREE.SphereGeometry(0.055, 10, 8), mat([0xff8fa3, 0xffffff, 0xffd166][i % 3]),
       Math.cos(a) * 0.22, 0.2, Math.sin(a) * 0.22, false));
@@ -1434,7 +1486,20 @@ function makeFairy() {
   };
   const wings = [mkWing(-1, true), mkWing(1, true), mkWing(-1, false), mkWing(1, false)];
   const glow = new THREE.PointLight(0xffd9ec, 6, 9, 1.8); glow.position.y = 0.2; g.add(glow);
-  g.scale.setScalar(1.15);
+  if (look.teacup) { // cup + saucer + steam in her right hand
+    const cup = new THREE.Group(); cup.position.set(0.1, -0.52, 0.14); armR.add(cup);
+    cup.add(mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.03, 14), mat(0xffffff), 0, -0.06, 0, false));
+    cup.add(mesh(new THREE.CylinderGeometry(0.11, 0.08, 0.13, 14), mat(0xffffff), 0, 0.03, 0, false));
+    cup.add(mesh(new THREE.CircleGeometry(0.095, 14), mat(0xb86a3c), 0, 0.1, 0, false)).children;
+    cup.children[cup.children.length - 1].rotation.x = -Math.PI / 2;
+    const handle = mesh(new THREE.TorusGeometry(0.06, 0.016, 8, 14, Math.PI), mat(0xffffff), 0.12, 0.03, 0, false);
+    handle.rotation.z = -Math.PI / 2; cup.add(handle);
+    for (let k = 0; k < 2; k++)
+      cup.add(mesh(new THREE.SphereGeometry(0.035 + k * 0.02, 8, 6),
+        mat(0xffffff, { transparent: true, opacity: 0.65 - k * 0.2 }), 0.02 * k, 0.22 + k * 0.14, 0, false));
+    armR.rotation.x = -0.85; // holding it up, inviting
+  }
+  g.scale.setScalar(look.scale || 1.15);
   return { g, wings, armL, armR, headG };
 }
 const fairy = makeFairy();
@@ -1971,7 +2036,7 @@ const mabel = makeFairy();
 /* ---- Fairy-house interior: Granny Wren's cozy room (enter via the door) ---- */
 const INT = { x: 340, z: -340 }; // lb00010: interior pad far outside the world (was in the stream at 90,20 — popped in, contents visible, walls walk-through)
 let interiorRoom = null; // always rendered at its far pad; fog + distance occlude it, contents never visible before walls
-const granny = makeFairy();
+const granny = makeFairy({ dress: 0xe2725b, hair: 0xe8e8f0, glasses: true, teacup: true, scale: 1.22 }); // old woman, teacup in hand
 {
   const room = new THREE.Group(); room.position.set(INT.x, 0, INT.z); scene.add(room); interiorRoom = room;
   const wood = mat(0x9c6644), woodDark = mat(0x7d4f33), wallM = mat(0xffe8f0);
@@ -2022,6 +2087,18 @@ const granny = makeFairy();
     addCollider(INT.x + x, INT.z + z, 0.55);
   });
   addCollider(INT.x - 1.2, INT.z - 0.6, 1.45);
+  { // tea + snacks laid out, steam curling (Alyssa: sit, tea, snacks)
+    const plate = mesh(new THREE.CylinderGeometry(0.5, 0.42, 0.07, 18), mat(0xffffff), -1.05, 1.23, 0.55, false);
+    table.add(plate);
+    for (let k = 0; k < 5; k++)
+      table.add(mesh(new THREE.SphereGeometry(0.16, 12, 10), mat([0xf2c14e, 0xffb26b, 0xff8fa3][k % 3]),
+        -1.05 + Math.cos(k * 1.26) * 0.26, 1.36, 0.55 + Math.sin(k * 1.26) * 0.26, false));
+    [-0.15, 0.25].forEach((dx, k) => {
+      table.add(mesh(new THREE.CylinderGeometry(0.13, 0.1, 0.16, 14), mat(0xffffff), dx, 1.28, 0.75, false));
+      table.add(mesh(new THREE.SphereGeometry(0.05, 8, 6),
+        mat(0xffffff, { transparent: true, opacity: 0.7 }), dx, 1.55 + k * 0.12, 0.75, false));
+    });
+  }
   // bed with a quilt + pillow, bookshelf full of stories, rug
   const bed = new THREE.Group(); bed.position.set(-5.6, 0, -3.6); room.add(bed);
   bed.add(mesh(new THREE.BoxGeometry(2.2, 0.55, 3.6), woodDark, 0, 0.42, 0, true, true));
@@ -2610,7 +2687,7 @@ const ROUTE = [[26, -62], [48, -58], [70, -62], [streamCenterX(-64), -64],
     }
     for (let wz = -5.6; wz <= 5.6; wz += 1.4) { addCollider(cx - 7.5, cz + wz, 0.78); addCollider(cx + 7.5, cz + wz, 0.78); }
     addCollider(cx + 4.6, cz - 5.2, 1.5);
-    const host = makeFairy();
+    const host = makeFairy(info.look || {});
     host.g.position.set(cx - 2.6, 1.9, cz - 2.2); host.g.rotation.y = 0.8; scene.add(host.g);
     makeTreasureChest(cx + 5.9, cz + 4.3, -2.2, info.chest);
     // theme props: the room reflects its owner + region (lb00019)
@@ -3549,6 +3626,8 @@ function objectiveTextOld() {
 function refreshHud() {
   $("hudName").textContent = "🌟 " + name();
   $("hudGems").textContent = S.inventory.gems;
+  if (!window.__seasonInit) { window.__seasonInit = true; currentSeason = seasonAt(S.dayFloat); setTimeout(() => applySeason(false), 0); }
+  const hs = $("hudSeason"); if (hs) hs.textContent = currentSeason.icon + " " + currentSeason.name + " · Day " + currentSeason.dayOfSeason;
   $("hudGold").textContent = S.inventory.gold;
   const obj = $("objective"); obj.textContent = objectiveText(); obj.hidden = !S.started;
   const br = $("hudBracelet"); if (br) br.hidden = !S.bracelet;
@@ -4313,7 +4392,7 @@ const interactables = [...HOUSE_DEFS.map(knockFor),
 ];
 
 /* ---- Act II (lb00005, bible M3/M4 + Wick 12.7) ---- */
-const marigold = makeFairy(); marigold.g.position.set(-3.2, 2.0, 14.5); marigold.g.scale.setScalar(1.3); scene.add(marigold.g);
+const marigold = makeFairy({ dress: 0xe2725b, hair: 0xe8e8f0, glasses: true, teacup: true, scale: 1.3 }); marigold.g.position.set(-3.2, 2.0, 14.5); scene.add(marigold.g);
 const tobin = mabel; // partial-build stall fairy is Tobin the market fairy (bible 4.1)
 const wick = makeFairy(); wick.g.scale.setScalar(0.5); // lb00015 Tinkerbell size (~1/3 heroine) wick.g.position.set(2, 2.6, 12); scene.add(wick.g);
 { // lb00010/15: tiny but unmissable — lantern, halo, label counter-scaled up
@@ -4812,9 +4891,14 @@ interactables.push(
       { who: "Mina the Minnow", text: "Mirror Lake shows the sky its face, and shows us the clouds swimming. If you ever feel small, reader, come watch minnows. Small is just a school that hasn't gathered yet." }],
       new THREE.Vector3(163, 2.4, -112)); } },
   { id: "granny", label: () => "💬 Talk to Elder Marigold", pos: () => granny.g.position, r: 3.6,
-    act: () => startDialogue([{ who: "Elder Marigold", text: "You came inside. Do you know how long since someone came inside? Sit. The kettle remembers how." },
-      { who: "Elder Marigold", text: "Visiting is the whole spell, dear. Everything else is just… lighting." }],
-      granny.g.position.clone().add(new THREE.Vector3(0, 1.2, 0))) },
+    act: () => startDialogue([{ who: "Elder Marigold", text: "Come in, come in, dear. Sit down — I've poured you a cup. Tea first, then snacks, then stories. That's the order of things." },
+      { who: "Elder Marigold", text: "Visiting is the whole spell, dear. Everything else is just… lighting." },
+      { who: "Elder Marigold", text: seasonLine() }],
+      granny.g.position.clone().add(new THREE.Vector3(0, 1.2, 0)),
+      [{ label: "🍵 Sit for tea and snacks", fn: () => sitForTea() },
+       { label: "Just visiting, thank you", fn: () => {} }]) },
+  { id: "teaChair", label: () => seated ? "🧍 Stand up" : "🍵 Sit for tea and snacks",
+    pos: () => new THREE.Vector3(340.5, 1, -340.6), r: 2.6, act: () => seated ? standUp() : sitForTea() },
 );
 
 /* ---- lb00008 quests: M5 Owl's Spectacles, M6 Something Glinting, M7 Whispers ---- */
@@ -5030,6 +5114,57 @@ interactables.push(
     act: () => startDialogue(runeDialogue(1), new THREE.Vector3(NORTH.rune1.x, terrainHeightAt(NORTH.rune1.x, NORTH.rune1.z) + 3.6, NORTH.rune1.z)) },
   { id: "rune2", label: () => "🪨 Listen to rune-stone 2", pos: () => new THREE.Vector3(NORTH.rune2.x, 2.6, NORTH.rune2.z), r: 4.2,
     act: () => startDialogue(runeDialogue(2), new THREE.Vector3(NORTH.rune2.x, terrainHeightAt(NORTH.rune2.x, NORTH.rune2.z) + 3.6, NORTH.rune2.z)) },
+  // lb00023 flower fields (Alyssa): lavender like France + single-color fields,
+  // walkable (no colliders), each with a talkable flower keeper.
+  ...(() => {
+    const fields = [
+      { id: "lavender", name: "Lavender Field", keeper: "Violet the Lavender Keeper", x: -64, z: 52, w: 30, d: 20, color: 0x8a6fd6, rows: true,
+        line: "Rows and rows of purple, all the way to the hill. Walk right through us — we like the company, and you'll smell wonderful after." },
+      { id: "sunflower", name: "Sunflower Field", keeper: "Sol the Sunflower", x: 52, z: 62, w: 22, d: 16, color: 0xf2c14e, tall: true,
+        line: "We follow the sun all day, then gossip about it all night. Stand among us at noon — it's like being inside a lamp." },
+      { id: "poppyfield", name: "Poppy Field", keeper: "Scarlet the Poppy", x: -52, z: -44, w: 20, d: 15, color: 0xe24a5b,
+        line: "Red as far as you can see! Poppy in the village is my cousin. Tell her the field says hello." },
+      { id: "bluebell", name: "Bluebell Field", keeper: "Bella the Bluebell", x: 56, z: -58, w: 20, d: 15, color: 0x5b8fe2,
+        line: "Ring us gently when you pass. A whole field chiming at once is the kingdom's oldest song." },
+      { id: "daisy", name: "Daisy Field", keeper: "Daisy the Daisy", x: -34, z: 82, w: 20, d: 15, color: 0xffffff,
+        line: "He loves me, he loves me not… we never finish the game. Everyone here is loved. That's the rule of the daisy field." },
+    ];
+    const out = [];
+    const dummy = new THREE.Object3D();
+    for (const f of fields) {
+      const N = f.rows ? 900 : 520;
+      const stemH = f.tall ? 2.1 : 1.0;
+      const stems = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.035, 0.05, stemH, 6), mat(0x4a9c5c), N);
+      const heads = new THREE.InstancedMesh(
+        f.rows ? new THREE.ConeGeometry(0.17, 0.62, 8) : new THREE.SphereGeometry(f.tall ? 0.34 : 0.2, 10, 8),
+        mat(f.color, { emissive: f.color, emissiveIntensity: 0.12 }), N);
+      stems.frustumCulled = heads.frustumCulled = false;
+      for (let i = 0; i < N; i++) {
+        let fx, fz;
+        if (f.rows) { const row = i % 14; fx = f.x - f.w / 2 + (row / 13) * f.w + rand(-0.5, 0.5); fz = f.z - f.d / 2 + rand(0, f.d); }
+        else { fx = f.x + rand(-f.w / 2, f.w / 2); fz = f.z + rand(-f.d / 2, f.d / 2); }
+        const gy = meshGroundY(fx, fz);
+        dummy.position.set(fx, gy + stemH / 2, fz); dummy.rotation.set(rand(-0.08, 0.08), 0, rand(-0.08, 0.08));
+        dummy.scale.setScalar(rand(0.8, 1.25)); dummy.updateMatrix(); stems.setMatrixAt(i, dummy.matrix);
+        dummy.position.y = gy + stemH + 0.22; dummy.updateMatrix(); heads.setMatrixAt(i, dummy.matrix);
+      }
+      scene.add(stems); scene.add(heads);
+      (window.__flowerFields = window.__flowerFields || []).push({ ...f, stems, heads });
+      const keeper = makeFlower(f.x, f.z + f.d / 2 + 1.5, 2.0, f.color, 0xffd166);
+      keeper.g.position.y = meshGroundY(f.x, f.z + f.d / 2 + 1.5);
+      scene.add(keeper.g);
+      const sign = makeSignBoard("field-" + f.id, "🌸 " + f.name, { boardH: 0.66, maxBoardW: 3.4 });
+      const sx = f.x + f.w / 2 + 2, sz = f.z + f.d / 2 + 2;
+      sign.position.set(sx, meshGroundY(sx, sz) + 1.5, sz); sign.rotation.y = 0.7; scene.add(sign);
+      const post = mesh(new THREE.CylinderGeometry(0.09, 0.11, 1.5, 8), mat(0x7d4f33), sx, meshGroundY(sx, sz) + 0.75, sz);
+      scene.add(post); addCollider(sx, sz, 0.3);
+      out.push({ id: "field-" + f.id, label: () => "💬 Talk to " + f.keeper,
+        pos: () => keeper.g.position.clone().add(new THREE.Vector3(0, 2.2, 0)), r: 4.2,
+        act: () => startDialogue([{ who: f.keeper, text: f.line },
+          { who: f.keeper, text: seasonLine() }], keeper.g.position.clone().add(new THREE.Vector3(0, 2.6, 0))) });
+    }
+    return out;
+  })(),
   { id: "fern", label: () => "💬 Talk to Fern the Deer", pos: () => northRefs.fern.g.position.clone().add(new THREE.Vector3(0, 1.8, 0)), r: 4.0,
     act: () => startDialogue(fernDialogue(), northRefs.fern.g.position.clone().add(new THREE.Vector3(0, 2.8, 0))) },
   { id: "chimes", label: () => "🔔 Whisper to the wind-chimes", pos: () => new THREE.Vector3(NORTH.bells.x, 3.4, NORTH.bells.z), r: 5.0,
@@ -6075,10 +6210,105 @@ function spawnRipple(x, y, z) {
   m.rotation.x = -Math.PI / 2; scene.add(m);
   ripples.push({ m, life: 0 });
 }
+/* lb00023 sit-for-tea (Alyssa): chair at Marigold's table, restore */
+let seated = false;
+function sitForTea() {
+  seated = true;
+  player.position.set(340.5, 0.18, -340.6);
+  player.rotation.y = -Math.PI / 2; // facing the table + Marigold
+  girl.legL.rotation.x = girl.legR.rotation.x = -1.35; // knees bent, feet down
+  girl.armL.rotation.x = girl.armR.rotation.x = -0.7; // hands to the cup
+  S.inventory.honeyCake += 2; // snacks for the road
+  toast("🍵 Warm tea, honey snacks, and a kind old woman asking about your day. You feel rested. (+2 honey cakes — press E or walk to stand)", 5600);
+  AudioMagic.chime && AudioMagic.chime();
+  markDirty(); saveSoon();
+}
+function standUp() {
+  seated = false;
+  girl.legL.rotation.x = girl.legR.rotation.x = 0;
+  player.position.set(341.6, 0, -340.6);
+}
+/* lb00023 season runtime: tint foliage, snow, frozen lakes, calendar */
+let seasonMats = null, snowPoints = null, iceToastAt = 0;
+function applySeason(announce) {
+  if (!seasonMats) {
+    seasonMats = [];
+    scene.traverse(o => {
+      if (o.isMesh && o.material && o.material.color && !o.material.userData.seasonBase) {
+        const c = o.material.color;
+        // deciduous foliage/grass only: evergreens (deep pine green, low red)
+        // stay unchanged all year, per the seasons plugin spec.
+        if (c.g > c.r + 0.04 && c.g > c.b + 0.02 && c.r > 0.22) {
+          o.material.userData.seasonBase = c.clone(); seasonMats.push(o.material);
+        }
+        if (o.material.vertexColors && !o.material.userData.groundBase) {
+          o.material.userData.groundBase = c.clone();
+          (window.__groundMats = window.__groundMats || []).push(o.material);
+        }
+        if (c.r > 0.55 && c.g > 0.22 && c.g < 0.55 && c.b < 0.35 && !o.material.userData.roofBase) {
+          o.material.userData.roofBase = c.clone();
+          (window.__roofMats = window.__roofMats || []).push(o.material);
+        }
+      }
+    });
+  }
+  const target = new THREE.Color(currentSeason.leaf);
+  for (const m of seasonMats) m.color.copy(m.userData.seasonBase).lerp(target, currentSeason.mix);
+  if (scene.fog) scene.fog.color.set(currentSeason.fog);
+  if (snowPoints) { // snowfall winter, leaf-fall autumn
+    snowPoints.visible = currentSeason.id === "winter" || currentSeason.id === "autumn";
+    snowPoints.material.color.set(currentSeason.id === "winter" ? 0xffffff : 0xe07b39);
+    snowPoints.material.size = currentSeason.id === "winter" ? 0.32 : 0.42;
+  }
+  // snow on ground + roofs in winter; warm tint autumn; fresh spring
+  const groundTint = { spring: 0xffffff, summer: 0xffffff, autumn: 0xf2d8b0, winter: 0xdfeaf5 }[currentSeason.id];
+  for (const m of (window.__groundMats || [])) m.color.set(groundTint);
+  for (const m of (window.__roofMats || []))
+    m.color.copy(m.userData.roofBase).lerp(new THREE.Color(0xffffff), currentSeason.id === "winter" ? 0.55 : 0);
+  // deciduous canopy: spring regrow -> summer full bloom -> autumn thin -> winter bare
+  const canopyScale = { spring: 0.85, summer: 1.05, autumn: 0.95, winter: 0.5 }[currentSeason.id];
+  for (const c of canopySway) c.g.scale.setScalar(canopyScale);
+  if (window.__winterClothes) window.__winterClothes.visible = currentSeason.id === "winter";
+  for (const f of (window.__flowerFields || [])) f.heads.visible = currentSeason.id !== "winter";
+  S.side.seasonsSeen[currentSeason.id] = true;
+  const seen = Object.keys(S.side.seasonsSeen).length;
+  if (seen >= 4 && !S.side.seasonsReward) {
+    S.side.seasonsReward = true; S.inventory.gems += 40;
+    setTimeout(() => toast("🍂 Side quest done: Four Seasons! +40 💎 gems. You've lived a whole kingdom year.", 6000), 1200);
+  }
+  if (announce) toast(currentSeason.icon + " " + currentSeason.name + " has come to the Listening Kingdom. " + seasonLine(), 5600);
+  refreshHUD(); markDirty();
+}
+{ // snowfall (winter only), follows the player
+  const N = 900, pos = new Float32Array(N * 3);
+  for (let i = 0; i < N; i++) { pos[i*3] = rand(-45, 45); pos[i*3+1] = rand(0, 32); pos[i*3+2] = rand(-45, 45); }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  snowPoints = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.32, transparent: true, opacity: 0.9 }));
+  snowPoints.frustumCulled = false; snowPoints.visible = false; scene.add(snowPoints);
+}
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.05); elapsed += dt;
   const t = elapsed;
+  if (S.started && !openingActive) { // kingdom calendar turns slowly
+    S.dayFloat += dt / SECONDS_PER_DAY;
+    const ns = seasonAt(S.dayFloat);
+    if (ns.index !== currentSeason.index || ns.dayOfSeason !== currentSeason.dayOfSeason) {
+      const changed = ns.index !== currentSeason.index;
+      currentSeason = ns; applySeason(changed);
+    }
+    if (snowPoints && snowPoints.visible) {
+      snowPoints.position.set(player.position.x, 0, player.position.z);
+      const arr = snowPoints.geometry.attributes.position.array;
+      for (let i = 0; i < arr.length; i += 3) { arr[i+1] -= dt * 3.2; arr[i] += Math.sin(t + i) * dt * 0.7; if (arr[i+1] < 0) arr[i+1] = 32; }
+      snowPoints.geometry.attributes.position.needsUpdate = true;
+    }
+    if (window.__water && window.__water.ice && elapsed > iceToastAt) {
+      iceToastAt = elapsed + 30;
+      toast("❄️ The lake is frozen solid — you can walk right across the ice!", 4200);
+    }
+  }
 
   /* player movement (camera-relative; faces travel direction) */
   let ix = 0, iz = 0;
@@ -6090,7 +6320,8 @@ function animate() {
     ix += joy.x; iz += joy.y;
   }
   const mag = Math.hypot(ix, iz);
-  const moving = mag > 0.12;
+  if (seated && mag > 0.12) standUp();
+  const moving = mag > 0.12 && !seated;
   const waterBefore = waterAt(player.position.x, player.position.z, S.fountainRepaired);
   if (moving) {
     // heading latched in world space (W = away from camera at input start);
@@ -6140,13 +6371,14 @@ function animate() {
   if (openingActive) updateOpening(dt, t);
   // walk cycle: limbs swing opposite, bob, dress sway — never moonwalks (facing = travel)
   const swing = openingActive ? 0 : Math.sin(walkPhase) * 0.75 * moveBlend;
+  if (seated) { girl.legL.rotation.x = girl.legR.rotation.x = -1.35; girl.armL.rotation.x = girl.armR.rotation.x = -0.7 + Math.sin(t * 1.4) * 0.06; player.position.y = 0.18; }
   if (!openingActive) {
     const water = waterAt(player.position.x, player.position.z, S.fountainRepaired);
     window.__water = water;
     const groundY = inAnyInterior(player.position.x, player.position.z)
       ? 0 : meshGroundY(player.position.x, player.position.z); // lb00019 mesh-exact
     window.__groundY = groundY;
-    const targetY = water.state === "dry" ? groundY
+    const targetY = water.ice ? water.surfaceY + 0.02 : water.state === "dry" ? groundY
       : water.state === "wade" ? Math.max(water.targetY, groundY - 0.18)
       : Math.max(water.targetY, groundY - 0.25);
     // dry land: feet exactly on terrain every frame, no lag sink/float.
@@ -6675,5 +6907,5 @@ window.__lastBell = {
   nextDialogue: () => $("bubbleNext").click(),
   choose: i => document.querySelectorAll("#bubbleChoices button")[i]?.click(),
   dialogueText: () => dialogue ? $("bubbleName").textContent + ": " + $("bubbleText").textContent : null,
-  saveNow, wick, wickAnchor, wickFollowStep, placeWickAtShoulder, northRefs, act3Stage, m8SuppliesReady, version: "lb00022", chests: CHEST_DEFS, openChest, creatures: CREATURE_TALK, signs: SIGNS, waterAt, get water() { return window.__water; }, aurelia, mendTargets, mendPlace, grantBracelet, objectiveText, terrainHeightAt, slopeSpeedFactor, softBound, whisperCount, canRevealName, hiddenCreatures, toggleGlasses, interactables, get openingPhase() { return openingPhase; }, tapBook: tapGlowingBook, enterWorld, showNameBox, openingWatchdogAction, uiOpen, dialogueKeyAction, get namePromptCount() { return namePromptCount; }, get enteringWorld() { return enteringWorld; },
+  saveNow, wick, wickAnchor, wickFollowStep, placeWickAtShoulder, northRefs, act3Stage, m8SuppliesReady, version: "lb00023", chests: CHEST_DEFS, openChest, creatures: CREATURE_TALK, signs: SIGNS, waterAt, get water() { return window.__water; }, aurelia, mendTargets, mendPlace, grantBracelet, objectiveText, terrainHeightAt, slopeSpeedFactor, softBound, whisperCount, canRevealName, hiddenCreatures, toggleGlasses, interactables, get openingPhase() { return openingPhase; }, tapBook: tapGlowingBook, enterWorld, showNameBox, openingWatchdogAction, uiOpen, dialogueKeyAction, get namePromptCount() { return namePromptCount; }, get enteringWorld() { return enteringWorld; },
 };
