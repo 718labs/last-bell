@@ -1,4 +1,4 @@
-// The Last Bell of the Listening Kingdom — the long way to Aurelia (lb00027).
+// The Last Bell of the Listening Kingdom — the long way to Aurelia (lb00028).
 // Terra Engine: vendored Three.js + dual-slot SaveSystem (@terra/engine-state).
 // Clean game code; plain materials only (Desktop Safari lesson from Hell Creek).
 import * as THREE from "three";
@@ -452,6 +452,34 @@ function questStates(S) {
 const activeQuests = S => questStates(S).filter(q => q.state === "active");
 const inAnyInterior = (x, z) => Object.values(ENTERABLE_HOUSES)
   .some(h => Math.hypot(x - h.pad[0], z - h.pad[1]) < 12);
+const interiorPadAt = (x, z) => { const h = Object.values(ENTERABLE_HOUSES)
+  .find(h => Math.hypot(x - h.pad[0], z - h.pad[1]) < 12); return h ? h.pad : null; };
+/* lb00028 camera/wall physics (engine core): the boom segment player->camera
+   is clamped at the first wall it would cross. Inside a house the camera
+   stays inside the room bounds; outside it never enters a house volume.
+   No half-in/half-out pivot, ever. */
+function resolveCameraBoom(px, pz, cx, cz, pad, houses) {
+  const dx = cx - px, dz = cz - pz; let t = 1;
+  if (pad) { // room walls: x pad+-6.8, z pad-5.2..+5.5 (inset from meshes)
+    const bounds = [[dx, pad[0] - 6.8 - px, pad[0] + 6.8 - px],
+                    [dz, pad[1] - 5.2 - pz, pad[1] + 5.5 - pz]];
+    for (const [d, lo, hi] of bounds) {
+      if (Math.abs(d) < 1e-9) continue;
+      const tHit = d > 0 ? hi / d : lo / d;
+      if (tHit >= 0 && tHit < t) t = tHit;
+    }
+  } else if (houses) for (const h of houses) { // never enter a house volume
+    const ox = px - h.x, oz = pz - h.z, r = h.r + 0.7;
+    const a = dx * dx + dz * dz; if (a < 1e-9) continue;
+    const b = 2 * (ox * dx + oz * dz), c = ox * ox + oz * oz - r * r;
+    if (c <= 0) continue; // player already at wall; door corridor
+    const disc = b * b - 4 * a * c; if (disc < 0) continue;
+    const tHit = (-b - Math.sqrt(disc)) / (2 * a);
+    if (tHit > 0 && tHit < t) t = tHit;
+  }
+  t = Math.max(0.01, t * 0.96); // margin off wall; near wall boom -> ~0, never crosses
+  return { x: px + dx * t, z: pz + dz * t, t };
+}
 // Does this house wall block (x,z)? Only the open doorway corridor passes.
 function doorWallBlocks(house, x, z, doorOpen) {
   const dx = x - house.x, dz = z - house.z, d = Math.hypot(dx, dz);
@@ -6146,6 +6174,11 @@ function swapIntoWorld() {
       player.position.x + Math.sin(camYaw) * Math.cos(0.55) * arrDist,
       camGroundY + 1.8 + Math.sin(0.55) * arrDist,
       player.position.z + Math.cos(camYaw) * Math.cos(0.55) * arrDist);
+    // hard guarantee after smoothing: re-clamp the actual camera segment
+    const hard = resolveCameraBoom(player.position.x, player.position.z,
+      camera.userData.smooth.x, camera.userData.smooth.z, padNow, HOUSE_DEFS);
+    camera.userData.smooth.x = hard.x; camera.userData.smooth.z = hard.z;
+    if (padNow) camera.userData.smooth.y = Math.min(camera.userData.smooth.y, 5.6); // under ceiling
     camera.position.copy(camera.userData.smooth);
     camera.lookAt(player.position.x, cameraLookY(camGroundY), player.position.z);
     saveNow(); refreshHud(); document.body.classList.add("in-world");
@@ -6623,8 +6656,11 @@ function animate() {
      camera Y is a heavy low-pass over slope-anticipated ground and the
      look target never inherits her step bob — horizon stays stable. */
   const camDist = 10.5;
-  const cx = player.position.x + Math.sin(camYaw) * Math.cos(camPitch) * camDist;
-  const cz = player.position.z + Math.cos(camYaw) * Math.cos(camPitch) * camDist;
+  const padNow = interiorPadAt(player.position.x, player.position.z);
+  const rawCx = player.position.x + Math.sin(camYaw) * Math.cos(camPitch) * camDist;
+  const rawCz = player.position.z + Math.cos(camYaw) * Math.cos(camPitch) * camDist;
+  const boom = resolveCameraBoom(player.position.x, player.position.z, rawCx, rawCz, padNow, HOUSE_DEFS);
+  const cx = boom.x, cz = boom.z;
   if (!openingActive && !uiOpen()) {
     const aheadX = player.position.x + Math.sin(player.rotation.y) * 7;
     const aheadZ = player.position.z + Math.cos(player.rotation.y) * 7;
@@ -6633,7 +6669,11 @@ function animate() {
       : (window.__groundY || 0) * 0.4 + terrainHeightAt(aheadX, aheadZ) * 0.6;
     camGroundY = cameraGroundStep(camGroundY, groundTarget, dt);
     const cy = camGroundY + 1.8 + Math.sin(camPitch) * camDist;
-    if (!camera.userData.smooth) camera.userData.smooth = new THREE.Vector3(cx, Math.max(cy, camGroundY + 1.4), cz);
+    const padKey = padNow ? padNow.join(",") : "";
+    if (!camera.userData.smooth || camera.userData.padKey !== padKey) {
+      camera.userData.smooth = new THREE.Vector3(cx, Math.max(cy, camGroundY + 1.4), cz);
+      camera.userData.padKey = padKey; // teleport across threshold: snap, no sweep through walls
+    }
     const k = 1 - Math.pow(0.004, dt);
     camera.userData.smooth.x += (cx - camera.userData.smooth.x) * k;
     camera.userData.smooth.z += (cz - camera.userData.smooth.z) * k;
@@ -7105,5 +7145,5 @@ window.__lastBell = {
   nextDialogue: () => $("bubbleNext").click(),
   choose: i => document.querySelectorAll("#bubbleChoices button")[i]?.click(),
   dialogueText: () => dialogue ? $("bubbleName").textContent + ": " + $("bubbleText").textContent : null,
-  saveNow, wick, wickAnchor, wickFollowStep, placeWickAtShoulder, northRefs, act3Stage, m8SuppliesReady, version: "lb00027", chests: CHEST_DEFS, openChest, creatures: CREATURE_TALK, signs: SIGNS, waterAt, get water() { return window.__water; }, aurelia, mendTargets, mendPlace, grantBracelet, objectiveText, terrainHeightAt, slopeSpeedFactor, softBound, whisperCount, canRevealName, hiddenCreatures, toggleGlasses, interactables, get openingPhase() { return openingPhase; }, tapBook: tapGlowingBook, enterWorld, showNameBox, openingWatchdogAction, uiOpen, dialogueKeyAction, get namePromptCount() { return namePromptCount; }, get enteringWorld() { return enteringWorld; },
+  saveNow, wick, wickAnchor, wickFollowStep, resolveCameraBoom, interiorPadAt, placeWickAtShoulder, northRefs, act3Stage, m8SuppliesReady, version: "lb00028", chests: CHEST_DEFS, openChest, creatures: CREATURE_TALK, signs: SIGNS, waterAt, get water() { return window.__water; }, aurelia, mendTargets, mendPlace, grantBracelet, objectiveText, terrainHeightAt, slopeSpeedFactor, softBound, whisperCount, canRevealName, hiddenCreatures, toggleGlasses, interactables, get openingPhase() { return openingPhase; }, tapBook: tapGlowingBook, enterWorld, showNameBox, openingWatchdogAction, uiOpen, dialogueKeyAction, get namePromptCount() { return namePromptCount; }, get enteringWorld() { return enteringWorld; },
 };

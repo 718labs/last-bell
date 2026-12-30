@@ -241,3 +241,8 @@ Verify: `node tests/lb00018-harness.mjs`.
   latent refreshHUD -> refreshHud typo in applySeason found by the boot test.
 - Lesson: regex harnesses cannot see a boot crash. Boot-test every version.
 - Harness: tests/lb00027-harness.mjs (asserts every house entry complete).
+
+## lb00028 — camera/wall physics + boot test every version
+- Boom segment clamped at first wall: inside camera stays in room, outside
+  never enters house volume; post-smoothing hard re-clamp; snap on threshold.
+- tests/boot-test.mjs run every version before calling live.
