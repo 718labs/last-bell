@@ -1,5 +1,5 @@
 // Last Bell service worker — versioned cache, network-first navigation.
-const VERSION = "20261230-lb00002";
+const VERSION = "20261230-lb00003";
 const CACHE = "last-bell-" + VERSION;
 const ASSETS = [
   ".", "index.html", "src/style.css?v=" + VERSION, "src/main.js?v=" + VERSION,

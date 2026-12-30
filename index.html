@@ -11,11 +11,11 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="src/style.css?v=20261230-lb00002">
+<link rel="stylesheet" href="src/style.css?v=20261230-lb00003">
 <script type="importmap">
 {"imports":{
-  "three":"./vendor/three.module.min.js?v=20261230-lb00002",
-  "@terra/engine-state":"./vendor/terra/engine-state/index.js?v=20261230-lb00002"
+  "three":"./vendor/three.module.min.js?v=20261230-lb00003",
+  "@terra/engine-state":"./vendor/terra/engine-state/index.js?v=20261230-lb00003"
 }}
 </script>
 </head>
@@ -25,31 +25,24 @@
 <div id="rotateOverlay" role="alert"><div class="rotate-icon">⟳</div>
 <p>Turn your phone sideways<br><span>The Listening Kingdom plays in landscape</span></p></div>
 
-<!-- Bookstore opening -->
-<div id="opening">
-  <div class="shelves" aria-hidden="true"></div>
-  <div class="lamp-glow" aria-hidden="true"></div>
-  <div class="opening-card">
-    <p class="shop-sign">✦ The Corner Bookshop ✦</p>
-    <p class="opening-text">On a quiet shelf, one book is glowing softly.<br>Its cover has your name on it… almost.</p>
-    <button id="bookBtn" type="button" aria-label="Open the book">
-      <span class="book-spine"></span>
-      <span class="book-cover">
-        <span class="book-bell">🔔</span>
-        <span class="book-title">The Last Bell<br>of the<br>Listening Kingdom</span>
-        <span class="book-sub">tap to open</span>
-      </span>
-      <span class="book-pages"></span>
-    </button>
-    <div id="nameBox" hidden>
-      <label for="nameInput">What is your name, brave reader?</label>
-      <input id="nameInput" maxlength="14" autocomplete="off" placeholder="Your name">
-      <div class="name-row">
-        <button id="beginBtn" type="button">Step into the story ✨</button>
-        <button id="continueBtn" type="button" hidden>Continue my story</button>
-      </div>
-      <p class="tiny">Everyone in the kingdom will call you by this name.</p>
+<!-- Bookstore opening: a real 3D scene; this is only its caption / prompt layer -->
+<div id="openingUI">
+  <p id="sceneCaption" hidden></p>
+  <button id="sceneTap" type="button" hidden></button>
+  <div id="choiceBox" hidden>
+    <p class="choice-title">🔔 The Last Bell of the Listening Kingdom</p>
+    <div class="name-row">
+      <button id="continueBtn" type="button">Continue my story</button>
+      <button id="newStoryBtn" type="button">Start a new story ✨</button>
     </div>
+  </div>
+  <div id="nameBox" hidden>
+    <label for="nameInput">What is your name, brave reader?</label>
+    <input id="nameInput" maxlength="14" autocomplete="off" placeholder="Your name">
+    <div class="name-row">
+      <button id="beginBtn" type="button">Step into the story ✨</button>
+    </div>
+    <p class="tiny">Everyone in the kingdom will call you by this name.</p>
   </div>
 </div>
 <div id="fadeWhite"></div>
@@ -99,6 +92,6 @@
     addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
   }
 </script>
-<script type="module" src="src/main.js?v=20261230-lb00002"></script>
+<script type="module" src="src/main.js?v=20261230-lb00003"></script>
 </body>
 </html>

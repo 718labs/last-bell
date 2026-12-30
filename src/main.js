@@ -1,4 +1,4 @@
-// The Last Bell of the Listening Kingdom — first playable slice (lb00002).
+// The Last Bell of the Listening Kingdom — first playable slice (lb00003).
 // Terra Engine: vendored Three.js + dual-slot SaveSystem (@terra/engine-state).
 // Clean game code; plain materials only (Desktop Safari lesson from Hell Creek).
 import * as THREE from "three";
@@ -515,12 +515,13 @@ function refreshPetals() {
 function makeGirl() {
   const g = new THREE.Group();
   const skin = mat(0xf6c99b), dressM = mat(0x5ec8c0), dressTrim = mat(0xfff3f8), hairM = mat(0x5a3a26);
+  const sashM = mat(0xff8fa3), shoeM = mat(0xe2725b);
   // dress: lathe flare
   const dressPts = [];
   for (let i = 0; i <= 10; i++) { const t = i / 10; dressPts.push(new THREE.Vector2(0.62 - t * 0.34 + Math.sin(t * 3) * 0.02, t * 0.95)); }
   const dress = mesh(new THREE.LatheGeometry(dressPts, 24), dressM, 0, 0.42, 0); g.add(dress);
   const hem = mesh(new THREE.TorusGeometry(0.6, 0.07, 10, 28), dressTrim, 0, 0.46, 0); hem.rotation.x = Math.PI / 2; g.add(hem);
-  const sash = mesh(new THREE.TorusGeometry(0.3, 0.08, 10, 22), mat(0xff8fa3), 0, 1.32, 0); sash.rotation.x = Math.PI / 2; g.add(sash);
+  const sash = mesh(new THREE.TorusGeometry(0.3, 0.08, 10, 22), sashM, 0, 1.32, 0); sash.rotation.x = Math.PI / 2; g.add(sash);
   const torso = mesh(new THREE.SphereGeometry(0.34, 20, 16), dressM, 0, 1.48, 0); torso.scale.set(1, 1.12, 0.88); g.add(torso);
   const collar = mesh(new THREE.TorusGeometry(0.2, 0.07, 10, 20), dressTrim, 0, 1.76, 0); collar.rotation.x = Math.PI / 2.3; g.add(collar);
   // head + face (front = +Z)
@@ -560,11 +561,11 @@ function makeGirl() {
   const mkLeg = s => {
     const pivot = new THREE.Group(); pivot.position.set(s * 0.17, 0.72, 0); g.add(pivot);
     pivot.add(mesh(new THREE.CapsuleGeometry(0.11, 0.4, 6, 12), skin, 0, -0.32, 0));
-    const shoe = mesh(new THREE.SphereGeometry(0.14, 14, 10), mat(0xe2725b), 0, -0.66, 0.06);
+    const shoe = mesh(new THREE.SphereGeometry(0.14, 14, 10), shoeM, 0, -0.66, 0.06);
     shoe.scale.set(0.9, 0.62, 1.5); pivot.add(shoe);
     return pivot;
   };
-  return { g, headG, dress, armL: mkArm(-1), armR: mkArm(1), legL: mkLeg(-1), legR: mkLeg(1) };
+  return { g, headG, dress, armL: mkArm(-1), armR: mkArm(1), legL: mkLeg(-1), legR: mkLeg(1), dressM, sashM, shoeM };
 }
 const girl = makeGirl();
 const player = girl.g;
@@ -1003,7 +1004,7 @@ const keys = {};
 let camYaw = S.camYaw || 0, camPitch = 0.42;
 addEventListener("keydown", e => {
   keys[e.key.toLowerCase()] = true;
-  if (!S.started) return;
+  if (!S.started || openingActive) return;
   if (e.key.toLowerCase() === "e" && nearest && !dialogue && $("panel").hidden) nearest.act();
   else if (e.key.toLowerCase() === "e" && dialogue) $("bubbleNext").click();
   if (e.key.toLowerCase() === "r") setRun(!running);
@@ -1047,6 +1048,437 @@ joyEl.addEventListener("pointermove", e => { if (joy.id === e.pointerId) joyMove
 const joyEnd = e => { if (joy.id === e.pointerId) { joy.id = null; joy.x = joy.y = 0; knob.style.transform = "translate(-50%,-50%)"; } };
 joyEl.addEventListener("pointerup", joyEnd); joyEl.addEventListener("pointercancel", joyEnd);
 
+/* ---------------- Bookstore opening scene (3D, in-world) ----------------
+   A girl walks into The Corner Bookshop, browses the shelves, and one
+   book glows for her. She picks it out, opens it, names herself, and
+   steps into Lantern Village. Built far from the village (z=140) in the
+   same scene; plain materials only, Safari-safe. */
+const SHOP_Z = 140;
+const shop = new THREE.Group(); shop.position.z = SHOP_Z; scene.add(shop);
+const shopBookTransforms = [];
+let shopDoor, shopCat, glowBook, glowBookCover, glowBookLight, shopDust, shopSign;
+{
+  const wallM = mat(0xf3e3cf), wallLowM = mat(0x7a4a5e), woodM = mat(0x8a5a3a), woodDarkM = mat(0x6b4230);
+  const add = (m) => { shop.add(m); return m; };
+  // floor: warm planks
+  for (let i = 0; i < 12; i++)
+    add(mesh(new THREE.BoxGeometry(15.4, 0.12, 1.02), mat(i % 2 ? 0xa9744f : 0x9c6844), 0, -0.06, -5 + i * 1.02, false, true));
+  // rug
+  const rug = add(mesh(new THREE.CircleGeometry(2.6, 36), mat(0xb45a6e), -0.6, 0.02, 1.4, false, true));
+  rug.rotation.x = -Math.PI / 2; rug.scale.set(1.35, 1, 1);
+  const rugRing = add(mesh(new THREE.RingGeometry(2.25, 2.6, 36), mat(0xf2c14e), -0.6, 0.03, 1.4, false, true));
+  rugRing.rotation.x = -Math.PI / 2; rugRing.scale.set(1.35, 1, 1);
+  // walls (back / front / sides) + wainscot + ceiling beams
+  const mkWall = (w, x, z, ry) => {
+    const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; shop.add(g);
+    g.add(mesh(new THREE.BoxGeometry(w, 5.4, 0.25), wallM, 0, 2.7, 0, false, true));
+    g.add(mesh(new THREE.BoxGeometry(w, 1.15, 0.3), wallLowM, 0, 0.57, 0.02, false, true));
+    g.add(mesh(new THREE.BoxGeometry(w, 0.14, 0.34), woodDarkM, 0, 1.2, 0.02, false));
+    return g;
+  };
+  mkWall(15.4, 0, -5.15, 0);
+  mkWall(2.35, -6.525, 6.15, Math.PI); mkWall(11.35, 2.025, 6.15, Math.PI); // doorway gap
+  mkWall(11.6, -7.65, 0.5, Math.PI / 2); mkWall(11.6, 7.65, 0.5, -Math.PI / 2);
+  for (let i = 0; i < 4; i++)
+    add(mesh(new THREE.BoxGeometry(15.4, 0.28, 0.4), woodDarkM, 0, 5.25, -3.6 + i * 2.9, false));
+  add(mesh(new THREE.BoxGeometry(15.4, 0.2, 11.8), mat(0xe8d5bd), 0, 5.5, 0.5, false));
+
+  // shelf unit builder; books collected for one InstancedMesh
+  const palette = [0xc95d7b, 0x4a7a9c, 0xd9a441, 0x5d9c6e, 0x7a4a8c, 0xe2725b, 0x2e7d9c, 0xb45a6e, 0x95b86e, 0x8c6a4a, 0x5a6fc9, 0xd98cb3];
+  function shelfUnit(cx, cz, ry, reserveGlowSlot) {
+    const g = new THREE.Group(); g.position.set(cx, 0, cz); g.rotation.y = ry; shop.add(g);
+    g.add(mesh(new THREE.BoxGeometry(0.18, 4.3, 0.62), woodM, -2.25, 2.15, 0, false, true));
+    g.add(mesh(new THREE.BoxGeometry(0.18, 4.3, 0.62), woodM, 2.25, 2.15, 0, false, true));
+    g.add(mesh(new THREE.BoxGeometry(4.7, 0.22, 0.68), woodDarkM, 0, 4.38, 0, false));
+    g.add(mesh(new THREE.BoxGeometry(4.7, 0.3, 0.68), woodDarkM, 0, 0.15, 0, false));
+    const cos = Math.cos(ry), sin = Math.sin(ry);
+    [0.32, 1.28, 2.24, 3.2].forEach((shelfY, row) => {
+      g.add(mesh(new THREE.BoxGeometry(4.5, 0.1, 0.6), woodM, 0, shelfY, 0, false, true));
+      let x = -2.08;
+      while (x < 1.95) {
+        const w = rand(0.11, 0.21), h = rand(0.56, 0.82);
+        const inGlowSlot = reserveGlowSlot && row === 1 && x + w > 1.28 && x < 1.92;
+        if (!inGlowSlot && Math.random() > 0.07) {
+          const lx = x + w / 2, ly = shelfY + 0.05 + h / 2, lz = rand(-0.05, 0.06);
+          shopBookTransforms.push({
+            x: cx + lx * cos + lz * sin, y: ly, z: cz - lx * sin + lz * cos,
+            ry, w, h, lean: Math.random() < 0.06 ? rand(-0.14, 0.14) : 0,
+            color: palette[Math.floor(Math.random() * palette.length)],
+          });
+        }
+        x += w + rand(0.005, 0.03) + (Math.random() < 0.05 ? rand(0.15, 0.4) : 0);
+      }
+    });
+    return g;
+  }
+  shelfUnit(-4.85, -4.72, 0, false);
+  shelfUnit(0, -4.72, 0, true);          // centre shelf holds the glowing book
+  shelfUnit(4.85, -4.72, 0, false);
+  shelfUnit(-7.2, -1.6, Math.PI / 2, false);
+  shelfUnit(-7.2, 3.1, Math.PI / 2, false);
+  shelfUnit(7.2, -2.4, -Math.PI / 2, false);
+  { // instanced books — hundreds of spines, one draw call
+    const inst = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 0.36), mat(0xffffff), shopBookTransforms.length);
+    const dummy = new THREE.Object3D(), col = new THREE.Color();
+    shopBookTransforms.forEach((b, i) => {
+      dummy.position.set(b.x, b.y, b.z);
+      dummy.rotation.set(0, b.ry, b.lean);
+      dummy.scale.set(b.w, b.h, 1);
+      dummy.updateMatrix(); inst.setMatrixAt(i, dummy.matrix);
+      inst.setColorAt(i, col.setHex(b.color));
+    });
+    inst.receiveShadow = true; shop.add(inst);
+  }
+  // shop sign (canvas texture, plain material)
+  {
+    const cv = document.createElement("canvas"); cv.width = 1024; cv.height = 160;
+    const c = cv.getContext("2d");
+    c.fillStyle = "#46305c"; c.fillRect(0, 0, 1024, 160);
+    c.strokeStyle = "#f2c14e"; c.lineWidth = 8; c.strokeRect(14, 14, 996, 132);
+    c.fillStyle = "#ffe9a8"; c.font = "700 74px Georgia, serif"; c.textAlign = "center"; c.textBaseline = "middle";
+    c.fillText("✦ The Corner Bookshop ✦", 512, 84);
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+    shopSign = add(mesh(new THREE.BoxGeometry(6.4, 1.0, 0.14),
+      new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8 }), 0, 4.85, -4.95, false));
+  }
+  // door (front wall, left) with glass panes + bell
+  {
+    const frame = new THREE.Group(); frame.position.set(-4.5, 0, 6.0); shop.add(frame);
+    [-0.82, 0.82].forEach(dx => frame.add(mesh(new THREE.BoxGeometry(0.24, 3.6, 0.34), woodDarkM, dx, 1.8, 0.05, false)));
+    frame.add(mesh(new THREE.BoxGeometry(1.9, 0.3, 0.34), woodDarkM, 0, 3.62, 0.05, false));
+    const porch = mesh(new THREE.BoxGeometry(3.4, 0.16, 2.6), mat(0xc9a689), 0, -0.08, 1.5, false, true);
+    frame.add(porch);
+    [-1.35, 1.35].forEach(dx => {
+      frame.add(mesh(new THREE.CylinderGeometry(0.3, 0.23, 0.5, 12), mat(0xe2725b), dx, 0.25, 0.75, false));
+      for (let i = 0; i < 5; i++)
+        frame.add(mesh(new THREE.SphereGeometry(0.16, 10, 8), mat(i % 2 ? 0xff8fa3 : 0x5d9c6e),
+          dx + Math.cos(i * 1.26) * 0.2, 0.66 + (i % 2) * 0.12, 0.75 + Math.sin(i * 1.26) * 0.2, false));
+    });
+    shopDoor = new THREE.Group(); shopDoor.position.set(-0.68, 0, -0.05); frame.add(shopDoor);
+    const doorPanel = mesh(new THREE.BoxGeometry(1.36, 3.3, 0.12), mat(0x2e7d6b), 0.68, 1.65, 0, false);
+    shopDoor.add(doorPanel);
+    const glassM = mat(0xcfeaff, { emissive: 0x9fd4f2, emissiveIntensity: 0.75 });
+    [-0.32, 0.32].forEach(dx => [2.55, 1.85].forEach(dy =>
+      shopDoor.add(mesh(new THREE.BoxGeometry(0.48, 0.58, 0.05), glassM, 0.68 + dx, dy, -0.05, false))));
+    shopDoor.add(mesh(new THREE.SphereGeometry(0.09, 12, 10), mat(0xf2c14e, { metalness: 0.5, roughness: 0.35 }), 1.22, 1.55, -0.14, false));
+    const bell = add(mesh(new THREE.SphereGeometry(0.17, 14, 10), mat(0xf2c14e, { metalness: 0.55, roughness: 0.3 }), -4.5, 3.72, 5.8, false));
+    bell.scale.y = 1.25;
+  }
+  // big front window with mullions + window light shaft + dust motes
+  {
+    const win = new THREE.Group(); win.position.set(2.6, 0, 6.02); shop.add(win);
+    win.add(mesh(new THREE.BoxGeometry(4.6, 3.6, 0.22), woodDarkM, 0, 2.5, 0.06, false));
+    const glassM = mat(0xd8f2ff, { emissive: 0xbfe6ff, emissiveIntensity: 1.15 });
+    win.add(mesh(new THREE.BoxGeometry(4.25, 3.25, 0.08), glassM, 0, 2.5, -0.02, false));
+    [-1.42, 0, 1.42].forEach(dx => win.add(mesh(new THREE.BoxGeometry(0.12, 3.25, 0.12), woodDarkM, dx, 2.5, -0.06, false)));
+    win.add(mesh(new THREE.BoxGeometry(4.25, 0.12, 0.12), woodDarkM, 0, 2.5, -0.06, false));
+    const shaft = add(mesh(new THREE.PlaneGeometry(4.4, 7.5),
+      new THREE.MeshBasicMaterial({ color: 0xfff0c0, transparent: true, opacity: 0.13, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }),
+      2.2, 2.0, 2.6, false));
+    shaft.rotation.set(1.05, 0.12, 0);
+    const N = 130, arr = new Float32Array(N * 3);
+    for (let i = 0; i < N; i++) arr.set([rand(-0.5, 5.2), rand(0.4, 4.2), rand(-0.5, 5.4)], i * 3);
+    const dg = new THREE.BufferGeometry(); dg.setAttribute("position", new THREE.BufferAttribute(arr, 3));
+    shopDust = new THREE.Points(dg, new THREE.PointsMaterial({
+      color: 0xffeec0, size: 0.055, transparent: true, opacity: 0.8,
+      blending: THREE.AdditiveBlending, depthWrite: false }));
+    shop.add(shopDust);
+  }
+  // counter with lamp, book stacks, plant
+  {
+    const counter = new THREE.Group(); counter.position.set(5.7, 0, 3.4); counter.rotation.y = -0.5; shop.add(counter);
+    counter.add(mesh(new THREE.BoxGeometry(2.6, 1.1, 1.0), woodM, 0, 0.55, 0, false, true));
+    counter.add(mesh(new THREE.BoxGeometry(2.8, 0.12, 1.15), woodDarkM, 0, 1.16, 0, false));
+    const lampBase = mesh(new THREE.CylinderGeometry(0.16, 0.22, 0.5, 12), mat(0x4a7a8c), -0.85, 1.47, 0, false);
+    counter.add(lampBase);
+    const shade = mesh(new THREE.ConeGeometry(0.42, 0.45, 16, 1, true),
+      mat(0xffd9a0, { emissive: 0xffb84d, emissiveIntensity: 0.85, side: THREE.DoubleSide }), -0.85, 1.9, 0, false);
+    counter.add(shade);
+    const lampLight = new THREE.PointLight(0xffc98a, 14, 11, 1.8); lampLight.position.set(-0.85, 1.85, 0); counter.add(lampLight);
+    [0xc95d7b, 0x4a7a9c, 0xd9a441].forEach((c, i) => {
+      const b = mesh(new THREE.BoxGeometry(0.62 - i * 0.07, 0.13, 0.45), mat(c), 0.55, 1.29 + i * 0.14, 0.1, false);
+      b.rotation.y = rand(-0.25, 0.25); counter.add(b);
+    });
+    counter.add(mesh(new THREE.CylinderGeometry(0.2, 0.15, 0.32, 12), mat(0xe2725b), 1.05, 1.38, -0.25, false));
+    for (let i = 0; i < 6; i++) {
+      const leaf = mesh(new THREE.SphereGeometry(0.17, 10, 8), mat(0x5d9c6e),
+        1.05 + Math.cos(i * 1.05) * 0.2, 1.72 + (i % 2) * 0.14, -0.25 + Math.sin(i * 1.05) * 0.2, false);
+      leaf.scale.set(1, 0.55, 1); counter.add(leaf);
+    }
+  }
+  // armchair + side table + ladder + globe
+  {
+    const chair = new THREE.Group(); chair.position.set(-5.4, 0, 1.7); chair.rotation.y = 0.85; shop.add(chair);
+    const fabric = mat(0x7a6fc9);
+    const seat = mesh(new THREE.SphereGeometry(0.85, 20, 14), fabric, 0, 0.62, 0, false, true);
+    seat.scale.set(1.05, 0.62, 1); chair.add(seat);
+    const back = mesh(new THREE.SphereGeometry(0.85, 20, 14), fabric, 0, 1.25, -0.55, false);
+    back.scale.set(1.05, 1.05, 0.55); chair.add(back);
+    [-1, 1].forEach(s => {
+      const arm = mesh(new THREE.CapsuleGeometry(0.24, 0.7, 6, 12), fabric, s * 0.88, 0.95, 0.05, false);
+      arm.rotation.x = Math.PI / 2.3; chair.add(arm);
+    });
+    const cushion = mesh(new THREE.SphereGeometry(0.42, 16, 12), mat(0xffd166), 0.15, 1.0, -0.25, false);
+    cushion.scale.set(1, 1, 0.45); cushion.rotation.x = -0.3; chair.add(cushion);
+    const ladder = new THREE.Group(); ladder.position.set(-3.4, 0, -3.95); ladder.rotation.x = -0.16; shop.add(ladder);
+    [-0.3, 0.3].forEach(dx => ladder.add(mesh(new THREE.CylinderGeometry(0.055, 0.055, 4.3, 8), woodM, dx, 2.15, 0, false)));
+    for (let i = 0; i < 7; i++) {
+      const rung = mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.6, 8), woodDarkM, 0, 0.45 + i * 0.58, 0, false);
+      rung.rotation.z = Math.PI / 2; ladder.add(rung);
+    }
+    const globeStand = new THREE.Group(); globeStand.position.set(5.9, 0, 5.2); shop.add(globeStand);
+    globeStand.add(mesh(new THREE.CylinderGeometry(0.07, 0.3, 1.05, 10), woodDarkM, 0, 0.52, 0, false));
+    const globe = mesh(new THREE.SphereGeometry(0.52, 22, 16), mat(0x74c0e8), 0, 1.55, 0, false);
+    globe.rotation.z = 0.41; globeStand.add(globe);
+    [[0.3, 0.25, 0.35], [-0.35, -0.1, 0.3], [0.05, -0.4, 0.32]].forEach(([x, y, z]) => {
+      const land = mesh(new THREE.SphereGeometry(0.2, 12, 8), mat(0x95d5b2), x, 1.55 + y, z, false);
+      land.scale.set(1, 0.8, 0.45); globeStand.add(land);
+    });
+  }
+  // sleeping cat on the rug (breathes gently)
+  {
+    shopCat = new THREE.Group(); shopCat.position.set(-1.9, 0, 2.5); shopCat.rotation.y = 0.7; shop.add(shopCat);
+    const fur = mat(0xe8a26b), cream = mat(0xfff3e0);
+    const body = mesh(new THREE.SphereGeometry(0.42, 18, 12), fur, 0, 0.2, 0, false, true);
+    body.scale.set(1.25, 0.55, 1); shopCat.add(body); shopCat.userData.body = body;
+    shopCat.add(mesh(new THREE.SphereGeometry(0.24, 16, 12), fur, 0.48, 0.24, 0.14, false));
+    [-1, 1].forEach(s => {
+      const ear = mesh(new THREE.ConeGeometry(0.09, 0.18, 8), fur, 0.48 + s * 0.13, 0.46, 0.1, false);
+      ear.rotation.z = -s * 0.25; shopCat.add(ear);
+    });
+    const tail = mesh(new THREE.TorusGeometry(0.42, 0.07, 8, 20, Math.PI * 1.25), fur, -0.1, 0.1, 0, false);
+    tail.rotation.x = Math.PI / 2; shopCat.add(tail);
+    shopCat.add(mesh(new THREE.SphereGeometry(0.16, 12, 8), cream, 0.62, 0.16, 0.3, false));
+  }
+  // hanging lamps + warm interior light
+  [-2.6, 2.6].forEach(x => {
+    add(mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.1, 6), woodDarkM, x, 4.95, 0.8, false));
+    add(mesh(new THREE.ConeGeometry(0.5, 0.5, 16, 1, true),
+      mat(0x4a7a8c, { side: THREE.DoubleSide }), x, 4.25, 0.8, false));
+    add(mesh(new THREE.SphereGeometry(0.17, 14, 10),
+      mat(0xffe6a3, { emissive: 0xffc65c, emissiveIntensity: 1.6 }), x, 4.05, 0.8, false));
+  });
+  const shopLight = new THREE.PointLight(0xffe2b8, 55, 34, 1.7);
+  shopLight.position.set(0, 4.1, 1.2); shop.add(shopLight);
+  const windowLight = new THREE.DirectionalLight(0xfff0d0, 0.85);
+  windowLight.position.set(4, 5, 9); shop.add(windowLight);
+
+  /* The glowing book: cover canvas, pages, hinged front cover */
+  glowBook = new THREE.Group();
+  const coverM = mat(0x1d5f7a, { emissive: 0xf2c14e, emissiveIntensity: 0 });
+  const pagesM = mat(0xfff8e6);
+  glowBook.add(mesh(new THREE.BoxGeometry(0.44, 0.64, 0.1), pagesM, 0, 0, 0, false));
+  glowBook.add(mesh(new THREE.BoxGeometry(0.48, 0.68, 0.035), coverM, 0, 0, -0.065, false)); // back cover
+  glowBookCover = new THREE.Group(); glowBookCover.position.set(-0.24, 0, 0.065); glowBook.add(glowBookCover);
+  const cv = document.createElement("canvas"); cv.width = 384; cv.height = 544;
+  const c = cv.getContext("2d");
+  const grad = c.createLinearGradient(0, 0, 384, 544);
+  grad.addColorStop(0, "#2e7d9c"); grad.addColorStop(1, "#174e66");
+  c.fillStyle = grad; c.fillRect(0, 0, 384, 544);
+  c.strokeStyle = "#f2c14e"; c.lineWidth = 7; c.strokeRect(20, 20, 344, 504);
+  c.fillStyle = "#f2c14e"; c.beginPath(); c.arc(192, 150, 52, Math.PI, 0); c.fill();
+  c.fillRect(128, 150, 128, 52); c.fillRect(116, 196, 152, 14);
+  c.beginPath(); c.arc(192, 238, 17, 0, Math.PI * 2); c.fill();
+  c.fillStyle = "#fff7e0"; c.textAlign = "center"; c.font = "700 47px Georgia, serif";
+  c.fillText("The Last Bell", 192, 330); c.font = "400 33px Georgia, serif";
+  c.fillText("of the", 192, 378); c.font = "700 42px Georgia, serif";
+  c.fillText("Listening", 192, 432); c.fillText("Kingdom", 192, 482);
+  const coverTex = new THREE.CanvasTexture(cv); coverTex.colorSpace = THREE.SRGBColorSpace;
+  const frontCover = mesh(new THREE.BoxGeometry(0.48, 0.68, 0.035),
+    new THREE.MeshStandardMaterial({ map: coverTex, roughness: 0.65, emissive: 0xf2c14e, emissiveIntensity: 0 }),
+    0.24, 0, 0, false);
+  glowBookCover.add(frontCover);
+  glowBook.userData.coverMats = [coverM, frontCover.material];
+  glowBookLight = new THREE.PointLight(0xffd166, 0, 7, 1.8);
+  glowBookLight.position.set(0, 0, 0.6); glowBook.add(glowBookLight);
+  shop.add(glowBook);
+}
+const GLOW_BOOK_HOME = new THREE.Vector3(1.6, 1.72, -4.42); // shop-local shelf slot
+
+/* Opening state machine */
+let openingActive = true, openingPhase = "enter", phaseT = 0, openingWalkTarget = null;
+const hadSave = !!(S.started && S.name);
+function setCaption(text) {
+  const el = $("sceneCaption");
+  if (!text) { el.hidden = true; return; }
+  el.textContent = text; el.hidden = false;
+}
+function setOrdinaryClothes() {
+  girl.dressM.color.setHex(0xd96c57); girl.sashM.color.setHex(0x4a6a8c); girl.shoeM.color.setHex(0x8a5a3a);
+}
+function setKingdomClothes() {
+  girl.dressM.color.setHex(0x5ec8c0); girl.sashM.color.setHex(0xff8fa3); girl.shoeM.color.setHex(0xe2725b);
+}
+function resetBookstoreScene() {
+  setOrdinaryClothes();
+  glowBook.position.copy(GLOW_BOOK_HOME); glowBook.rotation.set(0, 0, 0);
+  glowBookCover.rotation.y = 0; glowBookLight.intensity = 0;
+  glowBook.userData.coverMats.forEach(m => m.emissiveIntensity = 0);
+  shopDoor.rotation.y = 0;
+  player.position.set(-4.5, 0, SHOP_Z + 7.6); player.rotation.y = Math.PI;
+  camYaw = 0; camPitch = 0.42;
+  camera.position.set(1.8, 2.9, SHOP_Z + 5.4);
+  camera.lookAt(-1.4, 1.6, SHOP_Z - 1.5);
+  $("sceneTap").hidden = true; $("nameBox").hidden = true;
+}
+function startOpeningScene() {
+  resetBookstoreScene();
+  openingPhase = "enter"; phaseT = 0;
+  openingWalkTarget = new THREE.Vector3(-4.35, 0, SHOP_Z + 4.3);
+  setCaption("One quiet afternoon, a girl stepped into The Corner Bookshop…");
+}
+function walkGirlToward(target, dt, speed = 2.15) {
+  const dx = target.x - player.position.x, dz = target.z - player.position.z;
+  const d = Math.hypot(dx, dz);
+  if (d < 0.12) { moveBlend = Math.max(0, moveBlend - dt * 5); return true; }
+  const step = Math.min(d, speed * dt);
+  player.position.x += dx / d * step; player.position.z += dz / d * step;
+  player.rotation.y = angleLerp(player.rotation.y, Math.atan2(dx, dz), 1 - Math.pow(0.001, dt));
+  walkPhase += dt * 9.2; moveBlend = Math.min(1, moveBlend + dt * 5);
+  return d - step < 0.12;
+}
+const OPENING_CAM = {
+  choice: [new THREE.Vector3(2.4, 2.7, SHOP_Z + 5.6), new THREE.Vector3(-1.6, 1.5, SHOP_Z - 1.8)],
+  enter: [new THREE.Vector3(1.8, 2.9, SHOP_Z + 5.4), new THREE.Vector3(-2.2, 1.5, SHOP_Z + 1.6)],
+  browseWalk: [new THREE.Vector3(3.6, 2.8, SHOP_Z + 2.2), new THREE.Vector3(0.4, 1.6, SHOP_Z - 3.4)],
+  browse: [new THREE.Vector3(3.9, 2.5, SHOP_Z - 0.4), new THREE.Vector3(0.9, 1.7, SHOP_Z - 4.2)],
+  glow: [new THREE.Vector3(3.7, 2.4, SHOP_Z - 0.6), new THREE.Vector3(1.35, 1.7, SHOP_Z - 4.3)],
+  pickup: [new THREE.Vector3(3.5, 2.3, SHOP_Z - 0.8), new THREE.Vector3(1.55, 1.55, SHOP_Z - 3.6)],
+  open: [new THREE.Vector3(3.1, 2.15, SHOP_Z - 1.15), new THREE.Vector3(1.6, 1.5, SHOP_Z - 3.55)],
+  name: [new THREE.Vector3(2.9, 2.1, SHOP_Z - 1.3), new THREE.Vector3(1.6, 1.55, SHOP_Z - 3.5)],
+};
+function updateOpening(dt, t) {
+  phaseT += dt;
+  // gentle shop life
+  if (shopCat) shopCat.userData.body.scale.y = 0.55 + Math.sin(t * 1.7) * 0.035;
+  if (shopDust) { shopDust.rotation.y = Math.sin(t * 0.07) * 0.02; shopDust.position.y = Math.sin(t * 0.24) * 0.08; }
+  let armRTarget = null, armLTarget = null;
+
+  if (openingPhase === "choice") {
+    moveBlend = Math.max(0, moveBlend - dt * 5);
+    girl.headG.rotation.y = Math.sin(t * 0.5) * 0.14;
+  } else if (openingPhase === "enter") {
+    shopDoor.rotation.y = Math.min(1.85, shopDoor.rotation.y + dt * 2.6); // door swings in, bell rings
+    if (phaseT > 0.25 && walkGirlToward(openingWalkTarget, dt)) {
+      if (openingWalkTarget.z > SHOP_Z + 3) {
+        openingWalkTarget = new THREE.Vector3(-1.7, 0, SHOP_Z + 2.0); // in through the door, across the rug
+      } else {
+        openingPhase = "browseWalk"; phaseT = 0;
+        openingWalkTarget = new THREE.Vector3(0.85, 0, SHOP_Z - 3.15);
+        setCaption("She wandered past the shelves, running her finger along the spines — looking for a story that felt like hers.");
+      }
+    }
+    if (phaseT > 1.6) shopDoor.rotation.y = Math.max(0, shopDoor.rotation.y - dt * 1.1);
+  } else if (openingPhase === "browseWalk") {
+    if (walkGirlToward(openingWalkTarget, dt)) {
+      openingPhase = "browse"; phaseT = 0;
+      player.rotation.y = Math.PI; // face the shelf
+    }
+  } else if (openingPhase === "browse") {
+    moveBlend = Math.max(0, moveBlend - dt * 5);
+    player.position.x = lerp(player.position.x, 1.42, dt * 0.55); // slow sidestep along the shelf
+    player.rotation.y = angleLerp(player.rotation.y, Math.PI, dt * 3);
+    girl.headG.rotation.y = Math.sin(phaseT * 0.85) * 0.42;          // reading the spines
+    girl.headG.rotation.x = 0.08 + Math.sin(phaseT * 0.5) * 0.07;
+    armRTarget = -1.15 + Math.sin(phaseT * 0.85) * 0.16;             // fingertips on the books
+    if (phaseT > 3.4) {
+      openingPhase = "glow"; phaseT = 0;
+      setCaption("Then — one book began to glow. As if it had been waiting for her all along.");
+      const tap = $("sceneTap"); tap.textContent = "✨ Tap the glowing book"; tap.hidden = false;
+      AudioMagic.bell();
+    }
+  } else if (openingPhase === "glow") {
+    moveBlend = Math.max(0, moveBlend - dt * 5);
+    girl.headG.rotation.y = angleLerp(girl.headG.rotation.y, 0.12, dt * 2);
+    const pulse = 0.5 + 0.5 * Math.sin(t * 3.4);
+    glowBookLight.intensity = 3.2 + pulse * 3.4;
+    glowBook.userData.coverMats.forEach(m => m.emissiveIntensity = 0.22 + pulse * 0.3);
+    glowBook.position.z = GLOW_BOOK_HOME.z + pulse * 0.07;           // easing itself out of the shelf
+    if (Math.random() < dt * 5)
+      sparkleBurst(glowBook.position.x, glowBook.position.y, glowBook.position.z + SHOP_Z, 0xffd166, 4, 0.35);
+  } else if (openingPhase === "pickup") {
+    const k = clamp(phaseT / 2.3, 0, 1), e = k * k * (3 - 2 * k);
+    walkGirlToward(new THREE.Vector3(1.6, 0, SHOP_Z - 3.45), dt, 1.1);
+    armRTarget = -1.35 + e * 0.55; armLTarget = -0.25 - e * 0.75;    // both hands come up to hold it
+    const hands = new THREE.Vector3(player.position.x, 1.32, player.position.z - 0.58);
+    const from = new THREE.Vector3(GLOW_BOOK_HOME.x, GLOW_BOOK_HOME.y, GLOW_BOOK_HOME.z + SHOP_Z);
+    const world = from.lerp(hands, e);
+    glowBook.position.set(world.x, world.y, world.z - SHOP_Z);
+    glowBook.rotation.x = -0.35 * e;
+    glowBookLight.intensity = 5 + e * 3;
+    if (k >= 1) {
+      openingPhase = "open"; phaseT = 0;
+      setCaption("“The Last Bell of the Listening Kingdom…” she read — and opened it.");
+      AudioMagic.sparkle();
+    }
+  } else if (openingPhase === "open" || openingPhase === "name") {
+    moveBlend = Math.max(0, moveBlend - dt * 5);
+    armRTarget = -0.8; armLTarget = -1.0;
+    const k = openingPhase === "name" ? 1 : clamp(phaseT / 2.6, 0, 1), e = k * k * (3 - 2 * k);
+    glowBookCover.rotation.y = -2.35 * e;                            // cover swings open
+    glowBook.rotation.x = -0.35 - 0.3 * e;
+    glowBook.position.y = 1.32 + Math.sin(t * 1.6) * 0.02;
+    glowBookLight.intensity = 8 + e * 26 + Math.sin(t * 2.6) * 2.2;  // gold light swells
+    glowBook.userData.coverMats.forEach(m => m.emissiveIntensity = 0.35 + e * 0.4);
+    if (openingPhase === "open" && Math.random() < dt * 14)
+      sparkleBurst(glowBook.position.x, glowBook.position.y + 0.25, glowBook.position.z + SHOP_Z, 0xffe9a8, 5, 0.8);
+    if (openingPhase === "name") {
+      player.rotation.y = angleLerp(player.rotation.y, 0.35, dt * 1.6); // turns toward us, book in hands
+      const fx = Math.sin(player.rotation.y), fz = Math.cos(player.rotation.y);
+      glowBook.position.x = lerp(glowBook.position.x, player.position.x + fx * 0.58, dt * 3);
+      glowBook.position.z = lerp(glowBook.position.z, player.position.z - SHOP_Z + fz * 0.58, dt * 3);
+      glowBook.rotation.y = angleLerp(glowBook.rotation.y, player.rotation.y, dt * 3);
+    }
+    if (openingPhase === "open" && phaseT > 3.0) {
+      openingPhase = "name"; phaseT = 0;
+      setCaption(null);
+      $("nameBox").hidden = false;
+      if (hadSave && S.name) $("nameInput").value = S.name;
+    }
+  }
+
+  // walk cycle (same rig as the village) + arm overrides for the scene beats
+  const swing = Math.sin(walkPhase) * 0.75 * moveBlend;
+  girl.legL.rotation.x = swing; girl.legR.rotation.x = -swing;
+  girl.armL.rotation.x = armLTarget !== null ? lerp(girl.armL.rotation.x, armLTarget, dt * 5) : -swing * 0.85;
+  girl.armR.rotation.x = armRTarget !== null ? lerp(girl.armR.rotation.x, armRTarget, dt * 5) : swing * 0.85;
+  player.position.y = Math.abs(Math.cos(walkPhase)) * 0.09 * moveBlend + Math.sin(t * 1.8) * 0.012;
+  girl.dress.rotation.z = Math.sin(walkPhase) * 0.05 * moveBlend;
+
+  // camera: scripted framing per beat + the player's drag pan as an offset
+  const [camPos, camTarget] = OPENING_CAM[openingPhase] || OPENING_CAM.enter;
+  const yawOff = clamp(camYaw, -0.65, 0.65), pitchOff = clamp(camPitch - 0.42, -0.22, 0.34);
+  const off = camPos.clone().sub(camTarget);
+  off.applyAxisAngle(new THREE.Vector3(0, 1, 0), yawOff);
+  off.y += pitchOff * 3.2;
+  const desired = camTarget.clone().add(off);
+  camera.position.lerp(desired, 1 - Math.pow(0.012, dt));
+  camera.lookAt(camTarget.x, camTarget.y, camTarget.z);
+}
+function tapGlowingBook() {
+  if (!openingActive || openingPhase !== "glow") return;
+  AudioMagic.enable(); refreshSoundBtn(); AudioMagic.sparkle();
+  $("sceneTap").hidden = true;
+  openingPhase = "pickup"; phaseT = 0;
+  setCaption("She pulled it gently from the shelf. It was warm, like it had been sitting in sunlight.");
+}
+$("sceneTap").onclick = tapGlowingBook;
+// tap the actual 3D book (raycast), distinct from a drag pan
+{
+  const ray = new THREE.Raycaster(); let downAt = null;
+  canvas.addEventListener("pointerdown", e => {
+    downAt = { x: e.clientX, y: e.clientY };
+    AudioMagic.enable(); refreshSoundBtn();
+  });
+  canvas.addEventListener("pointerup", e => {
+    if (!downAt || !openingActive || openingPhase !== "glow") return;
+    if (Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) > 12) return;
+    const ndc = new THREE.Vector2((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+    if (ray.intersectObject(glowBook, true).length) tapGlowingBook();
+  });
+}
+
 /* ---------------- Opening flow ---------------- */
 function resize() {
   renderer.setSize(innerWidth, innerHeight);
@@ -1054,37 +1486,49 @@ function resize() {
 }
 addEventListener("resize", resize); resize();
 
-const hadSave = !!(S.started && S.name);
-if (hadSave) { $("nameInput").value = S.name; $("continueBtn").hidden = false; $("beginBtn").textContent = "Start a new story ✨"; }
-$("bookBtn").onclick = () => {
-  AudioMagic.enable(); refreshSoundBtn(); AudioMagic.bell();
-  $("bookBtn").style.animation = "none";
-  $("nameBox").hidden = false;
-  setTimeout(() => $("nameInput").focus(), 60);
-};
 function enterWorld(fresh) {
   if (fresh) {
     const nm = $("nameInput").value.trim().slice(0, 14);
-    if (!nm) { $("nameInput").focus(); toast(""); $("nameInput").placeholder = "Write your name here 💛"; return; }
+    if (!nm) { $("nameInput").focus(); $("nameInput").placeholder = "Write your name here 💛"; return; }
     S = freshState(); S.name = nm; S.started = true;
-    player.position.set(0, 0, 14); player.rotation.y = Math.PI; camYaw = 0;
+    player.position.set(0, 0, 14); player.rotation.y = Math.PI; camYaw = 0; camPitch = 0.42;
     chestLid.rotation.x = 0; refreshPetals();
     fountainMats.stone.color.setHex(0x9aa0a8); fountainMats.trim.color.setHex(0x8a9098);
     fountainWater.visible = fountainTopWater.visible = fountainDrops.visible = false;
     fountainFlowers.forEach(f => { f.petals.forEach(p => p.material = mat(0xb8bcc4)); f.g.scale.setScalar(0.95); });
-  } else { S.started = true; }
+  } else {
+    S.started = true;
+    player.position.set(S.pos[0], 0, S.pos[1]); player.rotation.y = S.facing || Math.PI;
+    camYaw = S.camYaw || 0; camPitch = 0.42;
+  }
+  openingActive = false; openingPhase = "done";
+  setKingdomClothes();                 // ordinary clothes -> kingdom clothes
+  shop.visible = false;
   saveNow(); refreshHud(); document.body.classList.add("in-world");
-  $("fadeWhite").classList.add("on");
+  $("fadeWhite").classList.add("on");   // gold light takes her
+  AudioMagic.bell();
   setTimeout(() => {
-    $("opening").classList.add("gone"); $("hud").hidden = false;
+    $("openingUI").hidden = true; $("hud").hidden = false;
     setTimeout(() => $("fadeWhite").classList.remove("on"), 350);
-    setTimeout(() => { $("opening").remove(); }, 1400);
     toast(`✨ Welcome to Lantern Village, ${name()}!<br>Walk with WASD or the joystick. Luma the fairy is waiting by her lantern.`, 5200);
   }, 650);
 }
 $("beginBtn").onclick = () => { AudioMagic.enable(); refreshSoundBtn(); enterWorld(true); };
 $("continueBtn").onclick = () => { AudioMagic.enable(); refreshSoundBtn(); enterWorld(false); };
-$("nameInput").addEventListener("keydown", e => { if (e.key === "Enter") enterWorld(!hadSave || $("nameInput").value.trim() !== S.name); e.stopPropagation(); });
+$("newStoryBtn").onclick = () => {
+  AudioMagic.enable(); refreshSoundBtn();
+  $("choiceBox").hidden = true; startOpeningScene();
+};
+$("nameInput").addEventListener("keydown", e => { if (e.key === "Enter") enterWorld(true); e.stopPropagation(); });
+if (hadSave) {
+  resetBookstoreScene();
+  openingPhase = "choice"; phaseT = 0;
+  player.position.set(-3.4, 0, SHOP_Z + 3.4); player.rotation.y = 0.55;
+  setCaption(null);
+  $("choiceBox").hidden = false;
+} else {
+  startOpeningScene();
+}
 
 /* ---------------- Behavior profiles & main loop ---------------- */
 let walkPhase = 0, moveBlend = 0;
@@ -1099,7 +1543,7 @@ function animate() {
 
   /* player movement (camera-relative; faces travel direction) */
   let ix = 0, iz = 0;
-  if (S.started && !dialogue && $("panel").hidden) {
+  if (S.started && !openingActive && !dialogue && $("panel").hidden) {
     if (keys["w"] || keys["arrowup"]) iz -= 1;
     if (keys["s"] || keys["arrowdown"]) iz += 1;
     if (keys["a"] || keys["arrowleft"]) ix -= 1;
@@ -1124,28 +1568,34 @@ function animate() {
     moveBlend = Math.min(1, moveBlend + dt * 6);
     markDirty();
   } else moveBlend = Math.max(0, moveBlend - dt * 6);
-  // collision: push out of circles, stay in world
-  for (const c of colliders) {
+  // collision: push out of circles, stay in world (not during the bookstore scene)
+  for (const c of openingActive ? [] : colliders) {
     const dx = player.position.x - c.x, dz = player.position.z - c.z, d = Math.hypot(dx, dz), min = c.r + 0.42;
     if (d > 0.001 && d < min) { player.position.x = c.x + dx / d * min; player.position.z = c.z + dz / d * min; }
   }
   const pd = Math.hypot(player.position.x, player.position.z);
-  if (pd > WORLD_R - 1) { player.position.x *= (WORLD_R - 1) / pd; player.position.z *= (WORLD_R - 1) / pd; }
+  if (!openingActive && pd > WORLD_R - 1) { player.position.x *= (WORLD_R - 1) / pd; player.position.z *= (WORLD_R - 1) / pd; }
+  if (openingActive) updateOpening(dt, t);
   // walk cycle: limbs swing opposite, bob, dress sway — never moonwalks (facing = travel)
-  const swing = Math.sin(walkPhase) * 0.75 * moveBlend;
-  girl.legL.rotation.x = swing; girl.legR.rotation.x = -swing;
-  girl.armL.rotation.x = -swing * 0.85; girl.armR.rotation.x = swing * 0.85;
-  player.position.y = Math.abs(Math.cos(walkPhase)) * 0.09 * moveBlend + Math.sin(t * 1.8) * 0.012;
-  girl.dress.rotation.z = Math.sin(walkPhase) * 0.05 * moveBlend;
-  girl.headG.rotation.y = Math.sin(t * 0.6) * 0.06 * (1 - moveBlend);
+  const swing = openingActive ? 0 : Math.sin(walkPhase) * 0.75 * moveBlend;
+  if (!openingActive) {
+    girl.legL.rotation.x = swing; girl.legR.rotation.x = -swing;
+    girl.armL.rotation.x = -swing * 0.85; girl.armR.rotation.x = swing * 0.85;
+    player.position.y = Math.abs(Math.cos(walkPhase)) * 0.09 * moveBlend + Math.sin(t * 1.8) * 0.012;
+    girl.dress.rotation.z = Math.sin(walkPhase) * 0.05 * moveBlend;
+    girl.headG.rotation.y = Math.sin(t * 0.6) * 0.06 * (1 - moveBlend);
+    girl.headG.rotation.x = 0;
+  }
 
   /* camera: smooth third-person follow */
   const camDist = 10.5;
   const cx = player.position.x + Math.sin(camYaw) * Math.cos(camPitch) * camDist;
   const cz = player.position.z + Math.cos(camYaw) * Math.cos(camPitch) * camDist;
   const cy = 1.8 + Math.sin(camPitch) * camDist;
-  camera.position.lerp(new THREE.Vector3(cx, Math.max(cy, 1.4), cz), 1 - Math.pow(0.001, dt));
-  camera.lookAt(player.position.x, player.position.y + 2.1, player.position.z);
+  if (!openingActive) {
+    camera.position.lerp(new THREE.Vector3(cx, Math.max(cy, 1.4), cz), 1 - Math.pow(0.001, dt));
+    camera.lookAt(player.position.x, player.position.y + 2.1, player.position.z);
+  }
 
   /* fairy: hovers by her lantern, drifts in a small circle, turns to player when near */
   const fairyHome = new THREE.Vector3(4.4, 2.1, 10.2);
@@ -1242,9 +1692,9 @@ function animate() {
   promptTimer -= dt;
   if (promptTimer <= 0) { promptTimer = 0.15; updatePrompt(); }
   positionBubble();
-  if (saveTimer > 0) { saveTimer -= dt; if (saveTimer <= 0 && S.started) saveNow(); }
+  if (saveTimer > 0) { saveTimer -= dt; if (saveTimer <= 0 && S.started && !openingActive) saveNow(); }
   autosaveTimer += dt;
-  if (autosaveTimer > 6) { autosaveTimer = 0; if (S.started) saveNow(); }
+  if (autosaveTimer > 6) { autosaveTimer = 0; if (S.started && !openingActive) saveNow(); }
 
   renderer.render(scene, camera);
 }
@@ -1261,5 +1711,5 @@ window.__lastBell = {
   nextDialogue: () => $("bubbleNext").click(),
   choose: i => document.querySelectorAll("#bubbleChoices button")[i]?.click(),
   dialogueText: () => dialogue ? $("bubbleName").textContent + ": " + $("bubbleText").textContent : null,
-  saveNow, version: "lb00002",
+  saveNow, version: "lb00003", get openingPhase() { return openingPhase; }, tapBook: tapGlowingBook,
 };
