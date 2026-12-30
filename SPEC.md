@@ -124,3 +124,8 @@ Bookstore opening + name-your-character + Lantern Village edge + forest piece: w
   nothing looks collectible but does nothing. Every creature talkable with
   name in prompt. Objective: always-visible next step + compass arrow/
   distance + map marker + journal next step + Wick hint on demand/idle.
+- Canopy villages: truly huge trees (~20x girth), homes IN the canopy on
+  walkable platforms/bridges, lift + stair access, platform height system
+  with smooth falls. Landmarks/houses/signs keep tree-free sightline
+  clearings. No dead prompts: gated items are collectible now or the
+  prompt states the lock plainly; E-simulation test required.

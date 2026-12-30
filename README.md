@@ -432,3 +432,23 @@ the world edges with trees floating; Hidden Forest trees too tight, stuck.
 - **World dimensions:** playable bounds x −345…345 (690 wide), z −1080…82
   (1,162 long); map renders x −362…362, z −1096…104. Spawn-to-grove walk
   ≈1,050 units story-north.
+
+## lb00049 — canopy Lothlórien, landmark sightlines, no dead prompts
+
+- **Canopy redo:** great trees now 44–58 tall (centre trunk radius 5.4,
+  ~20x a normal tree's girth). Houses live IN the canopy on walkable
+  platforms (36 up), flat wide bridges between all five platforms, spiral
+  stair around the centre trunk to climb all the way, rope lift rideable
+  up/down (plain label, always usable). Platform height system: feet stand
+  on platforms/bridges/stairs, smooth fall off edges, camera rises with
+  her. Skyroot/Breeze/chest up on platforms; door prompt/threshold/exit
+  height-aware; no invisible house wall on the forest floor.
+- **Landmark sightlines:** no scattered trees inside clearings around the
+  Bell Tower (38), Crystal Cave (44), Frozen Garden, Starlit Shore,
+  Hollow, Mirror Lake, plaza, grove, Oldest Oak, Witchwood, houses (12)
+  or any sign (8). Crystal Cave scaled 2.15x + name label; Bell Tower
+  labelled. Every region landmark readable from its approach.
+- **No dead prompts:** star-shards collectible immediately (mystic gate
+  and cryptic refusal removed; label says bring 5 to the Moon Lady).
+  Boot-test simulates E on apple/bubble/page/star-shard and asserts every
+  interactable has a working label + handler.

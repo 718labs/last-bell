@@ -120,6 +120,29 @@ execSrc += `
     objectiveText: lb.objectiveText().length > 8,
   };
   lb.updateCompass();
+  // lb00049: simulate E on pickups + star-shard (no dead prompts)
+  lb.state.fountainRepaired = true;
+  const byId = id => lb.interactables.find(i => i.id === id);
+  const before = { apple: lb.state.inventory.apple, bubble: lb.state.inventory.songBubble,
+    page: lb.state.inventory.lostPage, shards: lb.state.act4.shards.length };
+  byId("pickup-apple0").act(); byId("pickup-bubble0").act(); byId("pickup-page0").act();
+  byId("star-shard-0").act();
+  const eSim = {
+    apple: lb.state.inventory.apple === before.apple + 1,
+    bubble: lb.state.inventory.songBubble === before.bubble + 1,
+    page: lb.state.inventory.lostPage === before.page + 1,
+    shard: lb.state.act4.shards.length === before.shards + 1,
+    allLabels: lb.interactables.every(i => { try { return typeof i.label() === "string" && i.label().length > 2; } catch { return false; } }),
+    allActs: lb.interactables.every(i => typeof i.act === "function"),
+  };
+  const canopy = {
+    y: lb.canopyY,
+    centrePlatform: Math.abs(lb.platformYAt(300, -262, lb.canopyY) - lb.canopyY) < 0.01,
+    bridge: Math.abs(lb.platformYAt(288, -269.5, lb.canopyY) - lb.canopyY) < 0.01,
+    stair: lb.PLATFORMS.length > 40,
+    housesUp: [20, 21].every(i => Math.abs((lb.HOUSE_DEFS[i].y || 0) - lb.canopyY) < 0.01),
+    groundNoPlatform: lb.platformYAt(300, -262, 0) === -Infinity || lb.platformYAt(300, -262, 0) < 5,
+  };
   const mapData = null;
   const audit = lb.BUILDING_AUDIT;
   const auditChecks = {
@@ -155,7 +178,7 @@ execSrc += `
   const walk = { toFern: bfs(0, 20, 40, -975), toGrove: bfs(0, 20, 40, -1020),
                  hiddenCorridor: lb.HIDDEN_PATH.filter(([x,z]) => blocked(x,z)).map(([x,z]) => x+","+z) };
   return { stages: globalThis.__bootStages, plain: window.__plain,
-    mapChecks, mapData, pickupChecks, auditChecks, interiorsHidden, edgeVisuals, walk,
+    mapChecks, mapData, pickupChecks, eSim, canopy, auditChecks, interiorsHidden, edgeVisuals, walk,
     bootLights: window.__bootLights, signs: lb.signs.map(s => s.id),
     interactables: lb.interactables.length, clue: lb.state.aureliaClues.luma === true,
     version: lb.version };
@@ -197,6 +220,11 @@ try {
   ok(r.pickupChecks.radiusPriority, "pickup prompt radius >=3.4 + priority (no stealing)");
   ok(r.pickupChecks.labels, "every pickup has a floating name label");
   ok(r.pickupChecks.objectiveTarget && r.pickupChecks.objectiveText, "objective target + plain next-step text");
+  for (const [k, v] of Object.entries(r.eSim)) ok(v === true, `E-simulation ${k} (no dead prompts)`);
+  ok(r.canopy.y > 30, `canopy platform height ${r.canopy.y.toFixed(1)}`);
+  ok(r.canopy.centrePlatform && r.canopy.bridge, "canopy platform + bridge support feet");
+  ok(r.canopy.stair, "spiral stair platforms built");
+  ok(r.canopy.housesUp, "canopy houses IN the trees");
   ok(r.walk.hiddenCorridor.length === 0, `hidden-forest clue path corridor unblocked (blocked: ${r.walk.hiddenCorridor})`);
   if (process.env.LB_MAP_PPM && r.mapData) { const { w, h, px } = r.mapData;
     const rgb = Buffer.alloc(w * h * 3);

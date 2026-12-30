@@ -500,6 +500,28 @@ function distToRoutes(x, z) {
   return best;
 }
 const clearOfRoutes = (x, z, d = 8) => distToRoutes(x, z) >= d;
+/* lb00049 landmark sightlines (Akito): Bell Tower was hidden by trees,
+   Crystal Cave invisible at the edge, a sign half-blocked by a tree.
+   No scattered tree inside a landmark clearing; houses/signs too. */
+const LANDMARK_CLEARINGS = [
+  [-140, 42, 38, "Silent Bell Tower"], [-292, -205, 44, "Crystal Cave"],
+  [-285, -430, 38, "Frozen Garden"], [292, 42, 32, "Starlit Shore"],
+  [158, -72, 30, "Mushroom Hollow"], [192, -128, 26, "Mirror Lake shore"],
+  [0, 0, 24, "Lantern Village plaza"], [40, -1025, 34, "Aurelia grove"],
+  [18, -880, 22, "Oldest Oak"], [-96, -150, 20, "Witchwood house"],
+  [300, -262, 16, "Canopy Village centre"],
+];
+const SIGN_SPOTS = [[7.5,-88.5],[35,-58],[141,-69],[184,-57],[171,-99],[-134.5,39],
+  [4.5,-196],[-6,-248],[3.5,-348],[14,-426],[1.5,-492],[3.5,-562],[22,-646],[54,-704],
+  [63,-790],[57,-880],[51,-950],[44.5,-976],[-176,-128],[-272,-192],[-300,-300],
+  [-285,-392],[238,8],[292,12],[238,-210],[300,-224],[12.2,1.5]];
+function clearOfLandmarks(x, z) {
+  for (const [lx, lz, r] of LANDMARK_CLEARINGS)
+    if (Math.hypot(x - lx, z - lz) < r) return false;
+  for (const [sx, sz] of SIGN_SPOTS)
+    if (Math.hypot(x - sx, z - sz) < 8) return false;
+  return true;
+}
 const MAP_FIELDS = [
   { name: "Lavender Field", x: -64, z: 52, w: 30, d: 20, color: [138, 111, 214] },
   { name: "Sunflower Field", x: 52, z: 62, w: 22, d: 16, color: [242, 193, 78] },
@@ -1005,6 +1027,7 @@ function resolveCameraBoom(px, pz, cx, cz, pad, houses) {
 }
 // Does this house wall block (x,z)? Only the open doorway corridor passes.
 function doorWallBlocks(house, x, z, doorOpen) {
+  if (house.y && Math.abs((window.__playerY || 0) - house.y) > 6) return false; // canopy house: no invisible wall below
   const dx = x - house.x, dz = z - house.z, d = Math.hypot(dx, dz);
   if (d >= house.r + 0.42) return false;
   if (doorOpen) {
@@ -1465,6 +1488,22 @@ function mesh(geo, material, x = 0, y = 0, z = 0, cast = true, recv = false) {
   m.castShadow = cast; m.receiveShadow = recv; return m;
 }
 const colliders = []; // {x,z,r,gate?} — gate colliders only block while gateClosed()
+/* lb00049 platforms (Terra core): discs + bridges with a height; feet
+   stand on the highest platform she is on/above, fall smoothly off edges. */
+const PLATFORMS = []; // {x,z,r,y} discs
+let CANOPY_Y = 0; // lb00049 canopy platform height (absolute)
+const BRIDGES = [];   // {x1,z1,x2,z2,w,y} flat spans
+function platformYAt(x, z, feetY) {
+  let best = -Infinity;
+  for (const pf of PLATFORMS)
+    if (Math.hypot(x - pf.x, z - pf.z) < pf.r && pf.y <= feetY + 1.6 && pf.y > best) best = pf.y;
+  for (const b of BRIDGES) {
+    const dx = b.x2 - b.x1, dz = b.z2 - b.z1, len2 = dx * dx + dz * dz || 1;
+    const t = clamp(((x - b.x1) * dx + (z - b.z1) * dz) / len2, 0, 1);
+    if (Math.hypot(x - (b.x1 + dx * t), z - (b.z1 + dz * t)) < b.w && b.y <= feetY + 1.6 && b.y > best) best = b.y;
+  }
+  return best;
+}
 const addCollider = (x, z, r, gate = null) => {
   const c = { x: x + (buildOffset ? buildOffset.x : 0), z: z + (buildOffset ? buildOffset.z : 0), r, gate };
   colliders.push(c); return c;
@@ -1573,7 +1612,8 @@ for (let i = 0; i < 18; i++) {
 // Trees: bent tapered trunk + branches reaching into joined canopy blobs
 const canopySway = [];
 function makeTree(x, z, scale = 1, hueShift = 0, big = false, simple = false, opts = {}) {
-  if (!opts.keep && !clearOfRoutes(x, z, 6.5)) { // lb00048: never on a route
+  if (!opts.keep && (!clearOfRoutes(x, z, 6.5) || !clearOfLandmarks(x, z)
+      || HOUSE_DEFS.some(h => Math.hypot(x - h.x, z - h.z) < 12))) { // lb00048/49: never on route/landmark/house
     const empty = new THREE.Group(); empty.position.set(x, terrainHeightAt(x, z), z); return empty;
   }
   const g = new THREE.Group(); g.position.set(x, terrainHeightAt(x, z), z); g.scale.setScalar(scale);
@@ -3026,12 +3066,12 @@ const ROUTE = [[26, -62], [48, -58], [70, -62], [streamCenterX(-64), -64],
     for (const [x1, x2, z1, z2] of belts)
       for (let i = 0; i < 95; i++) {
         const x = srand(x1, x2), z = srand(z1, z2);
-        if (!inCore(x, z) && !inWater(x, z) && clearOfRoutes(x, z, 8.5)
+        if (!inCore(x, z) && !inWater(x, z) && clearOfRoutes(x, z, 8.5) && clearOfLandmarks(x, z)
           && Math.hypot(x - HOLLOW.x, z - HOLLOW.z) > 30) spots.push([x, z, srand(1.5, 2.6)]);
       }
     for (let i = 0; i < 240; i++) { // open-country scatter, sparse
       const x = srand(-172, 242), z = srand(-152, 65);
-      if (!inCore(x, z) && !inWater(x, z) && clearOfRoutes(x, z, 8)
+      if (!inCore(x, z) && !inWater(x, z) && clearOfRoutes(x, z, 8) && clearOfLandmarks(x, z)
         && Math.hypot(x - HOLLOW.x, z - HOLLOW.z) > 27
         && Math.hypot(x + 140, z - 42) > 13) spots.push([x, z, srand(1.1, 1.9)]);
     }
@@ -3220,6 +3260,8 @@ const ROUTE = [[26, -62], [48, -58], [70, -62], [streamCenterX(-64), -64],
     });
     houseGarden(tower, 4.1);
     registerBuilding("Silent Bell Tower", "tower", tx, tz, true, 6, true, "Keeper Bellamy");
+    const towerLabel = makeNameLabel("🔔 Silent Bell Tower", 0, 7);
+    towerLabel.position.set(tx, ty + 17, tz); scene.add(towerLabel);
     addCollider(tx, tz, 3.4);
   }
 
@@ -3614,7 +3656,7 @@ const NORTH_ROUTE = [[0, -140], [-8, -186], [7, -226], [-14, -262], [2, -286],
     const patch = (x1, x2, z1, z2, count, s1, s2) => {
       for (let i = 0; i < count; i++) {
         const x = srand(x1, x2), z = srand(z1, z2);
-        if (clearOfRoutes(x, z, 9) && !inNorthWater(x, z) && !inClearing(x, z)) spots.push([x, z, srand(s1, s2)]);
+        if (clearOfRoutes(x, z, 9) && clearOfLandmarks(x, z) && !inNorthWater(x, z) && !inClearing(x, z)) spots.push([x, z, srand(s1, s2)]);
       }
     };
     patch(-120, 130, -238, -330, 330, 1.7, 2.9);   // first forest patch
@@ -3936,7 +3978,7 @@ const HOOFPRINTS = [];
     const spots = [];
     for (let i = 0; i < 520; i++) {
       const x = srand(-255, 325), z = srand(-765, -512);
-      if (clearOfRoutes(x, z, 9.5) && !inSilverWater(x, z) && !inClear(x, z)) spots.push([x, z, srand(1.5, 3.0)]);
+      if (clearOfRoutes(x, z, 9.5) && clearOfLandmarks(x, z) && !inSilverWater(x, z) && !inClear(x, z)) spots.push([x, z, srand(1.5, 3.0)]);
     }
     for (let x = -160; x <= 220; x += 3.6)
       for (let z = -734; z >= -766; z -= 4.4) {
@@ -4119,7 +4161,7 @@ const HOOFPRINTS = [];
     const placed = [];
     for (let i = 0; i < 420 && placed.length < 220; i++) {
       const x = srand(-240, 320), z = srand(-1060, -745);
-      if (!clearOfRoutes(x, z, 10)) continue; // path corridor stays open
+      if (!clearOfRoutes(x, z, 10) || !clearOfLandmarks(x, z)) continue; // path corridor + landmarks open
       if (Math.hypot(x - 40, z + 980) < 16) continue; // Fern gap clearing
       if (Math.hypot(x - GROVE.x, z - GROVE.z) < 36) continue; // grove clearing
       if (placed.some(([px, pz]) => Math.hypot(x - px, z - pz) < 8)) continue; // min spacing
@@ -4924,7 +4966,9 @@ function applyAct4Visuals2() {
   expanseSign("crystal-cave", -272, -192, 2.2, "💎 Crystal Cave — Prism & Facet keep the gems",
     "🪧 The Crystal Cave Sign", "Prism tunes the crystals, Facet sorts gems by song, and Ember the baby dragon sleeps on dull gems. Knock on the crystal cottages — visitors are rare and welcome.");
   const cx = -292, cz = -205, cy = terrainHeightAt(cx, cz);
-  const g = new THREE.Group(); g.position.set(cx, cy, cz); g.rotation.y = 0.9; scene.add(g);
+  const g = new THREE.Group(); g.position.set(cx, cy, cz); g.rotation.y = 0.9;
+  g.scale.setScalar(2.15); scene.add(g); // lb00049: a cave you can SEE from the approach
+  const caveLabel = makeNameLabel("💎 Crystal Cave", 0, 7); caveLabel.position.set(cx, cy + 19, cz); scene.add(caveLabel);
   const rockM = mat(0x6b7a8c), rockM2 = mat(0x55636f);
   for (let i = 0; i < 11; i++) { // cave hill of joined rocks
     const a = (i / 10 - 0.5) * 2.2;
@@ -4964,7 +5008,7 @@ function applyAct4Visuals2() {
     new THREE.MeshBasicMaterial({ color: 0xc77dff, transparent: true, opacity: 0,
       blending: THREE.AdditiveBlending, depthWrite: false }), 0, 2.6, 1.15, false);
   g.add(heartHalo);
-  addCollider(cx, cz, 3.6);
+  addCollider(cx, cz, 7.5);
   // Ember the baby dragon, asleep cold on dull gems -> awake and warm
   const ember = new THREE.Group();
   const ex = -284, ez = -196; ember.position.set(ex, terrainHeightAt(ex, ez), ez);
@@ -5235,9 +5279,9 @@ function applyAct4Visuals5() {
 }
 {
   expanseSign("leaf-path", 238, -210, -1.4, "🌳 Canopy Village → east, follow the leaf lanterns",
-    "🪧 The Leaf Path Sign", "East into the old-growth. Great trees, stilt cottages, rope bridges, and lanterns dark in the branches. Elder Skyroot and Breeze keep the village.");
-  expanseSign("canopy-village", 300, -224, -3.1, "🌳 Canopy Village — Elder Skyroot & Breeze",
-    "🪧 The Canopy Village Sign", "Knock on the stilt cottages. The canopy lanterns relight together, or not at all — that was always the rule, and the problem.");
+    "🪧 The Leaf Path Sign", "East into the old-growth. Huge trees with houses up in the branches. Ride the rope lift or climb the spiral stair. Elder Skyroot and Breeze live up there.");
+  expanseSign("canopy-village", 300, -224, -3.1, "🌳 Canopy Village — lift + spiral stair up to the houses",
+    "🪧 The Canopy Village Sign", "The houses are up in the trees. Ride the rope lift by the big trunk, or climb the spiral stair around it. Bridges connect every platform.");
   const vx = 300, vz = -262, vy = terrainHeightAt(vx, vz);
   const g = new THREE.Group(); g.position.set(vx, vy, vz); scene.add(g);
   const trunkM = mat(0x6b4a36), leafM = mat(0x3f8e57), leafM2 = mat(0x57b86b);
@@ -5279,11 +5323,34 @@ function applyAct4Visuals5() {
     addCollider(vx + dx, vz + dz, r + 0.3);
     return t;
   };
-  greatTree(0, 0, 15, 2.3);       // Elder Skyroot's tree, centre
-  greatTree(-21, -13, 12.5, 1.9);
-  greatTree(21, -13, 13.5, 2.0);
-  greatTree(-19, 15, 11.5, 1.8);
-  greatTree(19, 15, 12, 1.8);
+  // lb00049 Lothlórien scale: ~20x a normal tree's girth, houses IN the
+  // canopy on walkable platforms, bridges between, spiral stair + lift up.
+  const PY = 36; CANOPY_Y = vy + PY;
+  greatTree(0, 0, 58, 5.4);       // Elder Skyroot's tree, centre
+  greatTree(-24, -15, 47, 4.4);
+  greatTree(24, -15, 50, 4.6);
+  greatTree(-22, 17, 44, 4.2);
+  greatTree(22, 17, 45, 4.3);
+  const platformAt = (dx, dz, r) => {
+    const disc = mesh(new THREE.CylinderGeometry(r, r * 0.92, 0.7, 28), mat(0xa67c52), dx, PY - 0.35, dz, true, true);
+    g.add(disc);
+    const rim = mesh(new THREE.TorusGeometry(r, 0.16, 8, 40), mat(0x8a6a4a), dx, PY + 0.55, dz, false);
+    rim.rotation.x = Math.PI / 2; g.add(rim);
+    for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2;
+      g.add(mesh(new THREE.CylinderGeometry(0.07, 0.07, 1.1, 6), mat(0x8a6a4a),
+        dx + Math.cos(a) * r, PY + 0.55, dz + Math.sin(a) * r, false)); }
+    PLATFORMS.push({ x: vx + dx, z: vz + dz, r: r + 0.4, y: vy + PY });
+  };
+  platformAt(0, 0, 11); platformAt(-24, -15, 8.5); platformAt(24, -15, 8.5);
+  platformAt(-22, 17, 8); platformAt(22, 17, 8);
+  // spiral stair around the centre trunk: climb all the way up
+  for (let i = 0; i < 44; i++) {
+    const a = i * 0.42, sy = 1.2 + i * (PY - 1.2) / 43;
+    const sx2 = Math.cos(a) * 7.6, sz2 = Math.sin(a) * 7.6;
+    const step = mesh(new THREE.CylinderGeometry(2.0, 2.0, 0.35, 14), mat(0xa67c52), sx2, sy - 0.18, sz2, false, true);
+    g.add(step);
+    PLATFORMS.push({ x: vx + sx2, z: vz + sz2, r: 2.1, y: vy + sy });
+  }
   // rope bridges between crowns (visual, high above)
   const bridge = (x1, z1, x2, z2, y) => {
     const len = Math.hypot(x2 - x1, z2 - z1);
@@ -5292,17 +5359,19 @@ function applyAct4Visuals5() {
     bg.rotation.y = Math.atan2(x2 - x1, z2 - z1) + Math.PI / 2;
     g.add(bg);
     for (let i = 0; i < 12; i++) {
-      const plank = mesh(new THREE.BoxGeometry(len / 12 - 0.14, 0.14, 1.5), mat(0xa67c52),
-        -len / 2 + (i + 0.5) * len / 12, -Math.sin(i / 11 * Math.PI) * 0.8, 0, false);
+      const plank = mesh(new THREE.BoxGeometry(len / 12 - 0.1, 0.22, 3.4), mat(0xa67c52),
+        -len / 2 + (i + 0.5) * len / 12, -0.11, 0, false, true); // flat + wide: walkable
       bg.add(plank);
     }
-    [-0.72, 0.72].forEach(dz => {
+    [-1.65, 1.65].forEach(dz => {
       const rail = mesh(new THREE.CylinderGeometry(0.05, 0.05, len, 6), mat(0x8a6a4a), 0, 0.85, dz, false);
       rail.rotation.z = Math.PI / 2; bg.add(rail);
     });
   };
-  bridge(0, 0, -21, -13, 16.4); bridge(0, 0, 21, -13, 17.2);
-  bridge(0, 0, -19, 15, 15.6); bridge(0, 0, 19, 15, 15.9);
+  bridge(0, 0, -24, -15, PY); bridge(0, 0, 24, -15, PY);
+  bridge(0, 0, -22, 17, PY); bridge(0, 0, 22, 17, PY);
+  [[-24, -15], [24, -15], [-22, 17], [22, 17]].forEach(([dx, dz]) =>
+    BRIDGES.push({ x1: vx, z1: vz, x2: vx + dx, z2: vz + dz, w: 1.9, y: vy + PY }));
   // lantern-heart at Skyroot's roots
   const heartM = mat(0x8a93a8, { emissive: 0x222633, emissiveIntensity: 0.2 });
   const heart = mesh(new THREE.SphereGeometry(0.85, 18, 14), heartM, 0, 2.6, 3.4, false);
@@ -5321,12 +5390,12 @@ function applyAct4Visuals5() {
   liftG.add(mesh(new THREE.CylinderGeometry(1.0, 1.0, 0.16, 12), mat(0x8a6a4a), 0, 0.34, 0, false, true));
   for (let i = 0; i < 3; i++) {
     const a = i / 3 * Math.PI * 2;
-    const rope = mesh(new THREE.CylinderGeometry(0.04, 0.04, 13, 6), mat(0x8a6a4a),
-      Math.cos(a) * 0.9, 7.2, Math.sin(a) * 0.9, false);
+    const rope = mesh(new THREE.CylinderGeometry(0.04, 0.04, 36, 6), mat(0x8a6a4a),
+      Math.cos(a) * 0.9, 18.5, Math.sin(a) * 0.9, false);
     liftG.add(rope);
   }
   addCollider(vx + 4.6, vz + 2.2, 1.25);
-  makeTreasureChest(vx - 24, vz + 4, 0.8, "canopyChest");
+  { const cc = makeTreasureChest(vx - 24, vz - 15, 0.8, "canopyChest"); cc.g.position.y = CANOPY_Y; cc.y = CANOPY_Y; }
   northRefs.canopyVillage = { g, lanternMats, lanternBulbs, heartM, heart, canopyLight, heartLight,
     liftG, x: vx, z: vz,
     apply(on) {
@@ -5822,7 +5891,7 @@ function exitHouseInterior(i) {
   const info = ENTERABLE_HOUSES[i]; if (!info) return;
   const it = window.__interiors && window.__interiors[i];
   if (it) it.exitDoor.open = false;
-  player.position.set(info.exit[0], 0, info.exit[1]); player.rotation.y = 0.6; camYaw = 0; placeWickAtShoulder();
+  player.position.set(info.exit[0], info.exitY || 0, info.exit[1]); waterSinkY = info.exitY || 0; player.rotation.y = 0.6; camYaw = 0; placeWickAtShoulder();
   toast("🌤️ Back outside. Visiting is the whole spell.", 2600);
   markDirty();
 }
@@ -6476,8 +6545,9 @@ const knockFor = (h, i) => ({
   label: () => doorStateFor(h, i) === "welcome"
     ? `🏡 E Open door — ${ENTERABLE_HOUSES[i].owner}'s house (welcome!)`
     : doorPromptLabel(doorStateFor(h, i)),
-  pos: () => new THREE.Vector3(h.doorX, terrainHeightAt(h.x, h.z) + 1.2, h.doorZ),
+  pos: () => new THREE.Vector3(h.doorX, (h.y ?? terrainHeightAt(h.x, h.z)) + 1.2, h.doorZ),
   r: ENTERABLE_HOUSES[i] ? 5.2 : 4.2,
+  when: () => Math.abs(player.position.y - (h.y ?? terrainHeightAt(h.x, h.z))) < 6,
   act: () => {
     const state = doorStateFor(h, i);
     const anchor = new THREE.Vector3(h.doorX, terrainHeightAt(h.x, h.z) + 2.6, h.doorZ);
@@ -6830,15 +6900,21 @@ if (window.__decorateHouseDoor) window.__decorateHouseDoor(HOUSE_DEFS.length - 1
     if (window.__decorateHouseDoor) window.__decorateHouseDoor(before);
     return def;
   };
-  canopyCottage(286, -246, 2.7, 0xf3ead9, 0x57b86b); // Elder Skyroot (20)
-  canopyCottage(314, -246, -2.7, 0xfff8e0, 0xffd166); // Breeze (21)
+  { // lb00049: houses up in the canopy, on the platforms
+    const sky = canopyCottage(276, -277, 2.7, 0xf3ead9, 0x57b86b); // Elder Skyroot (20)
+    sky.g.position.y = CANOPY_Y; sky.y = CANOPY_Y;
+    const br = canopyCottage(324, -277, -2.7, 0xfff8e0, 0xffd166); // Breeze (21)
+    br.g.position.y = CANOPY_Y; br.y = CANOPY_Y;
+    ENTERABLE_HOUSES[20].exit = [282, -272]; ENTERABLE_HOUSES[20].exitY = CANOPY_Y;
+    ENTERABLE_HOUSES[21].exit = [318, -272]; ENTERABLE_HOUSES[21].exitY = CANOPY_Y;
+  }
   makeLantern(300, -240, true);
   const skyroot = makeFairy(); skyroot.g.scale.setScalar(1.15);
-  skyroot.g.position.set(294, terrainHeightAt(294, -254) + 1.9, -254); scene.add(skyroot.g);
+  skyroot.g.position.set(284, CANOPY_Y + 1.9, -270); scene.add(skyroot.g);
   denizenIdle.push({ g: skyroot.g, baseY: skyroot.g.position.y, phase: 0.4, hover: 1.9 });
   addCollider(294, -254, 0.7);
   const breeze = makeFairy(); breeze.g.scale.setScalar(0.82);
-  breeze.g.position.set(308, terrainHeightAt(308, -252) + 1.6, -252); scene.add(breeze.g);
+  breeze.g.position.set(316, CANOPY_Y + 1.6, -270); scene.add(breeze.g);
   denizenIdle.push({ g: breeze.g, baseY: breeze.g.position.y, phase: 3.8, hover: 1.6 });
   addCollider(308, -252, 0.6);
   interactables.push(
@@ -6858,7 +6934,7 @@ if (window.__decorateHouseDoor) window.__decorateHouseDoor(HOUSE_DEFS.length - 1
           ]}], skyroot.g.position.clone().add(new THREE.Vector3(0, 2.8, 0))); return; }
         startDialogue([{ who: "Elder Skyroot", text: S.act4.m22 === 1
           ? "The lantern-heart, at my tree's roots. Mend it, and watch the branches answer together."
-          : `Elder Skyroot, of the canopy. Knock on my stilt cottage, drink leaf tea, ${name()}. This heart wakes later in the story.` }],
+          : `Elder Skyroot, of the canopy. Knock on my canopy house, up in the branches, drink leaf tea, ${name()}. This heart wakes later in the story.` }],
           skyroot.g.position.clone().add(new THREE.Vector3(0, 2.8, 0)));
       } },
     { id: "breeze", label: () => "💬 Talk to Breeze the Lantern-Keeper",
@@ -8331,11 +8407,10 @@ interactables.push(
     } },
   ...[[278, 34], [304, 28], [310, 48], [274, 52], [294, 62]].map(([x, z], i) => ({
     id: "star-shard-" + i,
-    label: () => S.act4.shards.includes(i) ? "⭐ A returned star's resting sand" : "⭐ Pick up the fallen star-shard",
+    label: () => S.act4.shards.includes(i) ? "⭐ A returned star's resting sand" : "⭐ Pick up the fallen star-shard (bring 5 to the Moon Lady)",
     pos: () => new THREE.Vector3(x, terrainHeightAt(x, z) + 1, z), r: 3.6, priority: 2.2,
     act: () => {
       if (S.act4.shards.includes(i)) { toast("⭐ Soft sand where a star waited. It hums a little, remembering."); return; }
-      if (S.act3.m14 < 2) { toast("⭐ A fallen star-shard, warm and humming. It waits for a mystic's hands."); return; }
       if (S.act4.m21 === 0) { S.act4.m21 = 1;
         setTimeout(() => questToast("new", "M21 · Return the Fallen Stars",
           "Find 5 star-shards on the Starlit Shore, bring them to the Moon Lady."), 400); }
@@ -8407,12 +8482,16 @@ interactables.push(
         : "A dark lantern under great trees. Later, mystic-to-be." }],
         new THREE.Vector3(300, terrainHeightAt(300, -262) + 5, -258.6));
     } },
-  { id: "rope-lift", label: () => "🛗 Look at the rope lift",
-    pos: () => new THREE.Vector3(304.6, terrainHeightAt(300, -262) + 1.4, -259.8), r: 3.6,
+  { id: "rope-lift", label: () => player.position.y > CANOPY_Y - 6
+      ? "🛗 Ride the rope lift down" : "🛗 Ride the rope lift up to the canopy houses",
+    pos: () => new THREE.Vector3(304.6, player.position.y > CANOPY_Y - 6 ? CANOPY_Y + 1.4 : terrainHeightAt(300, -262) + 1.4, -259.8), r: 4.2, priority: 2.0,
     act: () => { AudioMagic.sparkle();
-      toast(S.act4.canopyLanterns
-        ? "🛗 The rope lift creaks happily, basket swaying toward the lit branches. Breeze waves from a bridge."
-        : "🛗 A rope lift, basket waiting. It rises when the canopy lanterns relight — canopy rules."); } },
+      const up = player.position.y <= CANOPY_Y - 6;
+      player.position.set(304.6, up ? CANOPY_Y : terrainHeightAt(304.6, -259.8), -259.8);
+      waterSinkY = player.position.y; placeWickAtShoulder();
+      sparkleBurst(304.6, player.position.y + 2, -259.8, 0xffd98a, 70, 2);
+      toast(up ? "🛗 Up, up, up — houses in the branches, bridges to every platform. Mind the edges!"
+               : "🛗 Down to the forest floor, gentle as falling leaves."); } },
   { id: "great-lantern", label: () => S.act4.greatLantern ? "🌟 Bask under the Great Lantern"
       : (S.act4.m16 >= 2 && S.fountainRepaired) ? "✨ Mend the Great Lantern to full brightness"
       : "🌟 Look at the dim Great Lantern",
@@ -10192,15 +10271,17 @@ function animate() {
   if (!openingActive) {
     const water = waterAt(player.position.x, player.position.z, S.fountainRepaired);
     window.__water = water;
+    const platY = platformYAt(player.position.x, player.position.z, waterSinkY);
     const groundY = inAnyInterior(player.position.x, player.position.z)
-      ? 0 : meshGroundY(player.position.x, player.position.z); // lb00019 mesh-exact
-    window.__groundY = groundY;
+      ? 0 : Math.max(meshGroundY(player.position.x, player.position.z), platY); // lb00019 mesh-exact + lb00049 platforms
+    window.__groundY = groundY; window.__playerY = player.position.y;
     const targetY = water.ice ? water.surfaceY + 0.02 : water.state === "dry" ? groundY
       : water.state === "wade" ? Math.max(water.targetY, groundY - 0.18)
       : Math.max(water.targetY, groundY - 0.25);
     // dry land: feet exactly on terrain every frame, no lag sink/float.
     // water only: gentle settle into wade/swim depth.
-    if (water.state === "dry") waterSinkY = targetY;
+    if (water.state === "dry" && targetY >= waterSinkY - 1.2) waterSinkY = targetY;
+    else if (water.state === "dry") waterSinkY = Math.max(targetY, waterSinkY - dt * 16); // fall off platforms
     else waterSinkY += (targetY - waterSinkY) * (1 - Math.pow(0.0005, dt));
     if (water.state === "swim") {
       // swim: body lowered + leaned, alternating stroke, gentle bob — head
@@ -10252,7 +10333,9 @@ function animate() {
     const aheadZ = player.position.z + Math.cos(player.rotation.y) * 7;
     const inInt = inAnyInterior(player.position.x, player.position.z);
     const groundTarget = inInt ? 0
-      : (window.__groundY || 0) * 0.4 + terrainHeightAt(aheadX, aheadZ) * 0.6;
+      : (window.__groundY || 0) > terrainHeightAt(player.position.x, player.position.z) + 2
+        ? window.__groundY // on a canopy platform: camera up with her
+        : (window.__groundY || 0) * 0.4 + terrainHeightAt(aheadX, aheadZ) * 0.6;
     camGroundY = cameraGroundStep(camGroundY, groundTarget, dt);
     const cy = camGroundY + 1.8 + Math.sin(camPitch) * camDist;
     const padKey = padNow ? padNow.join(",") : "";
@@ -10446,7 +10529,8 @@ function animate() {
       for (const k of Object.keys(ENTERABLE_HOUSES)) {
         const i = +k, info = ENTERABLE_HOUSES[i], h = HOUSE_DEFS[i];
         if (h && h.door.open &&
-            Math.hypot(player.position.x - h.x, player.position.z - h.z) < 1.5)
+            Math.hypot(player.position.x - h.x, player.position.z - h.z) < 1.5 &&
+            Math.abs(player.position.y - (h.y ?? terrainHeightAt(h.x, h.z))) < 4)
           i === 0 ? enterInterior() : enterHouseInterior(i);
         const it = window.__interiors && window.__interiors[i];
         if (it && it.exitDoor.open &&
@@ -11536,5 +11620,5 @@ window.__lastBell = {
   nextDialogue: () => $("bubbleNext").click(),
   choose: i => document.querySelectorAll("#bubbleChoices button")[i]?.click(),
   dialogueText: () => dialogue ? $("bubbleName").textContent + ": " + $("bubbleText").textContent : null,
-  saveNow, saveSoon, aureliaClueDone, wick, wickAnchor, wickFollowStep, resolveCameraBoom, interiorPadAt, promptLabel, isTouchDevice, placeWickAtShoulder, northRefs, act3Stage, m8SuppliesReady, version: "lb00048", chests: CHEST_DEFS, openChest, creatures: CREATURE_TALK, signs: SIGNS, waterAt, get water() { return window.__water; }, aurelia, groveGroup, refreshGroveGate, applyMendVisuals, plantSeedling, openCreator, createFromDraft, creationFlowers, creationCreatures, gardenBest, creationSpot, restoreCreations, wakeMotherSunflower, motherSunflowerDialogue, groveUnlocked, inGrove, wickWaitsAtGap, GROVE, mendTargets, mendPlace, grantBracelet, objectiveText, objectiveTarget, updateCompass, PICKUP_DEFS, terrainHeightAt, slopeSpeedFactor, softBound, whisperCount, canRevealName, hiddenCreatures, toggleGlasses, interactables, showMap, renderMapTerrain, mapTerrainColor, mapRevealAt, forestDensityAt, distToRoutes, clearOfRoutes, edgeKindAt, MAP_REGIONS, MAP_PATHS, HIDDEN_PATH, HOUSE_DEFS, BUILDING_AUDIT, colliders, resolveColliders, gateTrunks, get openingPhase() { return openingPhase; }, tapBook: tapGlowingBook, enterWorld, showNameBox, openingWatchdogAction, uiOpen, dialogueKeyAction, get namePromptCount() { return namePromptCount; }, get enteringWorld() { return enteringWorld; },
+  saveNow, saveSoon, aureliaClueDone, wick, wickAnchor, wickFollowStep, resolveCameraBoom, interiorPadAt, promptLabel, isTouchDevice, placeWickAtShoulder, northRefs, act3Stage, m8SuppliesReady, version: "lb00049", chests: CHEST_DEFS, openChest, creatures: CREATURE_TALK, signs: SIGNS, waterAt, get water() { return window.__water; }, aurelia, groveGroup, refreshGroveGate, applyMendVisuals, plantSeedling, openCreator, createFromDraft, creationFlowers, creationCreatures, gardenBest, creationSpot, restoreCreations, wakeMotherSunflower, motherSunflowerDialogue, groveUnlocked, inGrove, wickWaitsAtGap, GROVE, mendTargets, mendPlace, grantBracelet, objectiveText, objectiveTarget, updateCompass, PICKUP_DEFS, terrainHeightAt, slopeSpeedFactor, softBound, whisperCount, canRevealName, hiddenCreatures, toggleGlasses, interactables, showMap, renderMapTerrain, mapTerrainColor, mapRevealAt, forestDensityAt, distToRoutes, clearOfRoutes, edgeKindAt, MAP_REGIONS, MAP_PATHS, HIDDEN_PATH, HOUSE_DEFS, BUILDING_AUDIT, PLATFORMS, BRIDGES, platformYAt, clearOfLandmarks, LANDMARK_CLEARINGS, get canopyY() { return CANOPY_Y; }, colliders, resolveColliders, gateTrunks, get openingPhase() { return openingPhase; }, tapBook: tapGlowingBook, enterWorld, showNameBox, openingWatchdogAction, uiOpen, dialogueKeyAction, get namePromptCount() { return namePromptCount; }, get enteringWorld() { return enteringWorld; },
 };
