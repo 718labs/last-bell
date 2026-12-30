@@ -1,4 +1,4 @@
-// The Last Bell of the Listening Kingdom — the long way to Aurelia (lb00008).
+// The Last Bell of the Listening Kingdom — the long way to Aurelia (lb00009).
 // Terra Engine: vendored Three.js + dual-slot SaveSystem (@terra/engine-state).
 // Clean game code; plain materials only (Desktop Safari lesson from Hell Creek).
 import * as THREE from "three";
@@ -48,8 +48,13 @@ function resolveMoveHeading(ix, iz, camYaw, latch) {
    not just flat land". One continuous heightfield: village/meadows stay
    flat (built pieces), beyond them rolling hills, a stream cut, a lake
    bowl, the Hollow dip and a rise. Dependency-free for the harness. */
-const WORLD_BOUNDS = { minX: -175, maxX: 245, minZ: -155, maxZ: 68,
-  forestGateZ: -94, forestGateX: 70 }; // south forest/grove stays unreachable
+const WORLD_BOUNDS = { minX: -175, maxX: 245, minZ: -212, maxZ: 68 };
+// lb00009 boundary audit: the old forest gate was an invisible line at
+// z=-94, 39 units before the forest floor even starts — Akito hit a wall in
+// open clearing. Now the forest floor is walkable; the only story gate is
+// the visible bramble ring around Aurelia's grove (earned later), and the
+// far bounds sit at the true edge of the land with Wick turning her back.
+const GROVE_GATE = { x: -6, z: -180, r: 17 };
 const VIEW = { fogNear: 95, fogFar: 430, cameraFar: 1400, terrainSize: 980 };
 const LAKE = { x: 192, z: -128, rx: 42, rz: 26, surfaceY: -0.55 };
 const HOLLOW = { x: 158, z: -72 };
@@ -107,8 +112,12 @@ function softBound(x, z) {
   if (x > WORLD_BOUNDS.maxX) { x = WORLD_BOUNDS.maxX; hit = "edge"; }
   if (z > WORLD_BOUNDS.maxZ) { z = WORLD_BOUNDS.maxZ; hit = "edge"; }
   if (z < WORLD_BOUNDS.minZ) { z = WORLD_BOUNDS.minZ; hit = "edge"; }
-  if (x < WORLD_BOUNDS.forestGateX && z < WORLD_BOUNDS.forestGateZ) {
-    z = WORLD_BOUNDS.forestGateZ; hit = "forest";
+  const gd = Math.hypot(x - GROVE_GATE.x, z - GROVE_GATE.z);
+  if (gd < GROVE_GATE.r) {
+    const a = gd > 0.001 ? Math.atan2(z - GROVE_GATE.z, x - GROVE_GATE.x) : Math.PI / 2;
+    x = GROVE_GATE.x + Math.cos(a) * GROVE_GATE.r;
+    z = GROVE_GATE.z + Math.sin(a) * GROVE_GATE.r;
+    hit = "forest";
   }
   return { x, z, hit };
 }
@@ -190,6 +199,51 @@ function applyChestReward(inventory, reward) {
   }
   return parts.join(" · ");
 }
+/* ---- lb00009 pure logic: dialogue input freeze, keyboard, shop, name gate ----
+   Akito playtest: clicking Buy panned the camera (drag stole the click and
+   the bubble rode the still-settling camera); name prompt appeared twice;
+   bookstore->village was a hard cut. Dependency-free for the harness. */
+function uiBlocksWorld(dialogueOpen, panelOpen) { return !!(dialogueOpen || panelOpen); }
+function dialogueKeyAction(key, choiceCount) {
+  const k = String(key).toLowerCase();
+  if (k === "escape") return { type: "close" };
+  if (/^[1-9]$/.test(k)) {
+    const i = +k - 1;
+    return i < choiceCount ? { type: "choose", index: i } : { type: "none" };
+  }
+  // Enter/Space/E/right-arrow continue a plain line; with choices open they
+  // do nothing, so Enter can never accidentally buy (number keys choose).
+  if (["enter", " ", "e", "arrowright"].includes(k))
+    return choiceCount > 0 ? { type: "none" } : { type: "advance" };
+  return { type: "none" };
+}
+function applyBuy(inv, item, price) {
+  if (inv.gold < price) return false;
+  inv.gold -= price; inv[item] = (inv[item] || 0) + 1;
+  return true;
+}
+// Exactly one name prompt per new story; Continue suppresses it entirely.
+function nextNamePromptCount(count, suppressed) {
+  return (suppressed || count >= 1) ? count : count + 1;
+}
+// Gold-light dissolve timeline (ms): fade in, swap at peak, fade out.
+const DISSOLVE = { swapAt: 980, finishAt: 2050, watchdogSwapAt: 1500, watchdogFinishAt: 3200 };
+function dissolveStage(elapsedMs, swapped) {
+  if (elapsedMs >= DISSOLVE.finishAt) return "finish";
+  if (!swapped && elapsedMs >= DISSOLVE.swapAt) return "swap";
+  return swapped ? "fade-out" : "fade-in";
+}
+// Camera Y: heavy low-pass (tau 1.4s) + vertical rate cap. Her feet follow
+// the heightfield and her model bobs; the camera inherits neither the step
+// frequency nor raw terrain noise. Caller slope-anticipates the target by
+// sampling ground ahead of her heading.
+function cameraGroundStep(current, targetGround, dt) {
+  const k = 1 - Math.exp(-dt / 1.4);
+  const d = clamp((targetGround - current) * k, -0.55 * dt, 0.55 * dt);
+  return current + d;
+}
+const cameraLookY = smoothedGround => smoothedGround + 2.1; // never her bob
+/* ---- end lb00009 pure logic ---- */
 /* ---- end lb00006 pure logic ---- */
 /* lb00007: opening watchdog — wall-clock, independent of rAF/audio/events.
    Returns the forced next step when a phase overstays, else null. The name
@@ -259,7 +313,7 @@ if (S.fountainRepaired && !S.aureliaStep) S.aureliaStep = 1; // lb00003 save mig
     S.journey.questKnown = true;
     Object.keys(S.journey.heard).forEach(k => S.journey.heard[k] = true);
   }
-  if (Array.isArray(S.pos) && ((S.pos[1] < WORLD_BOUNDS.forestGateZ && S.pos[0] < WORLD_BOUNDS.forestGateX)
+  if (Array.isArray(S.pos) && (Math.hypot(S.pos[0] - GROVE_GATE.x, S.pos[1] - GROVE_GATE.z) < GROVE_GATE.r
       || S.pos[0] < WORLD_BOUNDS.minX || S.pos[0] > WORLD_BOUNDS.maxX
       || S.pos[1] < WORLD_BOUNDS.minZ || S.pos[1] > WORLD_BOUNDS.maxZ)) {
     S.pos = [0, 14]; S.journey.migratedNote = true;
@@ -367,6 +421,18 @@ const AudioMagic = {
     if (!this.on) return; const t = this.ctx.currentTime;
     [523.3, 659.3, 784, 1046.5, 1318.5, 1568, 2093].forEach((f, i) => this.tone(f, t + i * 0.17, 2.8, 0.075, "triangle"));
     [659.3, 1318.5].forEach(f => this.tone(f, t + 1.15, 3.4, 0.07));
+  },
+  transitionSwell() { // music crossfade under the gold-light dissolve
+    if (!this.on || !this.ctx || !this.master) return;
+    const t = this.ctx.currentTime, g = this.master.gain;
+    try {
+      g.cancelScheduledValues(t);
+      g.setValueAtTime(Math.max(g.value, 0.001), t);
+      g.linearRampToValueAtTime(0.16, t + 0.9);   // bookstore music dips away
+      g.linearRampToValueAtTime(0.5, t + 2.1);    // kingdom music rises
+    } catch {}
+    [523.3, 659.3, 784, 1046.5].forEach((f, i) => this.tone(f, t + 0.55 + i * 0.22, 2.4, 0.06, "triangle"));
+    this.bell();
   },
   bell() { if (!this.on) return; const t = this.ctx.currentTime; [659.3, 1318, 1975].forEach((f, i) => this.tone(f, t, 3.2 - i, 0.09 - i * 0.025)); },
 };
@@ -2065,6 +2131,31 @@ const mendTargets = [];
 function applyMendVisuals() { mendTargets.forEach(t => t.apply(S.mended.includes(t.id))); }
 applyMendVisuals();
 buildOffset = null; // everything after this is built in world coordinates
+/* lb00009: visible bramble gate around Aurelia's grove — the story gate is
+   something she can SEE (thorny thicket + sign), never an invisible wall.
+   The forest floor, clearing and paths south of the meadows are walkable. */
+{
+  const brambleM = mat(0x2f5d3a), thornM = mat(0x6a4a3a);
+  for (let i = 0; i < 46; i++) {
+    const a = (i / 46) * Math.PI * 2;
+    const bx = GROVE_GATE.x + Math.cos(a) * (GROVE_GATE.r + 0.4);
+    const bz = GROVE_GATE.z + Math.sin(a) * (GROVE_GATE.r + 0.4);
+    for (let k = 0; k < 3; k++) {
+      const blob = mesh(new THREE.SphereGeometry(0.85 + (k % 2) * 0.35, 10, 8), brambleM,
+        bx + Math.cos(a + k) * 0.5, 0.55 + k * 0.62, bz + Math.sin(a + k) * 0.5);
+      blob.scale.y = 0.78; scene.add(blob);
+    }
+    const thorn = mesh(new THREE.ConeGeometry(0.09, 0.85, 6), thornM,
+      bx + Math.cos(a) * 0.7, 1.15, bz + Math.sin(a) * 0.7, false);
+    thorn.rotation.z = Math.cos(a) * 0.9; thorn.rotation.x = -Math.sin(a) * 0.9;
+    scene.add(thorn);
+  }
+  const sign = new THREE.Group(); sign.position.set(-9.5, 0, -160.5); sign.rotation.y = 0.35; scene.add(sign);
+  sign.add(mesh(new THREE.CylinderGeometry(0.09, 0.13, 2.6, 9), mat(0x6b4a36), 0, 1.3, 0));
+  const board = makeSignBoard("grove-brambles", "🌲 The far forest — brambles, not yet", { boardH: 0.85, maxBoardW: 4.6 });
+  board.position.set(0.35, 2.3, 0); sign.add(board);
+  addCollider(-9.5, -160.5, 0.4);
+}
 refreshPickups();
 
 if (S.fountainRepaired) setFountainRepaired(false);
@@ -2757,15 +2848,15 @@ function exitInterior() {
   markDirty();
 }
 function buyItem(item, price, label) {
-  if (S.inventory.gold < price) {
+  if (!applyBuy(S.inventory, item, price)) {
     toast(`🪙 You need ${price} gold for ${label}. You have ${S.inventory.gold}. Treasure chests and kind deeds help!`, 4200);
-    AudioMagic.blip(false); return;
+    AudioMagic.blip(false); return false;
   }
-  S.inventory.gold -= price; S.inventory[item]++;
   AudioMagic.chestJingle();
   sparkleBurst(player.position.x, 2.2, player.position.z, 0xffd166, 50, 1.8);
   toast(`🍰 Bought ${label} for ${price} gold. Check your Bag 🎒`, 3600);
   markDirty(); refreshHud();
+  return true;
 }
 function aureliaDialogue() {
   const who = "Aurelia, the First Unicorn";
@@ -3008,7 +3099,18 @@ function clueDone(which) {
 
 /* ---- Talk bubble engine ---- */
 let dialogue = null; // {lines, idx, anchor:Vector3, onEnd}
+// lb00009: while dialogue/shop/panel/journal is open the world input is
+// frozen — no drag-pan/tilt/zoom, no movement keys, no joystick. UI pointer
+// events never reach the canvas (see isolation listeners by the controls).
+function uiOpen() { return uiBlocksWorld(!!dialogue, !$("panel").hidden); }
+function freezeWorldInput() {
+  dragging = null;
+  for (const k in keys) delete keys[k];
+  joy.x = joy.y = 0; joy.id = null;
+  try { knob.style.transform = "translate(-50%,-50%)"; } catch {}
+}
 function startDialogue(lines, anchor, onEnd) {
+  freezeWorldInput();
   if (!S.journey.questKnown) lines = lines.map(l => ({ ...l,
     who: scrubName(l.who, false), text: scrubName(l.text, false) }));
   dialogue = { lines, idx: 0, anchor, onEnd };
@@ -3023,8 +3125,9 @@ function showLine() {
   const next = $("bubbleNext");
   if (line.choices) {
     next.hidden = true;
-    line.choices.forEach(c => {
-      const b = document.createElement("button"); b.type = "button"; b.textContent = c.label;
+    $("bubbleHint").textContent = `Press 1–${line.choices.length} to choose · Esc to close`;
+    line.choices.forEach((c, i) => {
+      const b = document.createElement("button"); b.type = "button"; b.textContent = `${i + 1}. ${c.label}`;
       b.onclick = () => {
         AudioMagic.blip(true);
         const extra = c.action ? (c.action() || []) : (c.lines || []);
@@ -3036,6 +3139,7 @@ function showLine() {
   } else {
     next.hidden = false;
     next.textContent = dialogue.idx >= dialogue.lines.length - 1 ? "Bye! 👋" : "Next ▸";
+    $("bubbleHint").textContent = "Enter ▸ · Esc to close";
   }
   AudioMagic.blip();
 }
@@ -3047,6 +3151,7 @@ $("bubbleNext").onclick = () => {
   else showLine();
 };
 function endDialogue() {
+  freezeWorldInput(); // held keys never lurch her forward on close
   const cb = dialogue?.onEnd; dialogue = null; $("bubble").hidden = true; $("bubbleChoices").innerHTML = "";
   refreshHud(); markDirty(); cb && cb();
 }
@@ -3490,13 +3595,17 @@ function tobinDialogue() {
     const got = Object.keys(S.act2.invites).length;
     return [{ who: "Tobin the Market Fairy", text: `${got} of 4 invited. ${["poppy","biscuit","twins","oak"].filter(k => !S.act2.invites[k]).map(k => ({poppy:"Poppy",biscuit:"Biscuit",twins:"the twins",oak:"Old Oak"})[k]).join(", ")} still to go.` }];
   }
-  const buy = (item, price, label) => ({ label: `${label} — ${price} gold`, action: () => { buyItem(item, price, label); return [{ who: "Tobin the Market Fairy", text: "Pleasure doing visiting with you! Anything else?" }]; } });
-  return [
-    { who: "Tobin the Market Fairy", text: `Welcome to the Market of Visiting, ${name()}! Honey cakes 8, lantern oil 12, carrots 5, seeds 15, starlight jar 20. You have ${S.inventory.gold} gold.`, choices: [
-      buy("honeyCake", 8, "🍰 Honey Cake"), buy("lanternOil", 12, "🏮 Lantern Oil"),
-      buy("carrot", 5, "🥕 Carrot"), buy("seeds", 15, "🌱 Seeds"), buy("starlightJar", 20, "🏺 Starlight Jar"),
-      { label: "Just visiting 👋", lines: [{ who: "Tobin the Market Fairy", text: "Visiting is the whole point. Come back any time." }] },
-    ]}];
+  const who = "Tobin the Market Fairy";
+  const shopLine = msg => ({ who, text: `${msg} You have ${S.inventory.gold} gold.`, choices: [
+    buy("honeyCake", 8, "🍰 Honey Cake"), buy("lanternOil", 12, "🏮 Lantern Oil"),
+    buy("carrot", 5, "🥕 Carrot"), buy("seeds", 15, "🌱 Seeds"), buy("starlightJar", 20, "🏺 Starlight Jar"),
+    { label: "Just visiting 👋", lines: [{ who, text: "Visiting is the whole point. Come back any time." }] },
+  ] });
+  const buy = (item, price, label) => ({ label: `${label} — ${price} gold`,
+    action: () => { const okBuy = buyItem(item, price, label);
+      return [shopLine(okBuy ? "Pleasure doing visiting with you! Anything else?"
+        : "Not enough gold for that one — treasure chests and kind deeds help. Anything else?")]; } });
+  return [shopLine(`Welcome to the Market of Visiting, ${name()}! Honey cakes 8, lantern oil 12, carrots 5, seeds 15, starlight jar 20.`)];
 }
 function inviteCheck() {
   if (S.act2.m4 === 1 && Object.keys(S.act2.invites).length >= 4) {
@@ -3668,17 +3777,22 @@ function frothDialogue() {
 }
 function bramDialogue() {
   const who = "Bram the Beaver";
+  const shopChoices = () => [
+    buy("honeyCake", 8, "🍰 Honey Cake"), buy("lanternOil", 12, "🏮 Lantern Oil"),
+    { label: "What does the Hollow need?", lines: [{ who, text: "Visitors, first. Then a lit hearth, lit paths, and a feast with the Village like the old full moons. Old Morel remembers the recipes. Pella remembers the paths. I remember the taste. Come back often — that's the first ingredient." }] },
+    { label: "Just visiting 🦫", lines: [{ who, text: "Just visiting is never 'just'. It's the whole spell with flour on it. Stay a while." }] },
+  ];
   const buy = (item, price, label) => ({ label: `${label} — ${price} gold`,
-    action: () => { buyItem(item, price, label); return [{ who, text: "There you are. Baked for a visitor, which is the only proper reason to bake." }]; } });
+    action: () => { const okBuy = buyItem(item, price, label);
+      return [{ who, text: okBuy
+        ? `There you are. Baked for a visitor, which is the only proper reason to bake. You have ${S.inventory.gold} gold — anything else?`
+        : `Not enough gold for that, visitor — you have ${S.inventory.gold}. Treasure chests and kind deeds help. Anything else?`,
+        choices: shopChoices() }]; } });
   const lines = [
     { who, text: S.talked.bram
       ? `Back again, ${name()}! A returning visitor. Do you know what that does to a baker? It makes him stand up straighter. Mind the tail, it's happy.`
       : `Well now. A reader, in Mushroom Hollow. I'm Bram — beaver, baker, professional sleeper-standing-up. I baked for visitors, ${name()}. When the visits stopped, the hearth cooled itself. A cold hearth is just a stone that remembers.` },
-    { who, text: "The bakery's quiet, the paths are dark, and Pella carries an unlit lantern like a promise. But you're here. Visiting. That is how every good thing in this kingdom ever started.", choices: [
-      buy("honeyCake", 8, "🍰 Honey Cake"), buy("lanternOil", 12, "🏮 Lantern Oil"),
-      { label: "What does the Hollow need?", lines: [{ who, text: "Visitors, first. Then a lit hearth, lit paths, and a feast with the Village like the old full moons. Old Morel remembers the recipes. Pella remembers the paths. I remember the taste. Come back often — that's the first ingredient." }] },
-      { label: "Just visiting 🦫", lines: [{ who, text: "Just visiting is never 'just'. It's the whole spell with flour on it. Stay a while." }] },
-    ]}];
+    { who, text: "The bakery's quiet, the paths are dark, and Pella carries an unlit lantern like a promise. But you're here. Visiting. That is how every good thing in this kingdom ever started.", choices: shopChoices() }];
   S.talked.bram = true;
   return lines;
 }
@@ -3796,7 +3910,7 @@ interactables.push(
 
 let nearest = null, poppyOpen = 0;
 function updatePrompt() {
-  if (dialogue || !S.started) { $("prompt").hidden = true; $("talkBtn").hidden = true; nearest = null; return; }
+  if (dialogue || !S.started || enteringWorld || !$("panel").hidden) { $("prompt").hidden = true; $("talkBtn").hidden = true; nearest = null; return; }
   let best = null, bestD = 1e9;
   for (const it of interactables) {
     if (it.id === "wick") continue; // Wick is Q/button — she never steals the prompt (lb00006)
@@ -3856,10 +3970,12 @@ const ITEM_INFO = {
   bracelet: { icon: "🔔", name: "Aurelia's Bracelet", desc: "Turns listening into mending. Walk up to a faded place and press E to Mend it.", usable: true },
 };
 function openPanel(title, html) {
+  if (dialogue) return; // journal/bag/help never stack over a talk bubble
+  freezeWorldInput();
   $("panelTitle").textContent = title; $("panelBody").innerHTML = html; $("panel").hidden = false;
   document.querySelectorAll("[data-use]").forEach(b => b.onclick = () => useItem(b.dataset.use));
 }
-function closePanel() { $("panel").hidden = true; }
+function closePanel() { $("panel").hidden = true; freezeWorldInput(); }
 $("panelClose").onclick = closePanel;
 $("panel").addEventListener("click", e => { if (e.target === $("panel")) closePanel(); });
 function useItem(key) {
@@ -3950,7 +4066,7 @@ $("glassesBtn").onclick = () => { if (!dialogue) toggleGlasses(); };
 $("wickBtn").onclick = () => { if (S.act2.wickJoined && !dialogue) wickHints(); else toast("🧚 Someone will join you soon — finish helping Luma first."); };
 let running = false;
 function setRun(v) { running = v; $("runBtn").classList.toggle("on", v); }
-$("runBtn").onclick = () => setRun(!running);
+$("runBtn").onclick = () => { if (!uiOpen()) setRun(!running); };
 function refreshSoundBtn() {
   $("soundBtn").innerHTML = (AudioMagic.on ? "🔊" : "🔇") + "<span>Sound</span>";
   $("soundBtn").classList.toggle("on", AudioMagic.on);
@@ -3961,30 +4077,55 @@ $("soundBtn").onclick = () => { AudioMagic.on ? AudioMagic.disable() : AudioMagi
 const keys = {};
 let camYaw = S.camYaw || 0, camPitch = 0.42, dragHoldUntil = 0;
 addEventListener("keydown", e => {
-  keys[e.key.toLowerCase()] = true;
   if (!S.started || openingActive) return;
-  if (e.key.toLowerCase() === "e" && nearest && !dialogue && $("panel").hidden) nearest.act();
-  else if (e.key.toLowerCase() === "e" && dialogue) $("bubbleNext").click();
-  if (e.key.toLowerCase() === "r") setRun(!running);
-  if (e.key.toLowerCase() === "q" && S.act2.wickJoined && !dialogue) wickHints();
-  if (e.key.toLowerCase() === "g" && !dialogue) toggleGlasses();
-  if (e.key.toLowerCase() === "j") $("panel").hidden ? showJournal() : closePanel();
-  if (e.key.toLowerCase() === "b") $("panel").hidden ? showBag() : closePanel();
-  if (e.key.toLowerCase() === "h") $("panel").hidden ? showHelp() : closePanel();
-  if (e.key === "Escape") { closePanel(); if (dialogue) endDialogue(); }
-  if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(e.key.toLowerCase())) e.preventDefault();
+  const k = e.key.toLowerCase();
+  if (dialogue) {
+    // lb00009 keyboard dialogue: Enter/Space/E/→ continue, 1-9 choose,
+    // Esc closes. Movement keys are swallowed, never stored.
+    const line = dialogue.lines[dialogue.idx];
+    const act = dialogueKeyAction(e.key, line?.choices?.length || 0);
+    if (act.type !== "none" || ["enter", " ", "arrowright", "arrowleft", "arrowup", "arrowdown"].includes(k))
+      e.preventDefault();
+    if (e.repeat) return;
+    if (act.type === "advance") $("bubbleNext").click();
+    else if (act.type === "choose")
+      document.querySelectorAll("#bubbleChoices button")[act.index]?.click();
+    else if (act.type === "close") endDialogue();
+    return;
+  }
+  if (!$("panel").hidden) {
+    if (e.key === "Escape" || ["j", "b", "h"].includes(k)) closePanel();
+    if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(k)) e.preventDefault();
+    return;
+  }
+  keys[k] = true;
+  if (k === "e" && nearest) nearest.act();
+  if (k === "r" && !e.repeat) setRun(!running);
+  if (k === "q" && S.act2.wickJoined) wickHints();
+  if (k === "g" && !e.repeat) toggleGlasses();
+  if (k === "j") showJournal();
+  if (k === "b") showBag();
+  if (k === "h") showHelp();
+  if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(k)) e.preventDefault();
 });
 addEventListener("keyup", e => keys[e.key.toLowerCase()] = false);
-// drag look
+// lb00009 pointer isolation: UI surfaces swallow their own pointer events —
+// a click on Buy/Next/Close can never start or feed a canvas drag-pan.
+for (const id of ["bubble", "panel", "hudButtons", "talkBtn"]) {
+  for (const ev of ["pointerdown", "pointermove", "pointerup", "click", "wheel"])
+    $(id).addEventListener(ev, e => e.stopPropagation(), { passive: true });
+}
+// drag look — frozen entirely while dialogue/shop/panel/journal is open
 let dragging = null;
 canvas.addEventListener("pointerdown", e => {
-  if (dragging) return;
+  if (dragging || uiOpen()) return;
   dragging = { id: e.pointerId, x: e.clientX, y: e.clientY };
   try { canvas.setPointerCapture(e.pointerId); } catch {}
   e.preventDefault();
 });
 addEventListener("pointermove", e => {
   if (!dragging || e.pointerId !== dragging.id) return;
+  if (uiOpen()) { dragging = null; return; }
   camYaw -= (e.clientX - dragging.x) * 0.005;
   camPitch = clamp(camPitch + (e.clientY - dragging.y) * 0.004, 0.08, 1.15);
   dragging.x = e.clientX; dragging.y = e.clientY;
@@ -3993,6 +4134,7 @@ addEventListener("pointermove", e => {
 const dragEnd = e => { if (dragging && e.pointerId === dragging.id) { dragging = null; dragHoldUntil = elapsed + 1.0; } };
 addEventListener("pointerup", dragEnd);
 addEventListener("pointercancel", dragEnd);
+canvas.addEventListener("wheel", e => { if (uiOpen()) e.preventDefault(); }, { passive: false });
 // click/tap a treasure chest: opens it when close, Wick points when far
 {
   const ray = new THREE.Raycaster(); let downAt = null;
@@ -4022,7 +4164,7 @@ function joyMove(e) {
   joy.x = dx; joy.y = dy;
   knob.style.transform = `translate(calc(-50% + ${dx * 34}px), calc(-50% + ${dy * 34}px))`;
 }
-joyEl.addEventListener("pointerdown", e => { joy.id = e.pointerId; joyEl.setPointerCapture(e.pointerId); joyMove(e); e.preventDefault(); });
+joyEl.addEventListener("pointerdown", e => { if (uiOpen()) return; joy.id = e.pointerId; joyEl.setPointerCapture(e.pointerId); joyMove(e); e.preventDefault(); });
 joyEl.addEventListener("pointermove", e => { if (joy.id === e.pointerId) joyMove(e); });
 const joyEnd = e => { if (joy.id === e.pointerId) { joy.id = null; joy.x = joy.y = 0; knob.style.transform = "translate(-50%,-50%)"; } };
 joyEl.addEventListener("pointerup", joyEnd); joyEl.addEventListener("pointercancel", joyEnd);
@@ -4270,6 +4412,7 @@ const GLOW_BOOK_HOME = new THREE.Vector3(1.6, 1.72, -4.42); // shop-local shelf 
 
 /* Opening state machine */
 let openingActive = true, openingPhase = "enter", phaseT = 0, openingWalkTarget = null;
+let namePromptCount = 0, namePromptSuppressed = false; // lb00009: one prompt per new story
 const hadSave = !!(S.started && S.name);
 function setCaption(text) {
   const el = $("sceneCaption");
@@ -4308,6 +4451,7 @@ function resetBookstoreScene() {
   $("sceneTap").hidden = true; $("nameBox").hidden = true;
 }
 function startOpeningScene() {
+  namePromptCount = 0; namePromptSuppressed = false;
   resetBookstoreScene();
   openingPhase = "enter"; phaseT = 0;
   openingWalkTarget = new THREE.Vector3(-4.35, 0, SHOP_Z + 4.3);
@@ -4433,11 +4577,20 @@ function updateOpening(dt, t) {
   off.applyAxisAngle(new THREE.Vector3(0, 1, 0), yawOff);
   off.y += pitchOff * 3.2;
   const desired = camTarget.clone().add(off);
+  if (enteringWorld) { // gold-light dissolve: slow push toward the book
+    const dk = clamp((performance.now() - enterStartedAt) / DISSOLVE.swapAt, 0, 1);
+    desired.lerp(camTarget, dk * 0.38);
+    glowBookLight.intensity += dk * 30;
+  }
   camera.position.lerp(desired, 1 - Math.pow(0.012, dt));
   camera.lookAt(camTarget.x, camTarget.y, camTarget.z);
 }
 function showNameBox() {
-  if (openingPhase === "name" && !$("nameBox").hidden) return;
+  // lb00009: exactly one prompt per new story. Watchdog/phase forcing and
+  // repeat calls are no-ops; Continue suppresses the prompt entirely.
+  const next = nextNamePromptCount(namePromptCount, namePromptSuppressed);
+  if (next === namePromptCount) return;
+  namePromptCount = next;
   openingPhase = "name"; phaseT = 0;
   setCaption(null);
   $("sceneTap").hidden = true;
@@ -4476,16 +4629,55 @@ function resize() {
 }
 addEventListener("resize", resize); resize();
 
-let enteringWorld = false, enterStartedAt = 0;
+let enteringWorld = false, enterStartedAt = 0, enterSwapped = false, enterFresh = false, enterName = "";
 function finishEnterUI(fresh) {
+  if (!enteringWorld && $("openingUI").hidden) return;
+  if (!enterSwapped) swapIntoWorld(); // watchdog path: never strand her
+  enteringWorld = false;
   $("openingUI").hidden = true; $("hud").hidden = false;
-  $("fadeWhite").classList.remove("on");
+  $("fadeWhite").classList.remove("on"); // gold light clears over the village
   if (!finishEnterUI.toasted) {
     finishEnterUI.toasted = true;
     toast(fresh
       ? `✨ Welcome to Lantern Village, ${name()}!<br>Walk with WASD or the joystick. Luma the fairy is waiting by her lantern.`
       : `✨ Welcome back, ${name()}!<br>${objectiveText()}`, 5200);
   }
+}
+// The world swap happens once, at peak gold light — outfit change, shop
+// hidden, teleport, camera reset are all invisible under the dissolve.
+function swapIntoWorld() {
+  if (enterSwapped) return;
+  enterSwapped = true;
+  if (enterFresh) {
+    S = freshState(); S.name = enterName; S.started = true;
+    player.position.set(0, 0, 14); player.rotation.y = Math.PI; camYaw = 0; camPitch = 0.42;
+    resetChestVisuals(); refreshPetals(); refreshPickups(); applyCousinVisuals();
+    fountainMats.stone.color.setHex(0x9aa0a8); fountainMats.trim.color.setHex(0x8a9098);
+    fountainWater.visible = fountainTopWater.visible = fountainDrops.visible = false;
+    fountainFlowers.forEach(f => { f.petals.forEach(p => p.material = mat(0xb8bcc4)); f.g.scale.setScalar(0.95); });
+    applyMendVisuals();
+  } else {
+    S.started = true;
+    player.position.set(S.pos[0], 0, S.pos[1]); player.rotation.y = S.facing || Math.PI;
+    camYaw = S.camYaw || 0; camPitch = 0.42;
+  }
+  openingActive = false; openingPhase = "done";
+  try {
+    applyOutfit();                     // ordinary -> kingdom clothes, in the light
+    applyMendVisuals();
+    shop.visible = false;
+    // camera eases from a wider/higher arrival framing to normal follow
+    camGroundY = terrainHeightAt(player.position.x, player.position.z);
+    const arrDist = 15;
+    camera.userData.smooth = new THREE.Vector3(
+      player.position.x + Math.sin(camYaw) * Math.cos(0.55) * arrDist,
+      camGroundY + 1.8 + Math.sin(0.55) * arrDist,
+      player.position.z + Math.cos(camYaw) * Math.cos(0.55) * arrDist);
+    camera.position.copy(camera.userData.smooth);
+    camera.lookAt(player.position.x, cameraLookY(camGroundY), player.position.z);
+    saveNow(); refreshHud(); document.body.classList.add("in-world");
+  } catch (err) { console.warn("swapIntoWorld visuals", err); }
+  $("hud").hidden = false;
 }
 function enterWorld(fresh) {
   if (enteringWorld) return; // double-tap / Enter+click: one transition only
@@ -4498,32 +4690,21 @@ function enterWorld(fresh) {
       try { $("nameInput").focus({ preventScroll: true }); } catch {}
       return;
     }
-    S = freshState(); S.name = nm; S.started = true;
-    player.position.set(0, 0, 14); player.rotation.y = Math.PI; camYaw = 0; camPitch = 0.42;
-    resetChestVisuals(); refreshPetals(); refreshPickups(); applyCousinVisuals();
-    fountainMats.stone.color.setHex(0x9aa0a8); fountainMats.trim.color.setHex(0x8a9098);
-    fountainWater.visible = fountainTopWater.visible = fountainDrops.visible = false;
-    fountainFlowers.forEach(f => { f.petals.forEach(p => p.material = mat(0xb8bcc4)); f.g.scale.setScalar(0.95); });
-    applyMendVisuals();
+    enterName = nm;
   } else {
-    S.started = true;
-    player.position.set(S.pos[0], 0, S.pos[1]); player.rotation.y = S.facing || Math.PI;
-    camYaw = S.camYaw || 0; camPitch = 0.42;
+    namePromptSuppressed = true; // Continue never re-prompts for a name
   }
-  enteringWorld = true; enterStartedAt = performance.now();
-  openingActive = false; openingPhase = "done";
-  try {
-    applyOutfit();                     // ordinary -> kingdom clothes (or mystic, if transformed)
-    applyMendVisuals();
-    shop.visible = false;
-    saveNow(); refreshHud(); document.body.classList.add("in-world");
-  } catch (err) { console.warn("enterWorld visuals", err); }
-  $("fadeWhite").classList.add("on");   // gold light takes her
-  try { AudioMagic.bell(); } catch {}
-  // UI swap is timer-based, never gated on rAF, audio, or transitionend —
-  // and the watchdog below forces it if even this timer is throttled.
-  setTimeout(() => finishEnterUI(fresh), 650);
-  setTimeout(() => finishEnterUI(fresh), 2200);
+  enteringWorld = true; enterSwapped = false; enterFresh = fresh;
+  enterStartedAt = performance.now();
+  // prompts leave at once — she is never asked twice, not even in the fade
+  $("nameBox").hidden = true; $("choiceBox").hidden = true; setCaption(null);
+  try { $("nameInput").blur(); } catch {}
+  try { AudioMagic.transitionSwell(); } catch {}
+  requestAnimationFrame(() => $("fadeWhite").classList.add("on")); // gold light rises
+  // Timers, not rAF/audio/transitionend; the watchdog forces swap+finish
+  // if even these are throttled (lb00007 safety, kept).
+  setTimeout(() => swapIntoWorld(), DISSOLVE.swapAt);
+  setTimeout(() => finishEnterUI(fresh), DISSOLVE.finishAt);
 }
 const safeAudio = () => { try { AudioMagic.enable(); refreshSoundBtn(); } catch {} };
 $("beginBtn").onclick = () => { enterWorld(true); safeAudio(); };
@@ -4532,24 +4713,22 @@ $("newStoryBtn").onclick = () => {
   $("choiceBox").hidden = true; startOpeningScene(); safeAudio();
 };
 $("nameInput").addEventListener("keydown", e => {
-  if (e.key === "Enter") { e.preventDefault(); enterWorld(true); safeAudio(); }
+  // the one and only Enter handler for the name prompt (lb00009: the old
+  // duplicate window handler double-fired with button focus)
+  if (e.key === "Enter" && !e.repeat) { e.preventDefault(); enterWorld(true); safeAudio(); }
   e.stopPropagation();
-});
-// Enter anywhere in the name phase also begins (focus may be on the button/body)
-addEventListener("keydown", e => {
-  if (e.key === "Enter" && openingActive && openingPhase === "name" && document.activeElement !== $("nameInput")) {
-    e.preventDefault(); enterWorld(true); safeAudio();
-  }
 });
 /* Watchdog (lb00007): wall-clock interval, independent of rAF visibility,
    audio unlock, and tap events. Forces any overstayed opening phase onward
    and completes the fade->village swap if its timers were throttled. */
 {
-  let seenPhase = openingPhase, phaseSince = performance.now(), repromptedAt = 0;
+  let seenPhase = openingPhase, phaseSince = performance.now();
   setInterval(() => {
     const now = performance.now();
     if (enteringWorld) {
-      if (now - enterStartedAt > 2500 && !$("openingUI").hidden) finishEnterUI(!!S.name);
+      const el = now - enterStartedAt;
+      if (!enterSwapped && el > DISSOLVE.watchdogSwapAt) swapIntoWorld();
+      if (el > DISSOLVE.watchdogFinishAt) finishEnterUI(enterFresh);
       return;
     }
     if (!openingActive) return;
@@ -4558,13 +4737,7 @@ addEventListener("keydown", e => {
     if (!action) return;
     phaseSince = now;
     if (action === "reprompt") {
-      if (now - repromptedAt > 14000) {
-        repromptedAt = now;
-        $("nameBox").classList.remove("need-name"); void $("nameBox").offsetWidth;
-        $("nameBox").classList.add("need-name");
-        if (document.activeElement !== $("nameInput"))
-          try { $("nameInput").focus({ preventScroll: true }); } catch {}
-      }
+      // lb00009: never re-prompt. The name box waits, exactly as first shown.
     } else if (action === "name") showNameBox();
     else if (action === "pickup") tapGlowingBook();
     else if (action === "glow") {
@@ -4607,7 +4780,7 @@ function animate() {
 
   /* player movement (camera-relative; faces travel direction) */
   let ix = 0, iz = 0;
-  if (S.started && !openingActive && !dialogue && $("panel").hidden) {
+  if (S.started && !openingActive && !enteringWorld && !dialogue && $("panel").hidden) {
     if (keys["w"] || keys["arrowup"]) iz -= 1;
     if (keys["s"] || keys["arrowdown"]) iz += 1;
     if (keys["a"] || keys["arrowleft"]) ix -= 1;
@@ -4653,7 +4826,7 @@ function animate() {
         if (elapsed > boundToastAt) {
           boundToastAt = elapsed + 9;
           toast(b.hit === "forest"
-            ? "🧚 Wick: “The far forest doesn't know you yet. The road south opens when every mile is earned — not today.”"
+            ? "🧚 Wick: “Brambles. The grove beyond doesn't know you yet — that road opens when every mile is earned, not today. The forest itself is yours to wander.”"
             : "🧚 Wick: “That's the edge of the near kingdom, for now. The land keeps going in the story — we'll earn the rest together.”", 5200);
         }
       }
@@ -4691,7 +4864,7 @@ function animate() {
       girl.legL.rotation.x = swing; girl.legR.rotation.x = -swing;
       girl.armL.rotation.x = -swing * 0.85; girl.armR.rotation.x = swing * 0.85;
       player.rotation.x += (0 - player.rotation.x) * (1 - Math.pow(0.01, dt));
-      player.position.y = waterSinkY + Math.abs(Math.cos(walkPhase)) * 0.09 * moveBlend + Math.sin(t * 1.8) * 0.012;
+      player.position.y = waterSinkY + Math.abs(Math.cos(walkPhase)) * 0.035 * moveBlend;
     }
     girl.dress.rotation.z = Math.sin(walkPhase) * 0.05 * moveBlend;
     girl.headG.rotation.y = Math.sin(t * 0.6) * 0.06 * (1 - moveBlend);
@@ -4707,22 +4880,29 @@ function animate() {
     }
   }
 
-  /* camera: smooth third-person follow */
+  /* camera: smooth third-person follow. lb00009: fully frozen while
+     dialogue/shop/panel/journal is open (bubble stays put, clicks land);
+     camera Y is a heavy low-pass over slope-anticipated ground and the
+     look target never inherits her step bob — horizon stays stable. */
   const camDist = 10.5;
   const cx = player.position.x + Math.sin(camYaw) * Math.cos(camPitch) * camDist;
   const cz = player.position.z + Math.cos(camYaw) * Math.cos(camPitch) * camDist;
-  camGroundY += ((window.__groundY || 0) - camGroundY) * (1 - Math.pow(0.01, dt));
-  const cy = camGroundY + 1.8 + Math.sin(camPitch) * camDist;
-  if (!openingActive) {
-    // lb00005 camera fix: damped follow, fixed-height look target, stable
-    // horizon. Camera Y depends only on pitch — walking adds zero bounce.
-    if (!camera.userData.smooth) camera.userData.smooth = new THREE.Vector3(cx, Math.max(cy, 1.4), cz);
+  if (!openingActive && !uiOpen()) {
+    const aheadX = player.position.x + Math.sin(player.rotation.y) * 7;
+    const aheadZ = player.position.z + Math.cos(player.rotation.y) * 7;
+    const inInt = Math.hypot(player.position.x - INT.x, player.position.z - INT.z) < 12;
+    const groundTarget = inInt ? 0
+      : (window.__groundY || 0) * 0.4 + terrainHeightAt(aheadX, aheadZ) * 0.6;
+    camGroundY = cameraGroundStep(camGroundY, groundTarget, dt);
+    const cy = camGroundY + 1.8 + Math.sin(camPitch) * camDist;
+    if (!camera.userData.smooth) camera.userData.smooth = new THREE.Vector3(cx, Math.max(cy, camGroundY + 1.4), cz);
     const k = 1 - Math.pow(0.004, dt);
     camera.userData.smooth.x += (cx - camera.userData.smooth.x) * k;
     camera.userData.smooth.z += (cz - camera.userData.smooth.z) * k;
-    camera.userData.smooth.y += (Math.max(cy, camGroundY + 1.4) - camera.userData.smooth.y) * k;
+    camera.userData.smooth.y += (Math.max(cy, camGroundY + 1.4) - camera.userData.smooth.y)
+      * (1 - Math.exp(-dt / 0.9));
     camera.position.copy(camera.userData.smooth);
-    camera.lookAt(player.position.x, player.position.y + 2.1, player.position.z);
+    camera.lookAt(player.position.x, cameraLookY(camGroundY), player.position.z);
     window.__camY = camera.position.y;
   }
 
@@ -5043,7 +5223,7 @@ function showHelp() {
     <li>🏃 <b>Run:</b> R key, Shift, or the Run button</li>
     <li>👀 <b>Look around:</b> drag on the screen — the camera eases back behind her as she walks</li>
     <li>🎁 <b>Chests:</b> walk up and press E, or tap the chest. 💧 <b>Water:</b> wade the shallows, swim the deep — she always crosses safely</li>
-    <li>💬 <b>Talk:</b> walk up to someone, then E or the Talk button. Flowers and trees talk too!</li>
+    <li>💬 <b>Talk:</b> walk up to someone, then E or the Talk button. Flowers and trees talk too! In a talk bubble: <b>Enter</b> continues, <b>1–6</b> choose (shops too), <b>Esc</b> closes — the camera holds still while you talk.</li>
     <li>🧚 <b>Ask Wick (Q):</b> your fairy guide notices possibilities — talkable folk, knockable doors, glinting treasure. She reveals, never solves.</li>
     <li>🏮 <b>Knock:</b> dark houses want visitors. Listen to why before you light.</li>
     <li>🧺 <b>Market:</b> Tobin's shop sells honey cakes, lantern oil, carrots, seeds, jars.</li>
@@ -5066,5 +5246,5 @@ window.__lastBell = {
   nextDialogue: () => $("bubbleNext").click(),
   choose: i => document.querySelectorAll("#bubbleChoices button")[i]?.click(),
   dialogueText: () => dialogue ? $("bubbleName").textContent + ": " + $("bubbleText").textContent : null,
-  saveNow, version: "lb00008", chests: CHEST_DEFS, openChest, creatures: CREATURE_TALK, signs: SIGNS, waterAt, get water() { return window.__water; }, aurelia, mendTargets, mendPlace, grantBracelet, objectiveText, terrainHeightAt, slopeSpeedFactor, softBound, whisperCount, canRevealName, hiddenCreatures, toggleGlasses, interactables, get openingPhase() { return openingPhase; }, tapBook: tapGlowingBook, enterWorld, showNameBox, openingWatchdogAction,
+  saveNow, version: "lb00009", chests: CHEST_DEFS, openChest, creatures: CREATURE_TALK, signs: SIGNS, waterAt, get water() { return window.__water; }, aurelia, mendTargets, mendPlace, grantBracelet, objectiveText, terrainHeightAt, slopeSpeedFactor, softBound, whisperCount, canRevealName, hiddenCreatures, toggleGlasses, interactables, get openingPhase() { return openingPhase; }, tapBook: tapGlowingBook, enterWorld, showNameBox, openingWatchdogAction, uiOpen, dialogueKeyAction, get namePromptCount() { return namePromptCount; }, get enteringWorld() { return enteringWorld; },
 };

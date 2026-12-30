@@ -61,7 +61,7 @@ installable PWA). Modeling quality here is Akito's baseline standard for any
 - Vendored: `vendor/three.module.min.js`,
   `vendor/terra/engine-state/` (SaveSystem). Hell Creek's coupled
   engine-core was not forked; game code is clean in `src/main.js`.
-- Versioned service-worker cache (`lb00008`); bump VERSION in `sw.js` and the
+- Versioned service-worker cache (`lb00009`); bump VERSION in `sw.js` and the
   `?v=` strings in `index.html` together on each release.
 
 ## The wide kingdom + Mushroom Hollow (lb00008)
@@ -87,3 +87,20 @@ installable PWA). Modeling quality here is Akito's baseline standard for any
 - Harness: `node tests/lb00008-harness.mjs` (46 assertions: terrain extent/
   variance, slope speed, soft bounds/grove gate, water, signs, chest pay,
   whisper gate, name scrub, glasses visibility, camera/watchdog regressions).
+
+## Dialogue input, dissolve, camera calm (lb00009)
+
+- Talk bubble/shop/panel/journal open: camera pan/tilt/zoom and movement
+  fully frozen, UI pointer events isolated from the canvas — Buy/Next/Close
+  clicks always land. Keyboard: Enter/Space/E/→ continue, 1–9 choose
+  (numbered choices, shops loop back to the menu with fresh gold), Esc
+  closes. Enter never buys by accident.
+- Exactly one name prompt per new story (watchdog never re-prompts,
+  Continue never prompts); bookstore→village is a continuous gold-light
+  dissolve — swap at peak light, outfit change in the light, camera push
+  toward the book then wider arrival framing easing in, music crossfade,
+  watchdog forcing kept.
+- Camera Y: heavy low-pass (tau 1.4s, rate-capped) over slope-anticipated
+  ground; look target never inherits her step bob. Harness
+  `node tests/lb00009-harness.mjs` (42 assertions; flat camY variance
+  ~4e-28, uphill step-freq amp 0.0066, downhill 0.0089).

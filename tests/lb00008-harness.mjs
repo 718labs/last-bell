@@ -16,7 +16,7 @@ const code = [
 ].join("\n");
 const ctx = {};
 vm.createContext(ctx);
-vm.runInContext(code + `;globalThis.__x={terrainHeightAt,slopeSpeedFactor,softBound,WORLD_BOUNDS,VIEW,
+vm.runInContext(code + `;globalThis.__x={terrainHeightAt,slopeSpeedFactor,softBound,WORLD_BOUNDS,GROVE_GATE,VIEW,
   LAKE,HOLLOW,RISE,GLINT,streamCenterX,streamBedY,waterAt,layoutSignText,applyChestReward,
   whisperCount,canRevealName,hiddenVisible,scrubName,act2Stage,easeYawBehind,resolveMoveHeading,
   openingWatchdogAction};`, ctx);
@@ -59,8 +59,8 @@ ok(X.softBound(150, -72).hit === null, "Hollow inside bounds");
 ok(X.softBound(-140, 42).hit === null, "bell tower inside bounds");
 ok(X.softBound(X.LAKE.x, X.LAKE.z).hit === null, "lake inside bounds");
 const groveTry = X.softBound(-6, -180);
-ok(groveTry.hit === "forest" && groveTry.z === X.WORLD_BOUNDS.forestGateZ, "grove south of forest gate: turned back");
-ok(X.softBound(-40, -120).hit === "forest", "south forest west also gated (no walk-around)");
+ok(groveTry.hit === "forest" && Math.hypot(groveTry.x + 6, groveTry.z + 180) >= 17, "grove bramble ring: turned back at visible gate");
+ok(X.softBound(-40, -120).hit === null, "south forest floor walkable (lb00009: no invisible wall)");
 ok(X.softBound(120, -140).hit === null, "south-east lake country open");
 ok(X.softBound(999, 0).x === X.WORLD_BOUNDS.maxX, "east edge clamps far");
 ok(X.softBound(0, 999).z === X.WORLD_BOUNDS.maxZ, "north edge clamps far");
