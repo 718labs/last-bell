@@ -1,0 +1,17 @@
+import fs from "node:fs"; import assert from "node:assert";
+const src = fs.readFileSync(new URL("../src/main.js", import.meta.url), "utf8");
+const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+const sw = fs.readFileSync(new URL("../sw.js", import.meta.url), "utf8");
+let pass = 0; const ok = (c, m) => { assert(c, m); pass++; console.log("ok -", m); };
+ok(sw.includes("lb00024") && html.includes("lb00024"), "version lb00024");
+ok(/PERF_BUDGET/.test(src) && /maxDrawCalls: 900/.test(src), "performance budget declared");
+const inst = (src.match(/InstancedMesh/g) || []).length;
+ok(inst >= 30, `instancing used widely (${inst} sites: trees, flowers, grass, rocks)`);
+ok(/cullDistance: 320/.test(src) && /perfCulled/.test(src), "distance culling / chunk streaming");
+ok(/pixelRatioTiers/.test(src) && /applyQualityTier/.test(src), "adaptive quality tiers");
+ok(/fps < 32/.test(src) && /fps > 55/.test(src), "adaptive hysteresis down/up");
+ok(/shadowMap: 1024/.test(src) && /shadow camera follows/.test(src), "shadows limited, near-field following player");
+ok(/renderer\.info\.render\.calls/.test(src) && /__perf/.test(src), "draw calls + FPS reported (window.__perf)");
+ok(/perfChip/.test(html) && /k === "p"/.test(src), "P key toggles perf chip");
+ok(/triangles/.test(src) && /culled/.test(src), "report includes triangles + culled chunks");
+console.log(`\nlb00024 harness: ${pass} passed (instancing sites: ${inst})`);

@@ -1,4 +1,4 @@
-// The Last Bell of the Listening Kingdom — the long way to Aurelia (lb00023).
+// The Last Bell of the Listening Kingdom — the long way to Aurelia (lb00024).
 // Terra Engine: vendored Three.js + dual-slot SaveSystem (@terra/engine-state).
 // Clean game code; plain materials only (Desktop Safari lesson from Hell Creek).
 import * as THREE from "three";
@@ -806,6 +806,13 @@ const AudioMagic = {
 /* ---------------- Renderer / scene ---------------- */
 boot("Drawing Lantern Village");
 const canvas = $("game");
+/* lb00024 performance budget (engine core): instancing for repeated nature,
+   distance culling/chunk streaming for expanses, adaptive quality tiers,
+   shadows limited to a near-field map that follows the player, FPS +
+   draw-call reporting every version (window.__perf, P key chip). */
+const PERF_BUDGET = { targetFps: 60, minFps: 30, maxDrawCalls: 900,
+  shadowMap: 1024, shadowRadius: 56, cullDistance: 320,
+  pixelRatioTiers: [1.75, 1.35, 1.1, 0.85] };
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
 renderer.shadowMap.enabled = true;
@@ -818,7 +825,7 @@ const camera = new THREE.PerspectiveCamera(55, 1, 0.5, VIEW.cameraFar); // lb000
 const hemi = new THREE.HemisphereLight(0xcfefff, 0x8fbf7a, 0.95); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff2cf, 1.9);
 sun.position.set(28, 42, 18); sun.castShadow = true;
-sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.mapSize.set(PERF_BUDGET.shadowMap, PERF_BUDGET.shadowMap);
 sun.shadow.camera.left = -56; sun.shadow.camera.right = 56;
 sun.shadow.camera.top = 56; sun.shadow.camera.bottom = -56; sun.shadow.camera.far = 160;
 sun.shadow.bias = -0.0004;
@@ -5456,6 +5463,7 @@ addEventListener("keydown", e => {
   if (k === "g" && !e.repeat) toggleGlasses();
   if (k === "j") showJournal();
   if (k === "m") showMap();
+  if (k === "p") { const c = $("perfChip"); if (c) c.hidden = !c.hidden; }
   if (k === "b") showBag();
   if (k === "h") showHelp();
   if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(k)) e.preventDefault();
@@ -6287,10 +6295,52 @@ function applySeason(announce) {
   snowPoints = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.32, transparent: true, opacity: 0.9 }));
   snowPoints.frustumCulled = false; snowPoints.visible = false; scene.add(snowPoints);
 }
+/* lb00024 perf runtime */
+const perf = { fps: 60, ema: 16.7, drawCalls: 0, triangles: 0, tier: 0, culled: 0, reportAt: 0, cullAt: 0 };
+window.__perf = perf;
+function applyQualityTier(tier) {
+  perf.tier = Math.max(0, Math.min(PERF_BUDGET.pixelRatioTiers.length - 1, tier));
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, PERF_BUDGET.pixelRatioTiers[perf.tier]));
+  renderer.shadowMap.enabled = perf.tier < PERF_BUDGET.pixelRatioTiers.length - 1;
+  scene.traverse(o => { if (o.material) o.material.needsUpdate = true; });
+}
+function perfStep(dt) {
+  perf.ema = perf.ema * 0.95 + Math.min(dt * 1000, 100) * 0.05;
+  perf.fps = Math.round(1000 / Math.max(perf.ema, 0.01));
+  if (elapsed > perf.reportAt) {
+    perf.reportAt = elapsed + 2;
+    perf.drawCalls = renderer.info.render.calls;
+    perf.triangles = renderer.info.render.triangles;
+    // adaptive quality with hysteresis
+    if (perf.fps < 32 && perf.tier < PERF_BUDGET.pixelRatioTiers.length - 1) applyQualityTier(perf.tier + 1);
+    else if (perf.fps > 55 && perf.tier > 0) applyQualityTier(perf.tier - 1);
+    const chip = $("perfChip");
+    if (chip && !chip.hidden) chip.textContent =
+      `⚙️ ${perf.fps} fps · ${perf.drawCalls} draws · ${(perf.triangles / 1000).toFixed(0)}k tris · Q${perf.tier} · culled ${perf.culled}`;
+  }
+  if (elapsed > perf.cullAt) { // chunk streaming: hide far chunks beyond fog
+    perf.cullAt = elapsed + 0.6;
+    let culled = 0;
+    for (const o of scene.children) {
+      if (o === player || o.isLight || o.isPoints) continue;
+      const px = o.position.x, pz = o.position.z;
+      if (Math.abs(px) < 40 && Math.abs(pz) < 40) continue; // world-spanning / near origin
+      if (o.isInstancedMesh) continue; // instanced nature spans regions
+      const far = Math.hypot(px - player.position.x, pz - player.position.z) > PERF_BUDGET.cullDistance;
+      if (o.userData.perfCulled !== far) { o.userData.perfCulled = far; o.visible = !far; }
+      if (far) culled++;
+    }
+    perf.culled = culled;
+    // shadow camera follows the player (snapped, no swimming)
+    const sx = Math.round(player.position.x / 8) * 8, sz = Math.round(player.position.z / 8) * 8;
+    sun.position.set(sx + 28, 42, sz + 18); sun.target.position.set(sx, 0, sz);
+  }
+}
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.05); elapsed += dt;
   const t = elapsed;
+  perfStep(dt);
   if (S.started && !openingActive) { // kingdom calendar turns slowly
     S.dayFloat += dt / SECONDS_PER_DAY;
     const ns = seasonAt(S.dayFloat);
@@ -6907,5 +6957,5 @@ window.__lastBell = {
   nextDialogue: () => $("bubbleNext").click(),
   choose: i => document.querySelectorAll("#bubbleChoices button")[i]?.click(),
   dialogueText: () => dialogue ? $("bubbleName").textContent + ": " + $("bubbleText").textContent : null,
-  saveNow, wick, wickAnchor, wickFollowStep, placeWickAtShoulder, northRefs, act3Stage, m8SuppliesReady, version: "lb00023", chests: CHEST_DEFS, openChest, creatures: CREATURE_TALK, signs: SIGNS, waterAt, get water() { return window.__water; }, aurelia, mendTargets, mendPlace, grantBracelet, objectiveText, terrainHeightAt, slopeSpeedFactor, softBound, whisperCount, canRevealName, hiddenCreatures, toggleGlasses, interactables, get openingPhase() { return openingPhase; }, tapBook: tapGlowingBook, enterWorld, showNameBox, openingWatchdogAction, uiOpen, dialogueKeyAction, get namePromptCount() { return namePromptCount; }, get enteringWorld() { return enteringWorld; },
+  saveNow, wick, wickAnchor, wickFollowStep, placeWickAtShoulder, northRefs, act3Stage, m8SuppliesReady, version: "lb00024", chests: CHEST_DEFS, openChest, creatures: CREATURE_TALK, signs: SIGNS, waterAt, get water() { return window.__water; }, aurelia, mendTargets, mendPlace, grantBracelet, objectiveText, terrainHeightAt, slopeSpeedFactor, softBound, whisperCount, canRevealName, hiddenCreatures, toggleGlasses, interactables, get openingPhase() { return openingPhase; }, tapBook: tapGlowingBook, enterWorld, showNameBox, openingWatchdogAction, uiOpen, dialogueKeyAction, get namePromptCount() { return namePromptCount; }, get enteringWorld() { return enteringWorld; },
 };

@@ -191,3 +191,19 @@ Verify: `node tests/lb00018-harness.mjs`.
   Four Seasons side quest (+40 gems). Engine-core candidate.
 - Frozen ice region noted for later in the story bible.
 - Harness: tests/lb00023-harness.mjs (35 assertions).
+
+
+## lb00024 — performance budget (engine core)
+- Budget: 60 fps target / 30 floor, ≤900 draw calls, 1024 shadow map,
+  320-unit cull distance, pixel-ratio tiers 1.75/1.35/1.1/0.85.
+- Instancing: 41 InstancedMesh sites (forest trees, rocks, grass, flower
+  fields, hoofprints...).
+- Distance culling/chunk streaming: far scene chunks hidden beyond fog
+  range, rechecked every 0.6s; instanced nature and near-origin exempt.
+- Adaptive quality: FPS EMA; step down below 32 fps (pixel ratio, then
+  shadows off at lowest tier), step up above 55 fps.
+- Shadows limited: single 1024 near-field map following the player
+  (8-unit snap, no swimming).
+- Reporting: window.__perf {fps, drawCalls, triangles, tier, culled};
+  P key toggles on-screen chip. Check each version on device.
+- Harness: tests/lb00024-harness.mjs (10 assertions).
