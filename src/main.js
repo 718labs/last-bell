@@ -1,4 +1,4 @@
-// The Last Bell of the Listening Kingdom — the long way to Aurelia (lb00030).
+// The Last Bell of the Listening Kingdom — the long way to Aurelia (lb00031).
 // Terra Engine: vendored Three.js + dual-slot SaveSystem (@terra/engine-state).
 // Clean game code; plain materials only (Desktop Safari lesson from Hell Creek).
 import * as THREE from "three";
@@ -48,7 +48,7 @@ function resolveMoveHeading(ix, iz, camYaw, latch) {
    not just flat land". One continuous heightfield: village/meadows stay
    flat (built pieces), beyond them rolling hills, a stream cut, a lake
    bowl, the Hollow dip and a rise. Dependency-free for the harness. */
-const WORLD_BOUNDS = { minX: -260, maxX: 330, minZ: -770, maxZ: 68 }; // lb00016 long road north
+const WORLD_BOUNDS = { minX: -260, maxX: 330, minZ: -1080, maxZ: 68 }; // lb00016 long road north
 // lb00010 ruling (Akito): NO restricted areas — walk wherever. No quest or
 // region gates, no invisible bounds. Only solid-object collision and the
 // true edge of the land. Aurelia's grove is hidden by distance, forest and
@@ -436,6 +436,8 @@ function questStates(S) {
       "Cross the north stream, hear rune-stone 2, whisper to the chimes."),
     q("m11", "🐾 M11 · The Silver Hoofprints", a3.m10 >= 2, a3.m11 >= 2,
       `Through the arch, cross the silver stream, follow the silver hoofprints to rune-stone 3. (${a3.prints || 0} prints noticed)`),
+    q("m12", "🌫️ M12 · The Hidden Forest", a3.m11 >= 2, a3.m12 >= 2,
+      "Beyond rune-stone 3: walk toward the silence, follow leaning flowers and drifting fireflies to Fern at the gap."),
     q("side-houses", "🏡 Side · Every Door a Welcome", S.questStep >= 1,
       (side.houses || []).length >= 14,
       `Visit inside every house in the kingdom. (${(side.houses || []).length}/14)`, true),
@@ -454,7 +456,7 @@ const inAnyInterior = (x, z) => Object.values(ENTERABLE_HOUSES)
   .some(h => Math.hypot(x - h.pad[0], z - h.pad[1]) < 12);
 const interiorPadAt = (x, z) => { const h = Object.values(ENTERABLE_HOUSES)
   .find(h => Math.hypot(x - h.pad[0], z - h.pad[1]) < 12); return h ? h.pad : null; };
-/* lb00030 camera/wall physics (engine core): the boom segment player->camera
+/* lb00031 camera/wall physics (engine core): the boom segment player->camera
    is clamped at the first wall it would cross. Inside a house the camera
    stays inside the room bounds; outside it never enters a house volume.
    No half-in/half-out pivot, ever. */
@@ -689,7 +691,7 @@ const freshState = () => ({
   side: { houses: [], witch: false, fish: {}, housesReward: false, fishReward: false, seasonsSeen: {}, seasonsReward: false }, dayFloat: 0,
   pinnedQuest: "",
   act3: { m8: 0, supplies: false, hoot: false, ribbon: false,
-    m9: 0, rune1: false, fern: false, m10: 0, rune2: false, chimes: false, m11: 0, prints: 0, rune3: false },
+    m9: 0, rune1: false, fern: false, m10: 0, rune2: false, chimes: false, m11: 0, prints: 0, rune3: false, m12: 0, glasses2: false },
 });
 let S = Object.assign(freshState(), saveSystem.load() || {});
 S.inventory = Object.assign(freshState().inventory, S.inventory);
@@ -732,7 +734,7 @@ if (S.journey.questKnown && S.act2.m7 < 2) { // already heard the name: never re
 }
 if (!Array.isArray(S.act2.houses)) S.act2.houses = [];
 S.act3 = Object.assign({ m8: 0, supplies: false, hoot: false, ribbon: false,
-  m9: 0, rune1: false, fern: false, m10: 0, rune2: false, chimes: false, m11: 0, prints: 0, rune3: false }, S.act3 || {});
+  m9: 0, rune1: false, fern: false, m10: 0, rune2: false, chimes: false, m11: 0, prints: 0, rune3: false, m12: 0, glasses2: false }, S.act3 || {});
 if (S.fountainRepaired) S.act2.wickJoined = true; // Wick retro-fit (bible 12.7)
 if (S.act3.m10 >= 2 && S.act3.m11 === 0) S.act3.m11 = 1; // lb00022 M11 opens
 S.side = Object.assign({ houses: [], witch: false, fish: {}, housesReward: false, fishReward: false, seasonsSeen: {}, seasonsReward: false }, S.side || {});
@@ -1543,7 +1545,7 @@ function makeFairy(look = {}) { // lb00023 varied hosts: old/young, men/women, b
     headG.add(lens);
   });
   if (look.cap) { const c = mesh(new THREE.SphereGeometry(0.27, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat(look.cap), 0, 0.1, -0.02, false); c.scale.y = 0.75; headG.add(c); }
-  // flower crown (not for capped hosts); fairies never bearded (lb00030)
+  // flower crown (not for capped hosts); fairies never bearded (lb00031)
   for (let i = 0; i < (look.cap ? 0 : 6); i++) {
     const a = (i / 6) * Math.PI * 2;
     headG.add(mesh(new THREE.SphereGeometry(0.055, 10, 8), mat([0xff8fa3, 0xffffff, 0xffd166][i % 3]),
@@ -3426,6 +3428,23 @@ const HOOFPRINTS = [];
     "🪧 The Silverhoof Sign", "Root-burrows, antler roofs, quiet folk who read the ground. Knock soft. Every door here is welcome.");
   silverSign("third-stone", 54, -704, 2.8, "🪨 The Third Stone — listen for the chord",
     "🪧 The Third Stone Sign", "Three stones, one chord. Beyond it, the hidden forest — found by clues, entered by listeners. Not a door to force.");
+  /* lb00031 M12 Hidden Forest interior: dense old forest beyond rune 3,
+     clue navigation (silence ring, leaning flowers, drifting fireflies),
+     wrong-turn chests, Fern at the gap. Grove/Aurelia NOT built. */
+  for (let i = 0; i < 220; i++) {
+    const x = srand(-240, 320), z = srand(-1060, -745);
+    if (Math.abs(x - 64) < 9 && z > -900) continue; // clue path clear
+    if (Math.hypot(x - 40, z + 980) < 16) continue; // Fern gap clearing
+    makeTree(x, z, srand(1.3, 2.2), 0, true, false, { deep: true });
+  }
+  makeTreasureChest(-70, -860, 0.7, "hiddenRuby");
+  makeTreasureChest(150, -940, -0.9, "hiddenSapphire");
+  silverSign("silence-ring", 58, -790, 3.0, "🤫 Walk toward the silence",
+    "🪧 The Silence Sign", "Birds go silent in a ring here. Heron's piece: walk toward the silence, not away from it.");
+  silverSign("leaning-flowers", 52, -880, 3.0, "🌸 Flowers lean toward rain-and-roses",
+    "🪧 The Leaning Flowers", "Poppy's cousins' piece: the flowers lean toward a scent of rain and roses. Follow the lean.");
+  silverSign("firefly-drift", 46, -950, 3.0, "✨ Fireflies drift one way",
+    "🪧 The Firefly Drift", "Luma's piece: lantern-light bends here, and fireflies drift one way. Drift with them, gently.");
 }
 
 /* ---- Hollow + lake + meadow denizens (every creature talkable) ---- */
@@ -4312,6 +4331,7 @@ const CHEST_REWARDS = {
   expanseHill: { gold: 40, gems: 8, honeyCake: 1 },
   fernClearing: { gold: 60, gems: 10 }, northLakeShore: { gold: 45, gems: 12, honeyCake: 1 },
   bellsEast: { gold: 55, gems: 14, lanternOil: 1 }, archWest: { gold: 65, gems: 16 },
+  hiddenRuby: { gold: 75, gems: 20 }, hiddenSapphire: { gold: 100, gems: 25 },
 };
 const CHEST_DEFS = [
   { id: "village", g: chest, lid: chestLid, x: 9.2, z: 12.5, y: 0, reward: { gold: 30, gems: 5 }, opening: false,
@@ -4958,6 +4978,15 @@ interactables.push(
       ];
       startDialogue([{ who, text: ENTERABLE_HOUSES[9].line, choices: shop() }],
         window.__interiors[9].host.g.position.clone().add(new THREE.Vector3(0, 1.2, 0))); } },
+  { id: "fern-gap", label: () => "🦌 Talk to Fern at the gap",
+    pos: () => new THREE.Vector3(40, 1.6, -980), r: 6,
+    act: () => { const a3 = S.act3;
+      if (a3.m11 >= 2 && a3.m12 < 2) { a3.m12 = 2; a3.glasses2 = true;
+        toast("👓 Magic Glasses tier 2 — hidden paths shimmer now ✨", 5200); markDirty(); refreshHud(); }
+      startDialogue([
+        { who: "Fern the Deer", text: "You found the way by listening, reader. The forest wasn't hiding. You learned how to look." },
+        { who: "Fern the Deer", text: "Beyond this gap I will not go. She is there, and she is waiting, and the last steps are yours alone — when you are ready, not before." }],
+        new THREE.Vector3(40, 3, -980)); } },
   { id: "windmill-door", label: () => "🚪 E Knock — the Windmill (Miller Wren's)",
     pos: () => new THREE.Vector3(19.9, 1.4, -69), r: 4.2,
     act: () => { AudioMagic.knock(); startDialogue([{ who: "🌾 Miller Wren's note", text: "Knock, knock… a note flutters on the windmill door: “Gone to Tobin's market — flour's in the sacks, help yourself to the view. Back when the visiting is regular. — Wren.” The sails turn, patient as ever." }], new THREE.Vector3(19.9, 3, -69)); } },
@@ -5286,7 +5315,7 @@ interactables.push(
   })),
 );
 
-/* lb00030 touch prompts: iPad/touch shows just "Open door" (tappable),
+/* lb00031 touch prompts: iPad/touch shows just "Open door" (tappable),
    keyboard devices keep the E prefix. */
 const isTouchDevice = () => matchMedia("(pointer:coarse)").matches ||
   (navigator.maxTouchPoints > 0 && !matchMedia("(hover:hover)").matches);
@@ -7151,5 +7180,5 @@ window.__lastBell = {
   nextDialogue: () => $("bubbleNext").click(),
   choose: i => document.querySelectorAll("#bubbleChoices button")[i]?.click(),
   dialogueText: () => dialogue ? $("bubbleName").textContent + ": " + $("bubbleText").textContent : null,
-  saveNow, wick, wickAnchor, wickFollowStep, resolveCameraBoom, interiorPadAt, promptLabel, isTouchDevice, placeWickAtShoulder, northRefs, act3Stage, m8SuppliesReady, version: "lb00030", chests: CHEST_DEFS, openChest, creatures: CREATURE_TALK, signs: SIGNS, waterAt, get water() { return window.__water; }, aurelia, mendTargets, mendPlace, grantBracelet, objectiveText, terrainHeightAt, slopeSpeedFactor, softBound, whisperCount, canRevealName, hiddenCreatures, toggleGlasses, interactables, get openingPhase() { return openingPhase; }, tapBook: tapGlowingBook, enterWorld, showNameBox, openingWatchdogAction, uiOpen, dialogueKeyAction, get namePromptCount() { return namePromptCount; }, get enteringWorld() { return enteringWorld; },
+  saveNow, wick, wickAnchor, wickFollowStep, resolveCameraBoom, interiorPadAt, promptLabel, isTouchDevice, placeWickAtShoulder, northRefs, act3Stage, m8SuppliesReady, version: "lb00031", chests: CHEST_DEFS, openChest, creatures: CREATURE_TALK, signs: SIGNS, waterAt, get water() { return window.__water; }, aurelia, mendTargets, mendPlace, grantBracelet, objectiveText, terrainHeightAt, slopeSpeedFactor, softBound, whisperCount, canRevealName, hiddenCreatures, toggleGlasses, interactables, get openingPhase() { return openingPhase; }, tapBook: tapGlowingBook, enterWorld, showNameBox, openingWatchdogAction, uiOpen, dialogueKeyAction, get namePromptCount() { return namePromptCount; }, get enteringWorld() { return enteringWorld; },
 };

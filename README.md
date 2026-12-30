@@ -258,3 +258,8 @@ Verify: `node tests/lb00018-harness.mjs`.
 - No roof/wall hiding exists; enter/exit resets door state exactly,
   walls always solid/opaque. Headless Chrome policy-blocked here:
   shots/lb30-sim-*.png are labeled simulation frames, not in-world.
+
+## lb00031 — M12 Hidden Forest
+- Dense forest expanse beyond rune-stone 3 (bounds z-1080), clue signs
+  (silence/leaning flowers/firefly drift), ruby+sapphire chests, Fern at
+  the gap completes M12 + glasses tier 2. Grove/Aurelia not built.
