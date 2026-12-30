@@ -311,3 +311,11 @@ Verify: `node tests/lb00018-harness.mjs`.
   (usable), +25 gems, Story Page. Any order vs M15/M16.
 - Journal/objective/Kingdom Heart track M16/M17; visuals restore on
   load/slot switch. Harness tests/lb00039-harness.mjs (16) + boot (23).
+
+## Act V begins (lb00040)
+
+- M25 The Keeper and the Rope: Keeper Bellamy at the Bell Tower (faded until
+  visited), Bram's cousin's rope from Mushroom Hollow, hang it together.
+- M26 Ring the Bell: ring with Bellamy; every region answers; the Listening
+  Festival fills Lantern Village — bunting, feast tables, dancers, Aurelia at
+  the plaza edge, Ember overhead. Bell stays ringable.

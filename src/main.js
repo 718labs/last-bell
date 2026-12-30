@@ -1,4 +1,4 @@
-// The Last Bell of the Listening Kingdom — M23 Great Lantern + M24 Birds Tune (lb00039).
+// The Last Bell of the Listening Kingdom — M23 Great Lantern + M24 Birds Tune (lb00040).
 // Terra Engine: vendored Three.js + dual-slot SaveSystem (@terra/engine-state).
 // Clean game code; plain materials only (Desktop Safari lesson from Hell Creek).
 import * as THREE from "three";
@@ -515,6 +515,14 @@ function questStates(S) {
       a3.m14 >= 2 && (S.act4 && S.act4.m19 >= 2 && S.act4.m22 >= 2), (S.act4 && S.act4.m24 >= 2),
       S.act4 && S.act4.m24 === 1 ? "Rainbow Meadows: Maestro conducts. Daisy choir + crystal choir + canopy chimes — sing it back to the birds."
         : "Rainbow Meadows: Maestro the songbird forgot the tune. Crystal choir and canopy chimes remember their parts — ask Maestro."),
+    q("m25", "🪢 M25 · The Keeper and the Rope",
+      !!(S.act4 && S.act4.m24 >= 2), !!(S.act5 && S.act5.m25 >= 2),
+      S.act5 && S.act5.rope ? "Carry the new bell rope to Keeper Bellamy at the Bell Tower, northwest of the village."
+        : S.act5 && S.act5.m25 === 1 ? "Ask Bram in Mushroom Hollow about a new bell rope — his cousin weaves them."
+        : "Every heart-place awake: find Keeper Bellamy at the Bell Tower, northwest of the village."),
+    q("m26", "🔔 M26 · Ring the Bell",
+      !!(S.act5 && S.act5.m25 >= 2), !!(S.act5 && S.act5.m26 >= 2),
+      "Stand with Keeper Bellamy at the Bell Tower and ring the Last Bell — together."),
     q("side-houses", "🏡 Side · Every Door a Welcome", S.questStep >= 1,
       (side.houses || []).length >= 22,
       `Visit inside every house in the kingdom. (${(side.houses || []).length}/22)`, true),
@@ -771,6 +779,8 @@ const freshState = () => ({
   // lb00016 Act III long road: M8 prepare, M9 first patch, M10 bells
   side: { houses: [], witch: false, fish: {}, housesReward: false, fishReward: false, seasonsSeen: {}, seasonsReward: false }, dayFloat: 0,
   pinnedQuest: "",
+  act5: { m25: 0, m26: 0, m27: 0, rope: false, bellRung: false, festival: false, lastPage: "", bookChoice: "", returned: false, postEnding: false },
+  houseQuest: { step: 0, owned: false, visits: 0 }, sideQuests: {},
   act4: { choir: false, sunflower: false, seedling: false, planted: [], m16: 0, feast: false, hearth: false, binocular: false, m17: 0, crew: false, waterfall: false, dewdropSpell: false, m18: 0, oldestOak: false, untangle: false, m19: 0, ember: false, heartCrystal: false, m20: 0, frozenGarden: false, kindling: false, sunbeam: false, m21: 0, shards: [], starsReturned: false, fireflyLantern: false, m22: 0, canopyLanterns: false, lift: false, leafGlider: false, m23: 0, greatLantern: false, m24: 0, birdsTune: false },
   act3: { m8: 0, supplies: false, hoot: false, ribbon: false,
     m9: 0, rune1: false, fern: false, m10: 0, rune2: false, chimes: false, m11: 0, prints: 0, rune3: false, m12: 0, glasses2: false, m13: 0, m14: 0, m15: 0 },
@@ -824,6 +834,9 @@ if (typeof S.dayFloat !== "number") S.dayFloat = 0;
 if (!Array.isArray(S.side.houses)) S.side.houses = [];
 if (!S.side.fish || typeof S.side.fish !== "object") S.side.fish = {};
 if (typeof S.pinnedQuest !== "string") S.pinnedQuest = "";
+S.act5 = Object.assign({ m25: 0, m26: 0, m27: 0, rope: false, bellRung: false, festival: false, lastPage: "", bookChoice: "", returned: false, postEnding: false }, S.act5 || {});
+S.houseQuest = Object.assign({ step: 0, owned: false, visits: 0 }, S.houseQuest || {});
+S.sideQuests = S.sideQuests || {};
 S.act4 = Object.assign({ choir: false, sunflower: false, seedling: false, planted: [], m16: 0, feast: false, hearth: false, binocular: false, m17: 0, crew: false, waterfall: false, dewdropSpell: false, m18: 0, oldestOak: false, untangle: false, m19: 0, ember: false, heartCrystal: false, m20: 0, frozenGarden: false, kindling: false, sunbeam: false, m21: 0, shards: [], starsReturned: false, fireflyLantern: false, m22: 0, canopyLanterns: false, lift: false, leafGlider: false, m23: 0, greatLantern: false, m24: 0, birdsTune: false }, S.act4 || {});
 if (!Array.isArray(S.act4.planted)) S.act4.planted = [];
 let saveTimer = 0;
@@ -4721,7 +4734,7 @@ function applyAct4Visuals5() {
 }
 applyAct4Visuals5();
 
-/* ================= lb00039: M23 Great Lantern + M24 Birds ============== */
+/* ================= lb00040: M23 Great Lantern + M24 Birds ============== */
 function applyAct4Visuals6() {
   if (northRefs.greatLantern) northRefs.greatLantern.apply(!!(S.act4 && S.act4.greatLantern));
   if (northRefs.maestro) northRefs.maestro.apply(!!(S.act4 && S.act4.birdsTune));
@@ -7544,6 +7557,8 @@ const ITEM_INFO = {
   untangle: { icon: "🪢", name: "Untangle (spell)", desc: "The Oldest Oak's spell. Knots are just roots that forgot the way. Use anywhere for sparkles.", usable: true },
   binocular: { icon: "🔭", name: "Pella's Binocular", desc: "To see far things properly — and it names what it sees. Use anywhere.", usable: true },
   dewdropSpell: { icon: "💧", name: "Dewdrop (spell)", desc: "The River Spirit's water-shaping spell. Use near water for a gentle fountain of sparkles.", usable: true },
+  bellRope: { icon: "🪢", name: "New Bell Rope", desc: "Woven by Bram\u2019s cousin from Hollow flax and one gold thread. For Keeper Bellamy and the Last Bell.", usable: false },
+  festivalDress: { icon: "👗", name: "Festival Dress", desc: "Tobin sewed it for the day the bell rings again. Pure joy, wearable.", usable: true },
   bracelet: { icon: "🔔", name: "Aurelia's Bracelet", desc: "Turns listening into mending. Walk up to a faded place and press E to Mend it.", usable: true },
 };
 function openPanel(title, html) {
@@ -9407,7 +9422,11 @@ function objectiveTextMain() {
       if (S.act4.m22 < 2) return "🏮 M22: Canopy Village east — Elder Skyroot, then Mend the lantern-heart.";
       if (S.act4.m23 < 2) return "🌟 M23: Mend the Great Lantern in Lantern Village plaza to full brightness.";
       if (S.act4.m24 < 2) return "🐦 M24: Maestro in Rainbow Meadows — teach the birds their tune.";
-      return "💛 Act IV complete. The Silent Bell Tower waits, and the last bell with it.";
+  if (S.act5.m26 >= 2) return "🎉 The Last Bell rang! The festival fills Lantern Village — feast, dance, and visit everyone. Aurelia waits when you are ready for the last page.";
+  if (S.act5.m25 >= 2) return "🔔 The rope hangs true and Bellamy is solid. Ring the Last Bell at the Bell Tower, northwest of the village.";
+  if (S.act5.rope) return "🪢 Carry the new bell rope to Keeper Bellamy at the Bell Tower, northwest of the village.";
+  if (S.act5.m25 === 1) return "🪢 Ask Bram in Mushroom Hollow about a new bell rope — his cousin weaves them.";
+  return "🔔 Every heart-place is awake. Keeper Bellamy waits at the Bell Tower, northwest of the village — he kept the bell, and he has been waiting to be visited.";
     }
   }
 }
@@ -9552,6 +9571,193 @@ const heartglowOrbs = new THREE.Group(); scene.add(heartglowOrbs);
   });
   heartglowOrbs.visible = !!S.inventory.heartglow;
 }
+/* ===== lb00040 Act V: M25 Keeper and the Rope · M26 Ring the Bell =====
+   Bellamy kept ringing a year past listening; arms, then heart, gave out.
+   No villain — the rope rotted because nobody came to help him pull it. */
+const TOWER = { x: -140, z: 42 };
+const heartPlacesAwake = () => ["m15","m16","m17","m18","m19","m20","m21","m22","m23","m24"]
+  .every(k => (S.act4[k] || 0) >= 2);
+const bellamy = makeFairy({ dress: 0x8a6a4a, hair: 0xe8e0d0, glasses: true, scale: 1.18 });
+bellamy.g.position.set(TOWER.x + 7.5, terrainHeightAt(TOWER.x + 7.5, TOWER.z + 6) + 1.55, TOWER.z + 6);
+bellamy.g.rotation.y = 2.4; scene.add(bellamy.g);
+denizenIdle.push({ g: bellamy.g, baseY: bellamy.g.position.y, phase: 0.9, hover: 1.55 });
+const setBellamyFade = () => { const solid = S.act5.m25 >= 2 || S.act5.rope;
+  bellamy.g.traverse(o => { if (o.material) { o.material = o.material.clone();
+    o.material.transparent = !solid; o.material.opacity = solid ? 1 : 0.45; } }); };
+setBellamyFade();
+// new rope + swinging bell overlay at the tower front
+const bellSwing = new THREE.Group();
+bellSwing.position.set(TOWER.x, terrainHeightAt(TOWER.x, TOWER.z) + 14.6, TOWER.z + 1.2);
+scene.add(bellSwing);
+{ const bellM = mesh(new THREE.ConeGeometry(1.15, 1.7, 20), mat(0xf2c14e), 0, -0.9, 0, true);
+  const lip = mesh(new THREE.TorusGeometry(1.05, 0.16, 10, 24), mat(0xd9a441), 0, -1.7, 0, true);
+  lip.rotation.x = Math.PI / 2; bellSwing.add(bellM, lip); }
+const bellRopeMesh = mesh(new THREE.CylinderGeometry(0.09, 0.09, 12.4, 8), mat(0xc9a06a), 0, -7.6, 0);
+bellSwing.add(bellRopeMesh);
+const refreshBellRope = () => { bellRopeMesh.visible = S.act5.m25 >= 2; };
+refreshBellRope();
+// festival dressing in Lantern Village (hidden until the bell rings)
+const festival = new THREE.Group(); festival.visible = !!S.act5.festival; scene.add(festival);
+const festivalDancers = [];
+{ const cols = [0xc95d7b, 0xf2c14e, 0x5d9c6e, 0x4a7a9c, 0xc77dff];
+  for (let i = 0; i < 7; i++) { // bunting arcs over the plaza
+    const a = i / 7 * Math.PI * 2, x1 = Math.cos(a) * 13, z1 = Math.sin(a) * 13;
+    for (let j = 0; j <= 10; j++) { const t = j / 10;
+      const flag = mesh(new THREE.ConeGeometry(0.32, 0.7, 4), mat(cols[(i + j) % 5]),
+        x1 * (1 - t), 5.6 - Math.sin(t * Math.PI) * 1.1, z1 * (1 - t));
+      flag.rotation.x = Math.PI; festival.add(flag); } }
+  for (let i = 0; i < 3; i++) { // feast tables, Village + Hollow together
+    const x = -6 + i * 6, z = 9.5;
+    festival.add(mesh(new THREE.BoxGeometry(4.6, 0.22, 1.5), mat(0x8a5a3a), x, 1.0, z, true));
+    festival.add(mesh(new THREE.BoxGeometry(0.25, 1.0, 1.3), mat(0x6b4230), x - 2, 0.5, z));
+    festival.add(mesh(new THREE.BoxGeometry(0.25, 1.0, 1.3), mat(0x6b4230), x + 2, 0.5, z));
+    for (let j = 0; j < 5; j++) festival.add(mesh(new THREE.SphereGeometry(0.24, 10, 8),
+      mat(cols[j % 5]), x - 1.8 + j * 0.9, 1.32, z + (j % 2 ? 0.35 : -0.35))); }
+  for (let i = 0; i < 10; i++) { // dancers around the fountain
+    const d = makeFairy({ dress: cols[i % 5], hair: [0x3a2a1a, 0xe8e0d0, 0xc95d7b, 0x4a7a9c][i % 4], scale: 0.92 + (i % 3) * 0.09 });
+    const a = i / 10 * Math.PI * 2;
+    d.g.position.set(Math.cos(a) * 7.5, 0, Math.sin(a) * 7.5); d.g.rotation.y = -a;
+    festival.add(d.g); festivalDancers.push({ d, a }); }
+  // Aurelia at the plaza edge + Ember overhead (festival only)
+  const uni = new THREE.Group();
+  const body = mesh(new THREE.SphereGeometry(1.05, 20, 16), mat(0xffffff), 0, 1.9, 0, true);
+  body.scale.set(1.55, 1, 0.95); uni.add(body);
+  const neck = mesh(new THREE.CylinderGeometry(0.34, 0.5, 1.5, 12), mat(0xffffff), 1.55, 2.7, 0, true);
+  neck.rotation.z = -0.6; uni.add(neck);
+  const head = mesh(new THREE.SphereGeometry(0.52, 16, 12), mat(0xffffff), 2.15, 3.35, 0, true);
+  head.scale.set(1.35, 0.9, 0.8); uni.add(head);
+  const horn = mesh(new THREE.ConeGeometry(0.13, 1.15, 10), mat(0xf2c14e), 2.45, 4.05, 0, true);
+  horn.rotation.z = -0.35; uni.add(horn);
+  for (const [lx, lz] of [[-1.1, 0.42], [-1.1, -0.42], [1.05, 0.42], [1.05, -0.42]])
+    uni.add(mesh(new THREE.CylinderGeometry(0.17, 0.14, 1.9, 10), mat(0xf6f0ff), lx, 0.95, lz, true));
+  const mane = mesh(new THREE.BoxGeometry(1.5, 1.7, 0.16), mat(0xc77dff), 1.25, 3.0, 0);
+  mane.rotation.z = 0.5; uni.add(mane);
+  const tail = mesh(new THREE.ConeGeometry(0.34, 1.9, 10), mat(0x9be7ff), -1.85, 1.9, 0);
+  tail.rotation.z = 0.7; uni.add(tail);
+  uni.position.set(11, 0, -6); uni.rotation.y = 2.6; festival.add(uni);
+  festival.userData.uni = uni;
+  const ember = new THREE.Group();
+  ember.add(mesh(new THREE.SphereGeometry(0.8, 14, 12), mat(0xe2725b), 0, 0, 0));
+  for (const sgn of [-1, 1]) { const wing = mesh(new THREE.ConeGeometry(0.9, 2.4, 4), mat(0xf2a65a), sgn * 1.5, 0.4, 0);
+    wing.rotation.z = sgn * 1.9; ember.add(wing); }
+  ember.position.set(0, 16, -10); festival.add(ember); festival.userData.ember = ember;
+}
+let bellSwingT = 0;
+(function act5Tick() { requestAnimationFrame(act5Tick);
+  const t = performance.now() / 1000;
+  if (bellSwingT > 0) { bellSwingT -= 1 / 60;
+    bellSwing.rotation.z = Math.sin(t * 2.6) * Math.min(0.42, bellSwingT * 0.12); }
+  else bellSwing.rotation.z *= 0.98;
+  if (festival.visible) {
+    festivalDancers.forEach(({ d, a }, i) => { const aa = a + t * 0.16;
+      d.g.position.set(Math.cos(aa) * 7.5, Math.abs(Math.sin(t * 3.2 + i)) * 0.32, Math.sin(aa) * 7.5);
+      d.g.rotation.y = -aa + Math.PI / 2; });
+    const e = festival.userData.ember;
+    if (e) { e.position.set(Math.cos(t * 0.22) * 26, 15 + Math.sin(t * 0.9) * 1.6, Math.sin(t * 0.22) * 26);
+      e.rotation.y = -t * 0.22; }
+    const u = festival.userData.uni;
+    if (u) u.position.y = Math.sin(t * 1.1) * 0.05;
+  }
+})();
+function bellamyDialogue() {
+  const who = "Keeper Bellamy";
+  const anchor = bellamy.g.position.clone().add(new THREE.Vector3(0, 1.6, 0));
+  if (!heartPlacesAwake()) return [
+    { who, text: `A visitor, at my tower. I'm Keeper Bellamy, ${name()}. I rang the Last Bell every dawn for forty years — then one year past the listening, when nobody answered. My arms gave out. Then, if I'm truthful, my heart did.` },
+    { who, text: "The rope rotted because no hands came to help me pull it. That's not a curse, reader. That's just what happens to things nobody visits. Wake the heart-places first — every region answering again — then come back, and we'll see if an old keeper can stand up straight." }];
+  if (S.act5.m25 === 0) return [
+    { who, text: `${name()}. Listen — can you hear it? The Hollow hearth, the choir, the birds with their tune back. Every heart-place answering. I have waited a long, see-through time to say this: the kingdom is ready to listen together.` },
+    { who, text: "But the bell rope is rotted through, and these hands… Bram the beaver's cousin weaves rope in Mushroom Hollow — flax and one gold thread, the old way. Fetch me a new rope, and I will climb with you. I should like to be solid for the ringing.", choices: [
+      { label: "🪢 I'll fetch the new rope", action: () => { S.act5.m25 = 1; markDirty(); refreshHud();
+          setTimeout(() => questToast("new", "M25 · The Keeper and the Rope",
+            "Ask Bram in Mushroom Hollow about a new bell rope."), 650);
+          return [{ who, text: "Then I'll dust the bell while you walk. Forty years of dust, and every speck a dawn I remember. Go on, brave reader — Hollow first." }]; } },
+      { label: "Tell me about the last ringing", lines: [
+        { who, text: "Dawn, like always. I pulled, the bell spoke, and the valley… didn't answer. No doors, no songs back. I rang again the next dawn. And the next. A year of dawns, each one quieter. Nobody was cruel, reader. They just stopped visiting, and then they stopped hearing." },
+        { who, text: "You visited them all back. That's why my hands are shaking — not weakness. Hope is heavy when you haven't lifted it in a while." }] },
+    ]}];
+  if (S.act5.m25 === 1 && !S.act5.rope) return [
+    { who, text: "Bram's cousin, in Mushroom Hollow — ask Bram about the rope. Flax and one gold thread. I'll keep the bell dusted and my courage warm." }];
+  if (S.act5.m25 === 1 && S.act5.rope) return [
+    { who, text: "Flax… and the gold thread. She remembered the old way. Oh. Oh, look at my hands, reader — solid. Visiting did that. YOU did that, walking the whole kingdom back to itself." },
+    { who, text: "Hang it with me? The tower door opens for a keeper and a listener together. Then, when you're ready — dawn is whenever we say it is — we ring.", choices: [
+      { label: "🪢 Hang the rope together", action: () => {
+          S.act5.m25 = 2; S.act5.m26 = 1; S.inventory.bellRope = 0;
+          setBellamyFade(); refreshBellRope();
+          sparkleBurst(TOWER.x, terrainHeightAt(TOWER.x, TOWER.z) + 8, TOWER.z + 2, 0xffd166, 160, 3.4);
+          AudioMagic.groveSwell();
+          addStoryPage("The Keeper and the Rope",
+            "Keeper Bellamy rang a year past the listening, until his arms and then his heart gave out. The rope rotted because no hands came to help. Bram's cousin wove a new one — flax and one gold thread — and when I carried it back, Bellamy was solid again. Hope is heavy when you haven't lifted it in a while.");
+          setTimeout(() => { questToast("complete", "M25 · The Keeper and the Rope",
+              "The rope hangs true. Bellamy stands solid, dusting the bell and smiling.", "📖 Story Page");
+            questToast("new", "M26 · Ring the Bell", "Ring the Last Bell with Bellamy, when you are ready."); }, 650);
+          markDirty(); refreshHud(); saveNow();
+          return [{ who, text: "There. True as a plumb line. Now — take hold beside me, whenever your heart says dawn. I'll be here. I'm solid, and I'm not going anywhere." }]; } },
+    ]}];
+  if (S.act5.m26 < 2) return [
+    { who, text: "The rope is hung, the bell is dusted, the kingdom is listening. Take hold with me, reader — ring when you're ready. Dawn is whenever we say it is." }];
+  return [
+    { who, text: `It answered, ${name()}. Every region, answering. Forty years I rang toward silence, and one morning with a listener beside me, the whole kingdom rang back. I shall ring at dawns again — and this time, people will come help me pull.` }];
+}
+function ringTheBell() {
+  if (S.act5.m26 >= 2) { bellSwingT = 6; AudioMagic.bell();
+    toast("🔔 The Last Bell speaks, and the village answers — doors, songs, laughter.", 4200); return; }
+  const lines = [
+    { who: "Keeper Bellamy", text: `Hands here, beside mine. On three, ${name()} — one for the visiting, two for the listening, three for the answering.` },
+    { who: "Wicka “Wick”", text: "I can hear EVERYONE holding their breath. The Hollow, the shore, the canopy — even the ice flowers. Pull, brave reader. PULL!" },
+    { who: "The Last Bell", text: "🔔 DONG — and the note goes out over the whole kingdom like morning itself…", choices: [
+      { label: "🔔 Ring the Last Bell together", action: () => {
+          S.act5.m26 = 2; S.act5.bellRung = true; S.act5.festival = true; festival.visible = true;
+          bellSwingT = 14; AudioMagic.bell();
+          setTimeout(() => AudioMagic.bell(), 2600); setTimeout(() => AudioMagic.bell(), 5400);
+          setTimeout(() => AudioMagic.groveSwell(), 1200);
+          for (let i = 0; i < 5; i++) setTimeout(() =>
+            sparkleBurst(TOWER.x + (i - 2) * 6, terrainHeightAt(TOWER.x, TOWER.z) + 12, TOWER.z + 4,
+              [0xffd166, 0xffd9ec, 0x9be7ff, 0xbfeaff, 0xffe9a8][i], 150, 3.6), i * 700);
+          addStoryPage("The Last Bell Rings",
+            "Bellamy counted: one for the visiting, two for the listening, three for the answering. The note went out like morning. The Hollow answered with hearth-song, the shore with starlight, the canopy with lanterns, the ice flowers with meltwater music. Aurelia walked into the village and bowed to Elder Marigold, who bowed back and said her name aloud, remembering. Then there was a festival, because that is what answering sounds like up close.");
+          setTimeout(() => questToast("complete", "M26 · Ring the Bell",
+            "Every region answered. The festival fills Lantern Village — go celebrate!",
+            "🎉 The Listening Festival"), 900);
+          markDirty(); refreshHud(); saveNow();
+          return [
+            { who: "Keeper Bellamy", text: "THEY ANSWERED. Hear that? Hearth-song from the Hollow! Lanterns in the canopy! The shore, the garden, the birds — the whole kingdom, answering at once!" },
+            { who: "Wicka “Wick”", text: "And look down the old road — AURELIA. She's walking into the village, in daylight, in front of everyone. And Elder Marigold is bowing… and Aurelia is bowing back. Come on — the festival is starting and you are the guest of honor!" },
+          ]; } },
+    ]}];
+  startDialogue(lines, new THREE.Vector3(TOWER.x, terrainHeightAt(TOWER.x, TOWER.z) + 4, TOWER.z + 3));
+}
+interactables.push(
+  { id: "bellamy", label: () => "💬 Talk to Keeper Bellamy", priority: 2.2,
+    pos: () => bellamy.g.position.clone().add(new THREE.Vector3(0, 1.4, 0)), r: 4.2,
+    act: () => startDialogue(bellamyDialogue(), bellamy.g.position.clone().add(new THREE.Vector3(0, 1.8, 0))) },
+  { id: "ring-bell", label: () => S.act5.m26 >= 2 ? "🔔 Ring the Last Bell again" : "🔔 Ring the Last Bell with Bellamy",
+    priority: 2.6, when: () => S.act5.m25 >= 2,
+    pos: () => new THREE.Vector3(TOWER.x + 3.4, terrainHeightAt(TOWER.x, TOWER.z) + 2, TOWER.z + 5.4), r: 4.6,
+    act: () => ringTheBell() },
+  { id: "bram-rope", label: () => "🪢 Ask Bram about a bell rope", priority: 2.6,
+    when: () => S.act5.m25 === 1 && !S.act5.rope,
+    pos: () => bram.g.position.clone().add(new THREE.Vector3(0, 1.6, 0)), r: 4.4,
+    act: () => startDialogue([
+      { who: "Bram the Beaver", text: `A bell rope? For BELLAMY? ${name()}, my cousin Willa— no, cousin Bramblewick — weaves them in the Hollow way: flax, patience, and one gold thread so the bell knows it's loved. She finished one last winter. Said 'someone will come for it.' She says that about everything. This time she was right.` },
+      { who: "Bram the Beaver", text: "Here — carry it with both hands and your whole heart. And tell that old keeper the Hollow will answer. We have a hearth that sings now; we can spare a song for a bell.", choices: [
+        { label: "🪢 Take the new bell rope", action: () => {
+            S.act5.rope = true; S.inventory.bellRope = 1; setBellamyFade();
+            sparkleBurst(bram.g.position.x, bram.g.position.y + 2.4, bram.g.position.z, 0xffd166, 90, 2.2);
+            AudioMagic.chestJingle();
+            setTimeout(() => toast("🪢 New Bell Rope received! Carry it to Keeper Bellamy at the Bell Tower 🔔", 5200), 650);
+            markDirty(); refreshHud(); saveNow();
+            return [{ who: "Bram the Beaver", text: "Both hands. Whole heart. And when it rings — the Hollow answers first. Baker's promise." }]; } },
+      ]}], bram.g.position.clone().add(new THREE.Vector3(0, 2.6, 0))) },
+  { id: "festival-aurelia", label: () => "🦄 Talk to Aurelia at the festival", priority: 2.4,
+    when: () => festival.visible,
+    pos: () => new THREE.Vector3(11, 2.4, -6), r: 4.6,
+    act: () => startDialogue([
+      { who: "Aurelia, the First Unicorn", text: `You hear it, ${name()}? Not the bell — underneath it. Doors. Kettles. Neighbors. The kingdom answering itself. That was always the song. The bell only ever asked the question.` },
+      { who: "Aurelia, the First Unicorn", text: "Elder Marigold said my name aloud today, remembering. I bowed; she bowed; Wick cried into a honey cake. Stay for the festival as long as you like. When your heart turns toward home — and it will, and that is not a betrayal — come find me in the grove. There is one last page, and it is yours to write." },
+    ], new THREE.Vector3(11, 4.2, -6)) },
+);
+
 refreshHud(); refreshSoundBtn();
 scene.traverse(o => { if (o.isInstancedMesh) o.frustumCulled = false; }); // lb00010 no pop-in
 animate();
@@ -9566,5 +9772,5 @@ window.__lastBell = {
   nextDialogue: () => $("bubbleNext").click(),
   choose: i => document.querySelectorAll("#bubbleChoices button")[i]?.click(),
   dialogueText: () => dialogue ? $("bubbleName").textContent + ": " + $("bubbleText").textContent : null,
-  saveNow, wick, wickAnchor, wickFollowStep, resolveCameraBoom, interiorPadAt, promptLabel, isTouchDevice, placeWickAtShoulder, northRefs, act3Stage, m8SuppliesReady, version: "lb00039", chests: CHEST_DEFS, openChest, creatures: CREATURE_TALK, signs: SIGNS, waterAt, get water() { return window.__water; }, aurelia, groveGroup, refreshGroveGate, applyMendVisuals, plantSeedling, wakeMotherSunflower, motherSunflowerDialogue, groveUnlocked, inGrove, wickWaitsAtGap, GROVE, mendTargets, mendPlace, grantBracelet, objectiveText, terrainHeightAt, slopeSpeedFactor, softBound, whisperCount, canRevealName, hiddenCreatures, toggleGlasses, interactables, get openingPhase() { return openingPhase; }, tapBook: tapGlowingBook, enterWorld, showNameBox, openingWatchdogAction, uiOpen, dialogueKeyAction, get namePromptCount() { return namePromptCount; }, get enteringWorld() { return enteringWorld; },
+  saveNow, wick, wickAnchor, wickFollowStep, resolveCameraBoom, interiorPadAt, promptLabel, isTouchDevice, placeWickAtShoulder, northRefs, act3Stage, m8SuppliesReady, version: "lb00040", chests: CHEST_DEFS, openChest, creatures: CREATURE_TALK, signs: SIGNS, waterAt, get water() { return window.__water; }, aurelia, groveGroup, refreshGroveGate, applyMendVisuals, plantSeedling, wakeMotherSunflower, motherSunflowerDialogue, groveUnlocked, inGrove, wickWaitsAtGap, GROVE, mendTargets, mendPlace, grantBracelet, objectiveText, terrainHeightAt, slopeSpeedFactor, softBound, whisperCount, canRevealName, hiddenCreatures, toggleGlasses, interactables, get openingPhase() { return openingPhase; }, tapBook: tapGlowingBook, enterWorld, showNameBox, openingWatchdogAction, uiOpen, dialogueKeyAction, get namePromptCount() { return namePromptCount; }, get enteringWorld() { return enteringWorld; },
 };
